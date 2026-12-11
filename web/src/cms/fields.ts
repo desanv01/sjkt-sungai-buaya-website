@@ -40,6 +40,6 @@ export function pagePath(name: string, label: string): TextField {
   return { name, label, type: 'text', validate: validatePath, maxLength: 240 }
 }
 
-export function calendarDay(name: string, label: string): Field {
+export function calendarDay(name: string, label: string): TextField {
   return { name, label, type: 'text', validate: validateDay, maxLength: 10 }
 }

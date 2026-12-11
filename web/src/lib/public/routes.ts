@@ -26,7 +26,7 @@ export const ecosystemLinks = [
 export const sectionPages = {
   sejarah: { title: labels.history, kind: "history" },
   "e-perkhidmatan": { title: labels.services, kind: "services" },
-  kalendar: { title: labels.calendar, kind: "notices" },
+  kalendar: { title: labels.calendar, kind: "calendar" },
   pengumuman: { title: labels.notices, kind: "notices" },
   berita: { title: labels.news, kind: "archive" },
   aktiviti: { title: labels.archive, kind: "archive" },

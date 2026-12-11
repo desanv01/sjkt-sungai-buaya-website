@@ -116,7 +116,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
     : fallbackTitle;
   if (!title) notFound();
 
-  const parent = publicBreadcrumb(states, archive, pathname, release?.parentPathname ?? migrated?.parentPathname);
+  const parent = publicBreadcrumb(states, archive, pathname, release?.parentPathname ?? migrated?.parentPathname ?? (release?.kind === "event" ? "/kalendar" : undefined));
   const query = typeof filters.q === "string" ? filters.q.trim().slice(0, 120) : "";
   const home = availableHome(states, releasedContent(states, "/")?.home ?? mounted.home, defaultPublicNavigation);
   const { activity, notices, schoolName, navigation } = home;
@@ -146,6 +146,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
       navigation={navigation}
       siteLinks={availableSiteLinks(states)}
       date={release?.date}
+      event={release?.event}
       sections={release?.sections}
       archive={migrated}
     >

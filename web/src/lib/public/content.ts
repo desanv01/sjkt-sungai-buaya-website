@@ -96,6 +96,7 @@ export const defaultPublicNavigation: PublicNavigationItem[] = [
     ],
   },
   { id: "activity", href: "/aktiviti", label: labels.activity, children: [] },
+  { id: "calendar", href: "/kalendar", label: labels.calendar, children: [] },
   { id: "panitia", href: "/panitia", label: { ms: "Panitia", ta: "பாடக் குழுக்கள்" }, children: [] },
   { id: "pibg", href: "/pibg", label: { ms: "PIBG", ta: "பெற்றோர் ஆசிரியர் சங்கம்" }, children: [] },
   { id: "notices", href: "/pengumuman", label: labels.notices, children: [] },
@@ -106,6 +107,7 @@ export const defaultPublicSiteLinks = {
   notices: "/pengumuman",
   activities: "/aktiviti",
   news: "/berita",
+  calendar: "/kalendar",
 };
 
 export type PublicSiteLinks = Partial<Record<keyof typeof defaultPublicSiteLinks, string>>;

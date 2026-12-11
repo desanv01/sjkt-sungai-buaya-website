@@ -32,6 +32,6 @@ export async function requireSchoolDraft(rawId: string) {
   const draft = docs[0]
   if (!draft) notFound()
   const pathname = draft.kind === 'home' ? '/' : managedSchoolPath(draft.pathname)
-  if (!pathname || (draft.kind !== 'home' && !draft.archiveSourceId)) notFound()
+  if (!pathname || (draft.kind !== 'home' && draft.kind !== 'event' && pathname !== '/kalendar' && !draft.archiveSourceId)) notFound()
   return { ...session, draft, pathname }
 }

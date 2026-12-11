@@ -1,14 +1,16 @@
 import type { Locale, Localized, PublicHomeData, PublicNavigationItem } from "../../domain/public";
 import type { ArchivePage } from "./published-archive";
+import type { PublicEvent } from "../../domain/event";
 import { defaultPublicSiteLinks, type PublicSiteLinks } from "./content";
 
 export type ReleasedContent = {
   pathname: string;
-  kind: "home" | "page" | "notice" | "activity" | "profile";
+  kind: "home" | "page" | "notice" | "activity" | "event" | "profile";
   title: Localized;
   date?: string;
   parentPathname?: string;
   sections: Localized[];
+  event?: PublicEvent;
   archive?: ArchivePage;
   home?: PublicHomeData;
 };
@@ -71,9 +73,13 @@ export function releaseText(content: ReleasedContent) {
     items.flatMap((item) => "text" in item ? item.text : item.kind === "gallery"
       ? item.slides.flatMap(({ caption }) => caption ?? []) : item.caption ?? [])) ?? [];
   const home = content.home;
+  const event = content.event;
+  const historicalYear = event?.timing.kind === "historical" && event.timing.date.precision === "year"
+    ? String(event.timing.date.value) : undefined;
   return [
     ...content.sections.flatMap(({ ms, ta }) => [ms, ta]),
     ...archiveParts,
+    event?.summary?.ms, event?.summary?.ta, event?.venue?.ms, event?.venue?.ta, historicalYear,
     home?.schoolName.ms, home?.schoolName.ta,
     home?.greeting.ms, home?.greeting.ta,
     home?.seasonalGreeting.ms, home?.seasonalGreeting.ta,
@@ -113,10 +119,11 @@ export function contentTitle(content: ReleasedContent): Localized {
 }
 
 export function availableSiteLinks(index: ReleaseIndex): PublicSiteLinks {
-  const { notices, activities, news } = defaultPublicSiteLinks;
+  const { notices, activities, news, calendar } = defaultPublicSiteLinks;
   return {
     notices: availableHref(index, notices),
     activities: availableHref(index, activities),
     news: availableHref(index, news),
+    calendar: availableHref(index, calendar),
   };
 }

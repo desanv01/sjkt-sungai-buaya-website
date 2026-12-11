@@ -2,6 +2,8 @@ import { cache } from 'react'
 import { createLocalReq, type Payload } from 'payload'
 import type { Locale, Localized, PublicHomeData } from '../domain/public'
 import { isCalendarDay } from '../domain/publication'
+import { eventCalendarDay, type PublicEvent } from '../domain/event'
+import { projectEvent } from './event-projection'
 import type { ArchivePage } from '../lib/public/published-archive'
 import { CONTENT } from './access'
 import { projectReleasedArchive } from './archive-projection'
@@ -11,7 +13,7 @@ import { readSchoolPublicRevision } from './release-revision'
 export { readSchoolPublicRevision } from './release-revision'
 import { WITHDRAWALS } from './withdrawals'
 
-const kinds = ['home', 'page', 'notice', 'activity', 'profile'] as const
+const kinds = ['home', 'page', 'notice', 'activity', 'event', 'profile'] as const
 
 export type SchoolPublicContent = {
   pathname: string
@@ -19,6 +21,7 @@ export type SchoolPublicContent = {
   title: Localized
   date?: string
   sections: Localized[]
+  event?: PublicEvent
 }
 
 export type SchoolPublicRoute =
@@ -40,11 +43,15 @@ export function projectPublicContent(doc: Record<string, unknown>, pathname: str
   const kind = kinds.find((candidate) => candidate === doc.kind)
   const title = text(doc.title)
   if (!kind || !title || (pathname === '/' && kind !== 'home')) return
+  const event = kind === 'event' ? projectEvent(doc.event, doc.date) : undefined
   return {
     pathname,
     kind,
     title,
-    date: typeof doc.date === 'string' && isCalendarDay(doc.date) ? doc.date : undefined,
+    ...(event ? { event } : {}),
+    date: kind === 'event'
+      ? (event && eventCalendarDay(event.timing))
+      : typeof doc.date === 'string' && isCalendarDay(doc.date) ? doc.date : undefined,
     sections: Array.isArray(doc.sections) ? doc.sections.flatMap((section) => {
       const body = text(section?.text)
       return body ? [body] : []
@@ -70,7 +77,7 @@ export const readSchoolPublicSnapshot = cache(async (
       collection: CONTENT, req, overrideAccess: true, draft: false, depth: 0, pagination: false,
       where: { and: [{ pathname: { exists: true } }, { _status: { equals: 'published' } }] },
       select: {
-        pathname: true, kind: true, title: true, date: true, sections: true, home: true,
+        pathname: true, kind: true, title: true, date: true, sections: true, home: true, event: true,
         archiveSourceId: true, archiveSource: true, archiveEdits: true,
       },
     })
@@ -84,7 +91,7 @@ export const readSchoolPublicSnapshot = cache(async (
       if (!pathname) continue
       const entry = projectPublicContent(doc, pathname)
       const archive = doc.archiveSourceId ? projectReleasedArchive(doc, pathname) : undefined
-      if (!entry || (doc.archiveSourceId && !archive)) {
+      if (!entry || (entry.kind === 'event' && !entry.event) || (doc.archiveSourceId && !archive)) {
         routes.set(pathname, { state: 'withdrawn' })
         continue
       }

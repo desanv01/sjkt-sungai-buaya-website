@@ -7,10 +7,12 @@ import { requireSchoolDraft } from '@/cms/session'
 import { Words } from '@/components/public/PublicChrome'
 import { PublicContentPage } from '@/components/public/PublicContentPage'
 import { PublicHome } from '@/components/public/PublicHome'
+import { SchoolCalendar } from '@/components/public/SchoolCalendar'
+import { visibleCalendarEntries } from '@/lib/public/calendar'
 import { defaultPublicNavigation, labels } from '@/lib/public/content'
 import { readPublishedArchive } from '@/lib/public/published-archive'
 import { readReleaseIndex } from '@/lib/public/read-release-index'
-import { availableHome, availableHref, contentLocale, contentTitle, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
+import { availableHome, availableHref, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
 import { publicBreadcrumb, sourceLink } from '@/lib/public/routes'
 
 export const dynamic = 'force-dynamic'
@@ -46,27 +48,30 @@ export default async function PreviewDocument({
   }
 
   const entry = projectPublicContent(draft, pathname)
-  if (!entry || !draftArchive) notFound()
+  if (!entry) notFound()
 
   const home = availableHome(releases, releasedHome?.home ?? mounted.home, defaultPublicNavigation)
   const publishedArchive = effectiveArchive(releases, baseline?.pages ?? [])
-  const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive.parentPathname)
+  const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive?.parentPathname ?? (entry.kind === 'event' ? '/kalendar' : undefined))
   return (
     <PublicContentPage
       locale={locale}
       schoolName={home.schoolName}
       motto={mounted.motto}
       navigation={home.navigation}
+      siteLinks={availableSiteLinks(releases)}
       pathname={pathname}
       title={contentTitle({ ...entry, archive: draftArchive })}
-      date={draftArchive.date ?? entry.date}
+      date={draftArchive?.date ?? entry.date}
+      event={entry.event}
       sections={entry.sections}
       archive={draftArchive}
       parent={parent}
     >
-      <a className="school-inline-link" href={sourceLink(pathname.slice(1))}>
+      {pathname === '/kalendar' && <SchoolCalendar entries={visibleCalendarEntries(releases, baseline?.pages ?? [])} locale={locale} now={Date.now()} />}
+      {draftArchive && <a className="school-inline-link" href={sourceLink(pathname.slice(1))}>
         <Words value={labels.original} locale={locale} /><span aria-hidden="true">↗</span>
-      </a>
+      </a>}
     </PublicContentPage>
   )
 }
