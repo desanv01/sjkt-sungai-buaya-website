@@ -1,0 +1,40 @@
+{
+  "name": "vasu-school-website",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "npm@11.19.0",
+  "engines": {
+    "node": "^24.22.3",
+    "npm": "11.19.0"
+  },
+  "scripts": {
+    "dev": "node ./node_modules/next/dist/bin/next dev --hostname 127.0.0.1",
+    "build": "node ./node_modules/next/dist/bin/next build --webpack",
+    "start": "node ./node_modules/next/dist/bin/next start --hostname 127.0.0.1",
+    "typecheck": "node ./node_modules/next/dist/bin/next typegen && node ./node_modules/typescript/bin/tsc --noEmit",
+    "lint": "node ./node_modules/eslint/bin/eslint.js .",
+    "payload": "node ./node_modules/payload/bin.js"
+  },
+  "dependencies": {
+    "@payloadcms/db-postgres": "3.96.0",
+    "@payloadcms/next": "3.96.0",
+    "@payloadcms/richtext-lexical": "3.96.0",
+    "@payloadcms/storage-s3": "3.96.0",
+    "@payloadcms/ui": "3.96.0",
+    "graphql": "16.11.0",
+    "next": "16.5.1",
+    "payload": "3.96.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "sharp": "0.35.6"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.5",
+    "@types/react": "19.2.14",
+    "@types/react-dom": "19.2.3",
+    "eslint": "9.39.5",
+    "eslint-config-next": "16.5.1",
+    "typescript": "5.9.3"
+  }
+}
