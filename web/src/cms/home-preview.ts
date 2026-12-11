@@ -71,7 +71,12 @@ export function projectHomeFields(doc: Row, locale: Locale, images = new Map<str
   const home = row(doc.home)
   const activity = row(home.activity)
   const savedPhotos = Array.isArray(activity.photos) ? activity.photos : undefined
-  const photoIds = savedPhotos?.map(relationshipId) ?? []
+  const selectedPhotos = savedPhotos?.flatMap((photo) => {
+    const image = images.get(String(relationshipId(photo)))
+    return image ? [image] : []
+  }) ?? []
+  // Payload loads unselected upload relationships as []. Store removal intent separately.
+  const activityPhotos = activity.hideMountedPhotos === true ? [] : baseline.activity.photos
 
   return {
     ...baseline,
@@ -100,10 +105,7 @@ export function projectHomeFields(doc: Row, locale: Locale, images = new Map<str
       description: localized(activity.description, baseline.activity.description),
       href: path(activity.href) ?? baseline.activity.href,
       date: day(activity.date) ?? baseline.activity.date,
-      photos: savedPhotos?.length === 0 ? [] : photoIds.length && images.size > 0 ? photoIds.flatMap((id) => {
-        const image = images.get(String(id))
-        return image ? [image] : []
-      }) : baseline.activity.photos,
+      photos: selectedPhotos.length > 0 ? selectedPhotos : activityPhotos,
     },
   }
 }

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
-import { readSchoolPublicRoutes } from '../../../web/src/cms/published.ts'
+import { readSchoolPublicRoutes, readSchoolPublicSnapshot } from '../../../web/src/cms/published.ts'
+import { publicSample } from '../../../web/src/lib/public/content.ts'
 import { migrations } from '../../../web/src/migrations/index.ts'
 import { openCms } from './cms-runtime.mjs'
 import { importPages } from './import-pages.mjs'
@@ -50,6 +51,70 @@ try {
     collection: staff, data: { email: 'fixture-owner@example.invalid', password, role: 'owner' },
   })
   const ownerUser = { ...owner, collection: staff }
+  const initialStore = await storeFor(owner.id)
+  const mounted = {
+    ...publicSample,
+    activity: { ...publicSample.activity, photos: [{ src: '/fixtures/mounted-photo.jpg', width: 8, height: 8, alt: 'Fixture' }] },
+  }
+  const noMountedPhotos = { ...mounted, activity: { ...mounted.activity, photos: [] } }
+  async function publishedHome(baseline) {
+    const { routes } = await readSchoolPublicSnapshot(payload, 'ms', baseline)
+    const route = routes.get('/')
+    assert.equal(route?.state, 'published')
+    return route.home
+  }
+
+  for (const initialPublish of [true, false]) {
+    const settings = { ...options, initialPublish }
+    const imported = await importPages(initialStore, pages, settings)
+    assert.deepEqual(imported, { created: 3, staged: 0, unchanged: 0, conflicts: [], processed: 3 })
+    const records = await initialStore.listImported()
+    const importedHome = records.find(({ pathname }) => pathname === '/')
+    const updateHome = (data, draft = false) => payload.update({
+      collection: content, id: importedHome.id, depth: 0, user: ownerUser, overrideAccess: false, draft, data,
+    })
+
+    if (!initialPublish) {
+      const untouched = await payload.findByID({ collection: content, id: importedHome.id, depth: 0, draft: true })
+      const mounting = await readSchoolPublicSnapshot(payload, 'ms', mounted)
+      assert.notEqual(mounting.routes.get('/')?.state, 'published')
+      await updateHome({ home: untouched.home, _status: 'published' })
+    }
+
+    assert.deepEqual((await publishedHome(mounted)).activity.photos, mounted.activity.photos)
+    assert.deepEqual((await publishedHome(noMountedPhotos)).activity.photos, [])
+    await updateHome({ home: { greeting: { ms: 'Ucapan guru' }, activity: { photos: [], hideMountedPhotos: true } },
+      _status: 'draft' }, true)
+    assert.deepEqual((await publishedHome(mounted)).activity.photos, mounted.activity.photos)
+    const cleared = await payload.findByID({ collection: content, id: importedHome.id, depth: 0, draft: true })
+    await updateHome({ home: cleared.home, _status: 'published' })
+    assert.deepEqual(await importPages(initialStore, pages, settings),
+      { created: 0, staged: 0, unchanged: 3, conflicts: [], processed: 3 })
+    const published = await publishedHome(mounted)
+    assert.deepEqual(published.activity.photos, [])
+    assert.equal(published.greeting.ms, 'Ucapan guru')
+    await updateHome({ home: { activity: { hideMountedPhotos: false } }, _status: 'published' })
+    assert.deepEqual((await publishedHome(mounted)).activity.photos, mounted.activity.photos)
+
+    if (initialPublish) {
+      const sharp = createRequire(new URL('../../../web/package.json', import.meta.url))('sharp')
+      const data = await sharp({ create: { width: 8, height: 8, channels: 3, background: '#337799' } }).png().toBuffer()
+      const photo = await payload.create({
+        collection: 'private-media', user: ownerUser, overrideAccess: false,
+        data: { record: importedHome.id, alt: 'Gambar latihan' },
+        file: { data, name: 'home-fixture.png', mimetype: 'image/png', size: data.length },
+      })
+      await updateHome({ home: { activity: { photos: [photo.id] } }, _status: 'published' })
+      assert.deepEqual((await publishedHome(mounted)).activity.photos, mounted.activity.photos)
+      const removed = await updateHome({ home: { activity: { photos: [] } }, _status: 'published' })
+      assert.equal(removed.home.activity.hideMountedPhotos, true)
+      assert.deepEqual((await publishedHome(mounted)).activity.photos, [])
+    }
+
+    for (const { id } of records) {
+      await payload.delete({ collection: content, id, user: ownerUser, overrideAccess: false })
+    }
+  }
   const home = await payload.create({
     collection: content, user: ownerUser, overrideAccess: false, depth: 0,
     data: { kind: 'home', pathname: '/', name: 'Curated fixture', title: { ms: 'Laman pilihan' },
@@ -207,7 +272,7 @@ try {
   assert.deepEqual((await routes()).get(activityPath), { state: 'withdrawn' })
   await ok(await command('restore', publisherToken, { restoreVersion: release.id }), 'Restore release')
   assert.deepEqual((await routes()).get(activityPath), published)
-  console.log('Synthetic CMS passed guarded adoption, transaction rollback, replay, caption publication, staff block and photo order, source conflict, withdrawal, and restore.')
+  console.log('Synthetic CMS passed mounted homepage inheritance and removal, guarded adoption, transaction rollback, replay, caption publication, staff block and photo order, source conflict, withdrawal, and restore.')
 } finally {
   await payload.destroy()
 }
