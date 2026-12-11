@@ -40,8 +40,8 @@ jobs:
       - name: Install locked dependencies
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web ci --no-audit --no-fund --cache .school-local/ci-npm-cache
 
-      - name: Rehearse migration with synthetic fixtures
-        run: node --test scripts/migration/migration.test.mjs
+      - name: Rehearse migration and curated recovery with synthetic fixtures
+        run: node --test scripts/migration/migration.test.mjs ops/release/curated-public.test.mjs
 
       - name: Lint
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run lint
