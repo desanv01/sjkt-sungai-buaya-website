@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation'
 import { APIError, createLocalReq } from 'payload'
 import { CONTENT, relationshipId } from '@/cms/access'
+import { managedSchoolPath } from '@/cms/fields'
+import { SCHEDULES } from '@/cms/scheduling/collection'
 import { requireStaff } from '@/cms/session'
 import { readWorkflowRecord } from '@/cms/workflow'
 import { StaffHeader } from '@/components/staff/StaffHeader'
@@ -33,6 +35,8 @@ export default async function EditorialPage({
     throw error
   })
   const canRelease = staff.role !== 'contributor'
+  const canSchedule = canRelease && payload.collections[SCHEDULES] &&
+    'pathname' in doc && managedSchoolPath(doc.pathname)
   const { docs: versions } = canRelease
     ? await payload.findVersions({
       collection: CONTENT, where: { parent: { equals: id } }, sort: '-id', depth: 0,
@@ -60,6 +64,7 @@ export default async function EditorialPage({
           <nav aria-label="Pilihan suntingan">
             <a href={`/admin/collections/${CONTENT}/${id}`}>Penyunting penuh</a>
             {(doc.kind === 'home' || doc.archiveSourceId) && <a href={`/staff/preview/${id}`}>Pratonton</a>}
+            {canSchedule && <a href={'/staff/schedule/' + id}>Jadual penerbitan</a>}
           </nav>
         </div>
         {result && resultMessages[result] && <p role="status">{resultMessages[result]}</p>}

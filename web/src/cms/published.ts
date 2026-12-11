@@ -7,8 +7,8 @@ import { CONTENT } from './access'
 import { projectReleasedArchive } from './archive-projection'
 import { managedSchoolPath } from './fields'
 import { projectHomeFields } from './home-preview'
-import { readSchoolPublicRevision } from './release-revision'
-export { readSchoolPublicRevision } from './release-revision'
+import { readSchoolPublicRevision as readStoredPublicRevision } from './release-revision'
+import { runDuePublicationSchedules } from './scheduling/service'
 import { WITHDRAWALS } from './withdrawals'
 
 const kinds = ['home', 'page', 'notice', 'activity', 'profile'] as const
@@ -52,16 +52,22 @@ export function projectPublicContent(doc: Record<string, unknown>, pathname: str
   }
 }
 
+export async function readSchoolPublicRevision(payload: Payload) {
+  await runDuePublicationSchedules(payload)
+  return readStoredPublicRevision(payload)
+}
+
 export const readSchoolPublicSnapshot = cache(async (
   payload: Payload, locale: Locale, baseline?: PublicHomeData,
 ): Promise<{ revision: number; routes: SchoolPublicRoutes }> => {
+  await runDuePublicationSchedules(payload)
   const db = payload.db
   const transactionID = await db.beginTransaction({ isolationLevel: 'repeatable read', accessMode: 'read only' })
   if (transactionID == null) throw new Error('The public route snapshot could not start.')
 
   try {
     const req = await createLocalReq({ req: { transactionID } }, payload)
-    const revision = await readSchoolPublicRevision(payload, req)
+    const revision = await readStoredPublicRevision(payload, req)
     const { docs: withdrawals } = await payload.find({
       collection: WITHDRAWALS, req, overrideAccess: true, depth: 0, pagination: false,
       select: { pathname: true },
