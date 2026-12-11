@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   production:
-    name: Production build and public route smoke
+    name: Production build
     runs-on: windows-2025
     timeout-minutes: 20
     defaults:

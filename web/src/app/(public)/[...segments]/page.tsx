@@ -7,8 +7,9 @@ import { PublishedArchive } from "../../../components/public/PublishedArchive";
 import { readPublishedArchive, type ArchivePage } from "../../../lib/public/published-archive";
 import { PublicPage } from "../../../components/public/PublicPage";
 import { SchoolImage } from "../../../components/public/SchoolImage";
-import { formatActivityDate, labels, localizedHref, publicSample, type Locale } from "../../../lib/public/content";
-import { activityIndex, archiveIndex, ecosystemLinks, findPublicPage, searchPublicPages, sourceLink, type IndexedPage } from "../../../lib/public/routes";
+import { formatActivityDate, labels, localizedHref, type Locale, type PublicHomeData } from "../../../lib/public/content";
+import { readPublishedHome } from "../../../lib/public/published-home";
+import { archiveIndex, ecosystemLinks, findPublicPage, indexActivity, searchPublicPages, sourceLink, type IndexedPage } from "../../../lib/public/routes";
 
 type RouteProps = {
   params: Promise<{ segments: string[] }>;
@@ -19,9 +20,10 @@ export async function generateMetadata({ params }: RouteProps): Promise<Metadata
   const { segments } = await params;
   const path = segments.join("/");
   const page = findPublicPage(path);
-  const migrated = (await readPublishedArchive())?.pages.find(({ pathname }) => pathname === "/" + path);
-  const title = migrated?.title ?? page?.title.ms;
-  return title ? { title: title + " | " + publicSample.schoolName.ms } : {};
+  const [archive, { home }] = await Promise.all([readPublishedArchive(), readPublishedHome()]);
+  const migrated = archive?.pages.find(({ pathname }) => pathname === "/" + path);
+  const title = migrated?.title ?? (page?.kind === "story" ? home.activity.title.ms : page?.title.ms);
+  return title ? { title: title + " | " + home.schoolName.ms } : {};
 }
 
 function PageList({ items, locale }: { items: IndexedPage[]; locale: Locale }) {
@@ -39,8 +41,10 @@ function PageList({ items, locale }: { items: IndexedPage[]; locale: Locale }) {
   );
 }
 
-function SearchResults({ query, locale, archive }: { query: string; locale: Locale; archive: ArchivePage[] }) {
-  const results = searchPublicPages(query, archive);
+function SearchResults({ query, locale, archive, home }: {
+  query: string; locale: Locale; archive: ArchivePage[]; home: PublicHomeData;
+}) {
+  const results = searchPublicPages(query, archive, home);
   return (
     <>
       <form className="school-inner-search" action="/carian" role="search" aria-label={locale === "ta" ? "தளத் தேடல்" : "Carian laman"}>
@@ -76,22 +80,24 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
   if (path === "hubungi") permanentRedirect(localizedHref("/direktori", locale));
   const page = findPublicPage(path);
   if (!page) notFound();
-  const archive = (await readPublishedArchive())?.pages ?? [];
+  const [projection, { home, motto }] = await Promise.all([readPublishedArchive(), readPublishedHome()]);
+  const archive = projection?.pages ?? [];
   const migrated = archive.find(({ pathname }) => pathname === "/" + path);
-  const title = migrated ? { ms: migrated.title, ta: (page.title as IndexedPage["title"]).ta } : page.title;
+  const fallbackTitle: IndexedPage["title"] = page.kind === "story" ? home.activity.title : page.title;
+  const title = migrated ? { ms: migrated.title, ta: fallbackTitle.ta } : fallbackTitle;
   const parentPage = migrated?.parentPathname ? archive.find(({ pathname }) => pathname === migrated.parentPathname) : undefined;
   const query = typeof filters.q === "string" ? filters.q.trim().slice(0, 120) : "";
-  const { activity, notices, schoolName } = publicSample;
+  const { activity, notices, schoolName, navigation } = home;
   const children = archive.filter(({ parentPathname }) => parentPathname === "/aktiviti");
   const storyIndex: IndexedPage[] = children.length ? children.map(({ pathname, title, date }) => ({
     href: pathname, title: { ms: title }, date,
-  })) : [activityIndex, ...archiveIndex];
+  })) : [indexActivity(home), ...archiveIndex];
   const archiveYears = [...new Set(storyIndex.flatMap(({ date }) => date ? [date.slice(0, 4)] : []))].sort().reverse();
   const selectedYear = typeof filters.tahun === "string" && archiveYears.includes(filters.tahun) ? filters.tahun : "";
   const ecosystemIndex = archive.filter(({ parentPathname }) => parentPathname === "/ekosistem");
   const schoolHome = archive.find(({ pathname }) => pathname === "/");
   return (
-    <PublicPage locale={locale} schoolName={schoolName} pathname={"/" + path} query={page.kind === "search" ? query : undefined}>
+    <PublicPage locale={locale} schoolName={schoolName} navigation={navigation} motto={motto} pathname={"/" + path} query={page.kind === "search" ? query : undefined}>
       <header className="school-inner-banner">
         <div className="school-wrap">
           <nav className="school-breadcrumb" aria-label={locale === "ta" ? "நீங்கள் இருக்கும் பக்கம்" : "Jejak halaman"}>
@@ -109,7 +115,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
         </div>
       </header>
       <div className="school-wrap school-inner-content">
-        {page.kind === "search" && <SearchResults query={query} locale={locale} archive={archive} />}
+        {page.kind === "search" && <SearchResults query={query} locale={locale} archive={archive} home={home} />}
         {migrated && <PublishedArchive page={migrated} locale={locale} />}
         {page.kind === "notices" && <NoticeRows notices={notices} locale={locale} />}
         {page.kind === "archive" && (
@@ -156,10 +162,10 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
             )}
           </>
         )}
-        {page.kind === "services" && <PageList items={publicSample.shortcuts.map(({ href, label }) => ({ href, title: label }))} locale={locale} />}
+        {page.kind === "services" && <PageList items={home.shortcuts.map(({ href, label }) => ({ href, title: label }))} locale={locale} />}
         {page.kind === "history" && !migrated && (
           <div className="school-inner-copy">
-            <SchoolImage image={publicSample.banner} sizes="(max-width: 780px) 100vw, 700px" featured />
+            <SchoolImage image={home.banner} sizes="(max-width: 780px) 100vw, 700px" featured />
             <OriginalLink path={path} locale={locale} />
           </div>
         )}

@@ -1,13 +1,20 @@
 import type { Metadata } from "next";
 import { PublicHome } from "../../components/public/PublicHome";
-import { publicSample } from "../../lib/public/content";
+import { localize } from "../../lib/public/content";
+import { readPublishedHome } from "../../lib/public/published-home";
 
-export const metadata: Metadata = {
-  title: "SJK(T) Sungai Buaya",
-  description: "Laman web SJK(T) Sungai Buaya. Pengumuman, aktiviti dan pautan sekolah.",
-};
+type HomeProps = { searchParams: Promise<{ lang?: string | string[] }> };
 
-export default async function HomePage({ searchParams }: { searchParams: Promise<{ lang?: string | string[] }> }) {
-  const { lang } = await searchParams;
-  return <PublicHome data={publicSample} locale={lang === "ta" ? "ta" : "ms"} />;
+export async function generateMetadata({ searchParams }: HomeProps): Promise<Metadata> {
+  const [{ lang }, { home }] = await Promise.all([searchParams, readPublishedHome()]);
+  const locale = lang === "ta" ? "ta" : "ms";
+  return {
+    title: localize(home.schoolName, locale).text,
+    description: localize(home.greeting, locale).text,
+  };
+}
+
+export default async function HomePage({ searchParams }: HomeProps) {
+  const [{ lang }, { home, motto }] = await Promise.all([searchParams, readPublishedHome()]);
+  return <PublicHome data={home} motto={motto} locale={lang === "ta" ? "ta" : "ms"} />;
 }

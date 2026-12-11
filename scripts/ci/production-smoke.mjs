@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, rename, writeFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { createServer } from 'node:net'
 import { dirname, join, resolve } from 'node:path'
@@ -83,7 +83,51 @@ try {
   }
   assert.ok(homepage, 'The production server did not become ready.')
   assert.equal(homepage.status, 200, 'homepage')
-  assert.match(await homepage.text(), /Sungai Buaya/i)
+  const defaultMarkup = await homepage.text()
+  assert.match(defaultMarkup, /Sungai Buaya/i)
+  assert.match(defaultMarkup, /Pengumuman contoh/)
+  assert.ok(!defaultMarkup.includes(encodeURIComponent(imageUrl)), 'fallback has no mounted banner')
+
+  const snapshotImage = { src: imageUrl, width: 16, height: 12, alt: 'Synthetic approved banner' }
+  const pendingHome = join(fixture, 'pending-home.json')
+  await writeFile(pendingHome, JSON.stringify({
+    version: 1,
+    motto: 'Synthetic Approved Motto',
+    home: {
+      locale: 'ms',
+      schoolName: { ms: 'Synthetic Approved School', ta: 'மாதிரி பள்ளி' },
+      banner: snapshotImage,
+      greeting: { ms: 'Synthetic Approved Greeting', ta: 'மாதிரி பள்ளி வரவேற்பு' },
+      seasonalGreeting: { ms: 'Synthetic Approved Seasonal Greeting' },
+      notices: [{ id: 'ci-home-notice', year: 2026, title: { ms: 'Synthetic Approved Notice' } }],
+      shortcuts: [{ href: '/ekosistem', label: { ms: 'Synthetic Approved Shortcut' } }],
+      navigation: [{ id: 'ci-nav', href: '/ekosistem', label: { ms: 'Synthetic Approved Navigation' }, children: [] }],
+      activity: {
+        href: '/aktiviti/karnival-pendidikan',
+        title: { ms: 'Synthetic Approved Activity' },
+        description: { ms: 'Synthetic Approved Activity Description' },
+        date: '2026-01-01',
+        photos: [snapshotImage],
+      },
+    },
+  }))
+  await rename(pendingHome, join(fixture, 'published-home.json'))
+
+  const mounted = await request('/')
+  assert.equal(mounted.status, 200, 'homepage with mounted release')
+  const mountedMarkup = await mounted.text()
+  assert.match(mountedMarkup, /<title>Synthetic Approved School<\/title>/)
+  for (const expected of ['Greeting', 'Seasonal Greeting', 'Motto', 'Navigation', 'Shortcut', 'Notice', 'Activity']) {
+    assert.match(mountedMarkup, new RegExp('Synthetic Approved ' + expected))
+  }
+  const banner = mountedMarkup.match(/<img[^>]*alt="Synthetic approved banner"[^>]*>/)
+  assert.ok(banner, 'mounted banner image element')
+  assert.ok(banner[0].includes(encodeURIComponent(imageUrl)) || banner[0].includes(imageUrl), 'mounted banner URL')
+  assert.doesNotMatch(mountedMarkup, /Pengumuman contoh/)
+
+  const mountedNotices = await request('/pengumuman')
+  assert.equal(mountedNotices.status, 200, 'notices with mounted release')
+  assert.match(await mountedNotices.text(), /Synthetic Approved Notice/)
 
   const archive = await request('/ekosistem')
   assert.equal(archive.status, 200, 'published archive')
@@ -104,7 +148,9 @@ try {
 
   const tamil = await request('/?lang=ta')
   assert.equal(tamil.status, 200, 'Tamil homepage')
-  assert.match(await tamil.text(), /lang="ta"/)
+  const tamilMarkup = await tamil.text()
+  assert.match(tamilMarkup, /lang="ta"/)
+  assert.match(tamilMarkup, /மாதிரி பள்ளி வரவேற்பு/)
 
   const missing = await request('/synthetic-ci-missing-route')
   if (missing.status !== 404) {
@@ -135,7 +181,7 @@ try {
     }
   }
 
-  console.log('Production smoke passed: public homepage, Tamil, archive, search, media allowlist and missing routes.' + (publicOnly ? '' : ' Anonymous staff and CMS gates passed.'))
+  console.log('Production smoke passed: fallback and mounted homepage, Tamil, archive, search, media allowlist and missing routes.' + (publicOnly ? '' : ' Anonymous staff and CMS gates passed.'))
 } finally {
   if (server.exitCode === null && server.signalCode === null) server.kill()
   await exited

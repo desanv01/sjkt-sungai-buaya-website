@@ -1,5 +1,5 @@
 import type { ArchivePage } from "./published-archive";
-import { labels, localize, originalSite, publicSample, type Localized } from "./content";
+import { labels, localize, originalSite, publicSample, type Localized, type PublicHomeData } from "./content";
 
 export const archiveLinks = [
   { path: "aktiviti/bengkel-matriks", title: "Bengkel Matriks" },
@@ -52,25 +52,20 @@ export const archiveIndex: IndexedPage[] = archiveLinks.map(({ path, title }) =>
   title: { ms: title },
 }));
 
-export const activityIndex: IndexedPage = {
-  href: publicSample.activity.href,
-  title: publicSample.activity.title,
-  date: publicSample.activity.date,
-  description: publicSample.activity.description,
-};
+export function indexActivity({ activity }: PublicHomeData): IndexedPage {
+  const { href, title, date, description } = activity;
+  return { href, title, date, description };
+}
 
 const searchablePages: IndexedPage[] = [
-  { href: "/", title: publicSample.schoolName, description: publicSample.seasonalGreeting },
   ...Object.entries(sectionPages)
     .filter(([, value]) => value.kind !== "search" && value.kind !== "story")
     .map(([path, value]) => ({ href: "/" + path, title: value.title })),
-  activityIndex,
   ...archiveIndex,
   ...ecosystemLinks.map(({ path, title }) => ({ href: "/" + path, title: { ms: title } })),
-  ...publicSample.notices.map(({ id, title }) => ({ href: "/pengumuman#" + id, title })),
 ];
 
-export function searchPublicPages(query: string, archive: ArchivePage[] = []) {
+export function searchPublicPages(query: string, archive: ArchivePage[], home: PublicHomeData) {
   const normalize = (value: string) => value.normalize("NFC").toLocaleLowerCase("ms-MY");
   const terms = normalize(query).split(/\s+/u).filter(Boolean);
   if (!terms.length) return [];
@@ -84,7 +79,12 @@ export function searchPublicPages(query: string, archive: ArchivePage[] = []) {
     ).join(" ") },
     date,
   }));
-  return [...published, ...searchablePages.filter(({ href }) => !archiveRoutes.has(href))].filter(({ title, description, date }) => {
+  const homeEntries: IndexedPage[] = [
+    { href: "/", title: home.schoolName, description: home.seasonalGreeting },
+    indexActivity(home),
+    ...home.notices.map(({ id, title, href }) => ({ href: href ?? "/pengumuman#" + id, title })),
+  ];
+  return [...published, ...[...homeEntries, ...searchablePages].filter(({ href }) => !archiveRoutes.has(href))].filter(({ title, description, date }) => {
     const haystack = normalize([
       localize(title, "ms").text,
       title.ta,

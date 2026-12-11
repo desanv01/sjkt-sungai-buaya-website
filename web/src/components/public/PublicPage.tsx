@@ -10,18 +10,19 @@ type PublicPageProps = {
   schoolName: Localized;
   locale: Locale;
   pathname: string;
+  motto?: string;
   query?: string;
   navigation?: PublicNavigationItem[];
 };
 
-export function PublicPage({ children, schoolName, locale, pathname, query, navigation }: PublicPageProps) {
+export function PublicPage({ children, schoolName, locale, pathname, query, navigation, motto = schoolMotto }: PublicPageProps) {
   return (
     <PublicChrome schoolName={schoolName} locale={locale} pathname={pathname} query={query} navigation={navigation} footer={
       <footer className="school-footer">
         <div className="school-wrap school-footer-row">
           <div>
             <strong lang="ms">{schoolName.ms}</strong>
-            <p lang="ta">{schoolMotto}</p>
+            <p lang="ta">{motto}</p>
           </div>
           <ul>
             <li><Link href={localizedHref("/pengumuman", locale)}><Words value={labels.notices} locale={locale} /></Link></li>

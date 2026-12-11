@@ -21,13 +21,13 @@ export function NoticeRows({ notices, locale }: { notices: PublicNotice[]; local
   );
 }
 
-export async function PublicHome({ data, locale = data.locale }: { data: PublicHomeData; locale?: Locale }) {
+export async function PublicHome({ data, motto, locale = data.locale }: { data: PublicHomeData; motto?: string; locale?: Locale }) {
   const archive = (await readPublishedArchive())?.pages.find(({ pathname }) => pathname === "/");
   const archiveTitle = { ms: "Arkib sekolah", ta: "பள்ளிக் காப்பகம்" };
   const { activity } = data;
   const [lead, ...morePhotos] = activity.photos;
   return (
-    <PublicPage schoolName={data.schoolName} locale={locale} pathname="/" navigation={data.navigation}>
+    <PublicPage schoolName={data.schoolName} locale={locale} pathname="/" navigation={data.navigation} motto={motto}>
       <section className="school-feature" aria-labelledby="school-home-heading">
         <div className="school-wrap school-feature-grid">
           <div className="school-welcome">

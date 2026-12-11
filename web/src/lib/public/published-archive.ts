@@ -35,7 +35,7 @@ export type ArchivePage = {
 
 type Archive = { version: 1; pages: ArchivePage[]; media: Record<string, number> };
 
-function archiveDirectory() {
+export function archiveDirectory() {
   const cwd = process.cwd();
   const schoolRoot = basename(cwd) === "web" ? resolve(cwd, "..") : cwd;
   return process.env.SCHOOL_PUBLISHED_ARCHIVE_DIR ?? resolve(schoolRoot, ".school-local/migration");
