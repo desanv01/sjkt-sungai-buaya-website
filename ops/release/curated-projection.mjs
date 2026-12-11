@@ -109,8 +109,8 @@ export function homeImageBindings(projection, media) {
   localized(home.activity.description)
   internalLink(home.activity.href)
   date(home.activity.date)
-  assert.ok(Array.isArray(home.activity.photos) && home.activity.photos.length === 3, 'Expected three approved activity photos.')
-  const views = [home.banner, ...home.activity.photos].map(image => {
+  assert.ok(Array.isArray(home.activity.photos), 'Expected an ordered list of approved activity photos.')
+  return [home.banner, ...home.activity.photos].map(image => {
     fields(image, ['src', 'width', 'height', 'alt'], ['caption'])
     const name = mediaName(image.src, media)
     safeText(image.alt, 420)
@@ -120,8 +120,6 @@ export function homeImageBindings(projection, media) {
     }
     return { name, sha256: name.slice(0, -5), bytes: media[name], width: image.width, height: image.height }
   })
-  assert.ok(new Set(views.map(image => image.name)).size === 4, 'Expected four distinct approved homepage assets.')
-  return views
 }
 
 export function validateArtwork(document, approved) {

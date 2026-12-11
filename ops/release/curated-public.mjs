@@ -134,7 +134,8 @@ async function publishDirectory(output, build) {
 async function writeBundle(archive, files, output, priorHomeImages) {
   const contents = inspectAnnex(files, archive)
   if (priorHomeImages) equalValue(contents.images, priorHomeImages, 'The approved homepage image bindings changed.')
-  await Promise.all(contents.images.map(({ name, bytes }) => derivativeBytes(archive, name, bytes)))
+  const imageFiles = new Map(contents.images.map(({ name, bytes }) => [name, bytes]))
+  for (const [name, bytes] of imageFiles) await derivativeBytes(archive, name, bytes)
   return publishDirectory(output, async stage => {
     const parts = []
     for (const [name, bytes] of files) {
@@ -163,7 +164,7 @@ async function readBundle(bundle) {
   bundle = await checkPath(bundle, 'directory')
   const manifestBytes = await bytesAt(resolve(bundle, 'manifest.json'))
   const manifest = decode(manifestBytes)
-  assert.ok(manifest?.schemaVersion === 1 && Object.keys(manifest).length === 4 && Object.hasOwn(manifest, 'archive') && Array.isArray(manifest.homeImages) && manifest.homeImages.length === 4 && Array.isArray(manifest.files) &&
+  assert.ok(manifest?.schemaVersion === 1 && Object.keys(manifest).length === 4 && Object.hasOwn(manifest, 'archive') && Array.isArray(manifest.homeImages) && manifest.homeImages.length > 0 && Array.isArray(manifest.files) &&
     manifest.files.length > 0 && manifest.files.length <= approvedFiles.length, 'Invalid curated bundle manifest.')
   assert.ok(manifest.archive?.name === archiveFile && /^[a-f0-9]{64}$/u.test(manifest.archive.sha256) && Number.isSafeInteger(manifest.archive.bytes) && manifest.archive.bytes > 0 &&
     Object.keys(manifest.archive).length === 3, 'Invalid bound archive checksum.')

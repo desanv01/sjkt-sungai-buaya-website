@@ -67,6 +67,26 @@ test('curated bundle stays bound, protects an existing runtime, and restores a f
     assert.deepEqual(await readFile(resolve(good, 'artwork/bound-public-projection.json')), await readFile(art))
     assert.deepEqual(await readFile(resolve(good, 'archive/image-alternatives.json')), await readFile(altPath))
 
+    const homepageBefore = await readJson(homePath)
+    const photoCases = [
+      { name: 'banner-only', photos: [] },
+      { name: 'expanded-repeated', photos: [images[2], images[1], images[2], images[4], images[0]].map(image) },
+    ]
+    for (const { name, photos } of photoCases) {
+      const variant = { ...homepageBefore, home: { ...homepageBefore.home,
+        activity: { ...homepageBefore.home.activity, photos } } }
+      const variantBundle = resolve(directory, name + '-bundle')
+      const variantRuntime = resolve(directory, name + '-runtime')
+      await json(homePath, variant)
+      await run('pack', archive, art, variantBundle)
+      await run('restore', archive, variantBundle, variantRuntime)
+      assert.deepEqual(await readJson(resolve(variantRuntime, 'archive/published-home.json')), variant)
+      const variantManifest = await readJson(resolve(variantBundle, 'manifest.json'))
+      assert.deepEqual(variantManifest.homeImages.map(({ name }) => name),
+        [variant.home.banner, ...photos].map(({ src }) => src.split('/').at(-1)))
+    }
+    await writeFile(homePath, saved)
+
     // New archive identity with only a responsive variant. The original description bindings must survive.
     const olderArchive = resolve(directory, 'older-archive')
     await cp(archive, olderArchive, { recursive: true })
@@ -90,6 +110,18 @@ test('curated bundle stays bound, protects an existing runtime, and restores a f
     const deltaRuntime = resolve(directory, 'delta-runtime')
     await run('restore', incremental, deltaBundle, deltaRuntime, '--base', olderArchive)
     assert.deepEqual(await readdir(resolve(deltaRuntime, 'archive/derivatives')), Object.keys(media).sort())
+
+    for (const { name, photos } of photoCases) {
+      const variantBundle = resolve(directory, name + '-bundle')
+      const variantRebound = resolve(directory, name + '-rebound')
+      const variantRuntime = resolve(directory, name + '-v2')
+      await run('rebind', incremental, variantBundle, variantRebound, '--base', olderArchive)
+      await run('restore', incremental, variantRebound, variantRuntime, '--base', olderArchive)
+      const reboundHome = resolve(variantRuntime, 'archive/published-home.json')
+      assert.deepEqual(await readFile(reboundHome), await readFile(resolve(variantBundle, 'published-home.json')))
+      const reboundManifest = await readJson(resolve(variantRebound, 'manifest.json'))
+      assert.equal(reboundManifest.homeImages.length, 1 + photos.length)
+    }
 
     // Fail during derivative verification after the new output started staging.
     const late = resolve(archive, 'derivatives', images[5].src.split('/').at(-1))
