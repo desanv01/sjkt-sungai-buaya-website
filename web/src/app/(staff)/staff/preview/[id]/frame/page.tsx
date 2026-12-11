@@ -7,7 +7,7 @@ import { requireSchoolDraft } from '@/cms/session'
 import { Words } from '@/components/public/PublicChrome'
 import { PublicContentPage } from '@/components/public/PublicContentPage'
 import { PublicHome } from '@/components/public/PublicHome'
-import { defaultPublicNavigation, labels, publicSample } from '@/lib/public/content'
+import { defaultPublicNavigation, labels } from '@/lib/public/content'
 import { readPublishedArchive } from '@/lib/public/published-archive'
 import { readReleaseIndex } from '@/lib/public/read-release-index'
 import { availableHome, availableHref, contentLocale, contentTitle, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
@@ -27,10 +27,9 @@ export default async function PreviewDocument({
   const draftArchive = draft.archiveSourceId ? projectReleasedArchive(draft, pathname) : undefined
   if (draft.archiveSourceId && !draftArchive) notFound()
 
-  const [releases, baseline] = await Promise.all([readReleaseIndex(locale), readPublishedArchive()])
+  const [releases, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()])
   const releasedHome = releasedContent(releases, '/')
 
-  const mounted = await readPublishedHome()
   if (draft.kind === 'home') {
     const home = await projectHomeDraft(payload, user, draft, locale, mounted.home)
     const data = availableHome(releases, home, defaultPublicNavigation)
@@ -38,6 +37,7 @@ export default async function PreviewDocument({
     return (
       <PublicHome
         data={data}
+        motto={mounted.motto}
         locale={locale}
         archive={archive}
         featuredHref={availableHref(releases, data.activity.href) ?? null}
@@ -48,13 +48,14 @@ export default async function PreviewDocument({
   const entry = projectPublicContent(draft, pathname)
   if (!entry || !draftArchive) notFound()
 
-  const home = availableHome(releases, releasedHome?.home ?? publicSample, defaultPublicNavigation)
+  const home = availableHome(releases, releasedHome?.home ?? mounted.home, defaultPublicNavigation)
   const publishedArchive = effectiveArchive(releases, baseline?.pages ?? [])
   const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive.parentPathname)
   return (
     <PublicContentPage
       locale={locale}
       schoolName={home.schoolName}
+      motto={mounted.motto}
       navigation={home.navigation}
       pathname={pathname}
       title={contentTitle({ ...entry, archive: draftArchive })}
