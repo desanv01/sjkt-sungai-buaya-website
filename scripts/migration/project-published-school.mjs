@@ -201,26 +201,43 @@ async function main() {
     let records;
     try {
       records = await readJson(path);
-      for (const { name, bytes } of records) {
-        if (!/^[a-f0-9]{64}\.webp$/u.test(name)) return;
-        const saved = await readFile(resolve(stem, name));
-        if (saved.length !== bytes || digest(saved) + ".webp" !== name) return;
-      }
     } catch (error) {
       if (error.code !== "ENOENT") throw error;
-      return;
+      return [];
     }
-    return records;
+
+    const verified = [];
+    for (const record of records) {
+      const { name, bytes } = record;
+      if (!/^[a-f0-9]{64}\.webp$/u.test(name)) continue;
+      try {
+        const saved = await readFile(resolve(stem, name));
+        if (saved.length === bytes && digest(saved) + ".webp" === name) verified.push(record);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
+    return verified;
   }
 
-  async function encode(original, cachePath) {
+  async function encode(original, cachePath, cached) {
     const sharpImage = sharp(original, { limitInputPixels: 67_108_864 });
     const metadata = await sharpImage.metadata();
     assert.ok(["jpeg", "png", "webp", "gif", "heif", "avif"].includes(metadata.format), "Expected a supported raster image.");
     const oriented = metadata.autoOrient ?? metadata;
-    const stepWidths = [480, 960, 2048].map((width) => Math.min(oriented.width, width));
+    const widths = [...new Set([384, 480, 960, 2048].map((width) => Math.min(oriented.width, width)))];
+    if (cached.length === widths.length && widths.every((width, index) => cached[index].width === width)) {
+      return cached;
+    }
+
+    const existing = new Map(cached.map((record) => [record.width, record]));
     const records = [];
-    for (const width of new Set(stepWidths)) {
+    for (const width of widths) {
+      const record = existing.get(width);
+      if (record) {
+        records.push(record);
+        continue;
+      }
       const image = await sharpImage.clone().autoOrient().resize({ width }).webp({ quality: 86 }).toBuffer({ resolveWithObject: true });
       const name = digest(image.data) + ".webp";
       const file = resolve(stem, name);
@@ -233,7 +250,8 @@ async function main() {
 
   async function generate(original, checksum) {
     const cachePath = resolve(derivativeCache, checksum + ".json");
-    const records = await reuseDerivatives(cachePath) ?? await encode(original, cachePath);
+    const cached = await reuseDerivatives(cachePath);
+    const records = await encode(original, cachePath, cached);
     const encodings = records.map(({ name, bytes, width, height }) => {
       variants[name] = bytes;
       return { src: publicPath + name, width, height };

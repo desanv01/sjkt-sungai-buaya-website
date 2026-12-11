@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
-import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, writeFile } from "node:fs/promises";
+import { copyFile, mkdir, mkdtemp, readFile, readdir, realpath, rm, stat, writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { delimiter, dirname, join, resolve } from "node:path";
 import { test } from "node:test";
@@ -58,7 +58,7 @@ function inventoryFixture() {
   };
 }
 
-async function createFixture(t) {
+async function createFixture(t, { imageWidth = 8 } = {}) {
   const sharp = webRequire("sharp");
   const dependencyPath = resolve(dirname(webRequire.resolve("sharp")), "../..");
   const fixtureParent = join(project, ".school-local");
@@ -95,9 +95,12 @@ async function createFixture(t) {
   ]));
 
   const colors = [[20, 120, 200], [36, 162, 95], [228, 124, 60], [236, 207, 90]];
-  const pixels = (palette) => Buffer.from(Array.from({ length: 48 }, (_, i) => palette[i % palette.length]).flat());
-  const encode = (palette) => sharp(pixels(palette), { raw: { width: 8, height: 6, channels: 3 } }).png().toBuffer();
-  const [a, b] = await Promise.all([encode(colors.slice(0, 2)), encode(colors.slice(2))]);
+  const encode = (palette, width) => {
+    const height = 6;
+    const pixels = Buffer.from(Array.from({ length: width * height }, (_, i) => palette[i % palette.length]).flat());
+    return sharp(pixels, { raw: { width, height, channels: 3 } }).png().toBuffer();
+  };
+  const [a, b] = await Promise.all([encode(colors.slice(0, 2), imageWidth), encode(colors.slice(2), 8)]);
   const greeting = "Teks contoh.\n";
   const images = assetRefs.map((assetRef, index) => ({
     assetRef, scope: "published-anonymous", file: "published-images/" + (index === 2 ? "other.png" : "example.png"),
@@ -235,4 +238,72 @@ test("reviewed alternatives and passages remain bound to the reviewed derivative
   const rejected = JSON.parse((await f.run("bind-artwork-transcripts.mjs")).stdout);
   assert.deepEqual(rejected, { rendered: 0, reviewRequired: [transcriptPlacementKey(first.id)] });
   assert.deepEqual(JSON.parse(await f.read(f.bound)).transcripts, []);
+});
+
+
+test("upgrading V1 adds 384w while preserving full-size bindings and recoverable checksum identities", async (t) => {
+  const f = await createFixture(t, { imageWidth: 2080 });
+  const sharp = webRequire("sharp");
+  const original = await readFile(f.full(f.original));
+  const v1 = [];
+  const relativeAsset = (name) => f.migration + "derivatives/" + name;
+  const cache = f.migration + "image-cache-v1/" + sha(original) + ".json";
+
+  // Seed a real V1 cache from the generated pixels and the V1 encoder settings.
+  for (const width of [480, 960, 2048]) {
+    const { data, info } = await sharp(original).autoOrient().resize({ width }).webp({ quality: 86 })
+      .toBuffer({ resolveWithObject: true });
+    const name = sha(data) + ".webp";
+    await f.write(relativeAsset(name), data);
+    const stats = await stat(f.full(relativeAsset(name)), { bigint: true });
+    v1.push({ name, bytes: data.length, width, height: info.height, mtimeNs: stats.mtimeNs, ino: stats.ino });
+  }
+  const v1Records = v1.map(({ mtimeNs, ino, ...record }) => record);
+  await f.write(cache, json(v1Records));
+
+  await f.run("project-published-school.mjs");
+  const upgraded = await f.read(f.archive);
+  const reconciled = await f.read(f.reconciliation);
+  const cacheBytes = await f.read(cache);
+  const [added, ...reused] = JSON.parse(cacheBytes);
+  assert.equal(added.width, 384);
+  assert.deepEqual(reused, v1Records);
+  assert.equal(sha(await readFile(f.full(relativeAsset(added.name)))) + ".webp", added.name);
+
+  const { media, pages } = JSON.parse(upgraded);
+  const items = pages[1].sections[0].items;
+  const [first, second] = items[1].slides;
+  assert.deepEqual(first.image, second.image);
+  assert.deepEqual(first.image.variants.map(({ width }) => width), [384, 480, 960, 2048]);
+  assert.equal(first.image.src, "/school-media/archive/" + v1.at(-1).name);
+  assert.deepEqual(items[2].image.variants.map(({ width }) => width), [8]);
+  for (const { name, bytes } of [added, ...v1Records]) assert.equal(media[name], bytes);
+
+  await f.run("bind-image-alternatives.mjs");
+  assert.equal(JSON.parse(await f.read(f.alternatives)).alternatives[sha(firstId) + ":" + first.image.src], expectedAlt);
+
+  const smallFile = f.full(relativeAsset(added.name));
+  const smallBefore = await stat(smallFile, { bigint: true });
+  const cacheBefore = await stat(f.full(cache), { bigint: true });
+  await f.run("project-published-school.mjs");
+  assert.equal(await f.read(f.archive), upgraded);
+  assert.equal(await f.read(f.reconciliation), reconciled);
+  assert.equal((await stat(smallFile, { bigint: true })).mtimeNs, smallBefore.mtimeNs);
+  assert.equal((await stat(f.full(cache), { bigint: true })).mtimeNs, cacheBefore.mtimeNs);
+
+  // Simulate restoring the archive with the new derivative missing, then with bad bytes.
+  for (const damage of [() => rm(smallFile), () => writeFile(smallFile, "corrupt synthetic variant")]) {
+    await damage();
+    await f.run("project-published-school.mjs");
+    assert.equal(await f.read(f.archive), upgraded);
+    assert.equal(await f.read(f.reconciliation), reconciled);
+    assert.equal(await f.read(cache), cacheBytes);
+    assert.equal(sha(await readFile(smallFile)) + ".webp", added.name);
+    for (const { name, mtimeNs, ino } of v1) {
+      const file = f.full(relativeAsset(name));
+      assert.equal(sha(await readFile(file)) + ".webp", name);
+      const stats = await stat(file, { bigint: true });
+      assert.deepEqual([stats.mtimeNs, stats.ino], [mtimeNs, ino]);
+    }
+  }
 });
