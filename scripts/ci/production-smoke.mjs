@@ -1,0 +1,142 @@
+import assert from 'node:assert/strict'
+import { spawn } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises'
+import { createRequire } from 'node:module'
+import { createServer } from 'node:net'
+import { dirname, join, resolve } from 'node:path'
+import { once } from 'node:events'
+import { setTimeout as delay } from 'node:timers/promises'
+
+const app = resolve(process.argv[2] ?? 'web')
+const publicOnly = process.argv[3] === '--public-only'
+const scratch = join(dirname(app), '.school-local')
+await mkdir(scratch, { recursive: true })
+const fixture = await mkdtemp(join(scratch, 'ci-archive-'))
+const derivatives = join(fixture, 'derivatives')
+await mkdir(derivatives)
+
+const sharp = createRequire(join(app, 'package.json'))('sharp')
+const image = await sharp({
+  create: { width: 16, height: 12, channels: 3, background: '#146b67' },
+}).webp().toBuffer()
+const imageName = createHash('sha256').update(image).digest('hex') + '.webp'
+const unpublishedName = createHash('sha256').update('unlisted test image').digest('hex') + '.webp'
+await Promise.all([
+  writeFile(join(derivatives, imageName), image),
+  writeFile(join(derivatives, unpublishedName), image),
+])
+const archiveTitle = 'Synthetic Eco Archive'
+const archiveBody = 'Teks contoh untuk ujian penerbitan'
+const imageUrl = '/school-media/archive/' + imageName
+await writeFile(join(fixture, 'published-site.json'), JSON.stringify({
+  version: 1,
+  media: { [imageName]: image.length },
+  pages: [{
+    id: 'ci-page', pathname: '/ekosistem', title: archiveTitle, parentPathname: null,
+    sections: [{
+      id: 'ci-section', position: 1, anchors: [],
+      items: [
+        { id: 'ci-text', kind: 'text', order: 1, text: archiveBody, lang: 'ms', tag: 'p' },
+        { id: 'ci-photo', kind: 'inline', order: 2, position: 1, alt: 'Imej ujian sintetik',
+          image: { src: imageUrl, width: 16, height: 12, variants: [] } },
+      ],
+    }],
+  }],
+}))
+
+const reservation = createServer().listen(0, '127.0.0.1')
+await once(reservation, 'listening')
+const { port } = reservation.address()
+await new Promise((done, fail) => reservation.close((error) => error ? fail(error) : done()))
+const origin = 'http://127.0.0.1:' + port
+const server = spawn(process.execPath, [
+  join(app, 'node_modules', 'next', 'dist', 'bin', 'next'),
+  'start', app, '--hostname', '127.0.0.1', '--port', String(port),
+], {
+  env: {
+    ...process.env,
+    NODE_ENV: 'production',
+    NEXT_TELEMETRY_DISABLED: '1',
+    SCHOOL_CMS_ENABLED: 'false',
+    SCHOOL_TEACHER_PREVIEW_DEV: '0',
+    SCHOOL_PUBLISHED_ARCHIVE_DIR: fixture,
+  },
+  stdio: ['ignore', 'inherit', 'inherit'],
+  windowsHide: true,
+})
+const exited = once(server, 'exit')
+exited.catch(() => {})
+const request = (path, options) => fetch(origin + path, {
+  redirect: 'manual', signal: AbortSignal.timeout(15_000), ...options,
+})
+
+try {
+  const deadline = Date.now() + 30_000
+  let homepage
+  while (!homepage && Date.now() < deadline) {
+    if (server.exitCode !== null || server.signalCode !== null) {
+      throw new Error('The production server exited before its health check.')
+    }
+    homepage = await request('/').catch(() => undefined)
+    if (!homepage) await delay(250)
+  }
+  assert.ok(homepage, 'The production server did not become ready.')
+  assert.equal(homepage.status, 200, 'homepage')
+  assert.match(await homepage.text(), /Sungai Buaya/i)
+
+  const archive = await request('/ekosistem')
+  assert.equal(archive.status, 200, 'published archive')
+  const markup = await archive.text()
+  assert.match(markup, new RegExp(archiveTitle))
+  assert.match(markup, new RegExp(archiveBody))
+
+  const search = await request('/carian?q=Synthetic%20Eco%20Archive')
+  assert.equal(search.status, 200, 'public search')
+  assert.match(await search.text(), new RegExp(archiveTitle))
+
+  const eligible = await request(imageUrl)
+  assert.equal(eligible.status, 200, 'allowlisted archive image')
+  assert.match(eligible.headers.get('content-type'), /^image\/webp\b/)
+  assert.deepEqual(Buffer.from(await eligible.arrayBuffer()), image)
+  const unlisted = await request('/school-media/archive/' + unpublishedName)
+  assert.equal(unlisted.status, 404, 'unlisted archive image')
+
+  const tamil = await request('/?lang=ta')
+  assert.equal(tamil.status, 200, 'Tamil homepage')
+  assert.match(await tamil.text(), /lang="ta"/)
+
+  const missing = await request('/synthetic-ci-missing-route')
+  if (missing.status !== 404) {
+    assert.equal(missing.status, 200, 'unrecognized public route')
+    assert.match(await missing.text(), /NEXT_HTTP_ERROR_FALLBACK;404|This page could not be found\./)
+  }
+
+  if (!publicOnly) {
+    for (const path of ['/staff', '/staff/preview/1', '/staff/preview/1/frame', '/admin', '/admin/create-first-user']) {
+      const response = await request(path)
+      const html = await response.text()
+      if (response.status !== 404) {
+        assert.equal(response.status, 200, path)
+        // Next can stream its not-found boundary once the root layout has started the response.
+        assert.match(html, /NEXT_HTTP_ERROR_FALLBACK;404|This page could not be found\./, path)
+      }
+      assert.doesNotMatch(html, /<form[\s>]|staff-preview-frame|staff-records/, path)
+    }
+
+    for (const [method, path] of [
+      ['GET', '/api/school-content?draft=true'],
+      ['GET', '/api/private-media'],
+      ['POST', '/api/school-staff/first-register'],
+    ]) {
+      const response = await request(path, { method })
+      assert.equal(response.status, 404, path)
+      assert.match(response.headers.get('cache-control'), /(?:^|,\s*)no-store(?:,|$)/, path)
+    }
+  }
+
+  console.log('Production smoke passed: public homepage, Tamil, archive, search, media allowlist and missing routes.' + (publicOnly ? '' : ' Anonymous staff and CMS gates passed.'))
+} finally {
+  if (server.exitCode === null && server.signalCode === null) server.kill()
+  await exited
+}
