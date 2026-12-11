@@ -1,20 +1,33 @@
 import type { Metadata } from "next";
+import { notFound } from "next/navigation";
 import { PublicHome } from "../../components/public/PublicHome";
-import { localize } from "../../lib/public/content";
+import { defaultPublicNavigation } from "../../lib/public/content";
 import { readPublishedHome } from "../../lib/public/published-home";
+import { readPublishedArchive } from "../../lib/public/published-archive";
+import { availableHref, availableHome, availableSiteLinks, contentLocale, effectiveHome, releasedContent } from "../../lib/public/release-routing";
+import { readReleaseIndex } from "../../lib/public/read-release-index";
 
 type HomeProps = { searchParams: Promise<{ lang?: string | string[] }> };
 
 export async function generateMetadata({ searchParams }: HomeProps): Promise<Metadata> {
-  const [{ lang }, { home }] = await Promise.all([searchParams, readPublishedHome()]);
-  const locale = lang === "ta" ? "ta" : "ms";
+  const locale = contentLocale((await searchParams).lang);
+  const [states, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedHome()]);
+  if (states.get("/")?.state === "withdrawn") return { robots: { index: false, follow: false } };
+  const name = releasedContent(states, "/")?.home?.schoolName ?? mounted.home.schoolName;
   return {
-    title: localize(home.schoolName, locale).text,
-    description: localize(home.greeting, locale).text,
+    title: locale === "ta" && name.ta ? name.ta : name.ms,
+    description: "Laman web SJK(T) Sungai Buaya. Pengumuman, aktiviti dan pautan sekolah.",
   };
 }
 
 export default async function HomePage({ searchParams }: HomeProps) {
-  const [{ lang }, { home, motto }] = await Promise.all([searchParams, readPublishedHome()]);
-  return <PublicHome data={home} motto={motto} locale={lang === "ta" ? "ta" : "ms"} />;
+  const locale = contentLocale((await searchParams).lang);
+  const [states, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()]);
+  const release = releasedContent(states, "/");
+  const home = effectiveHome(states, mounted.home);
+  if (!home) notFound();
+  const data = availableHome(states, home, defaultPublicNavigation);
+  const archive = release ? release.archive ?? null : baseline?.pages.find(({ pathname }) => pathname === "/") ?? null;
+  const featuredHref = availableHref(states, data.activity.href) ?? null;
+  return <PublicHome data={data} motto={mounted.motto} locale={locale} archive={archive} featuredHref={featuredHref} siteLinks={availableSiteLinks(states)} />;
 }

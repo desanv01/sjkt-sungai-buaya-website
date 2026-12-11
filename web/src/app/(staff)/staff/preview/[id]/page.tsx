@@ -1,0 +1,27 @@
+import { CONTENT } from '@/cms/access'
+import { requireSchoolDraft } from '@/cms/session'
+import { PreviewFrame } from '@/components/staff/PreviewFrame'
+import { StaffHeader } from '@/components/staff/StaffHeader'
+import '@/components/staff/staff.css'
+
+export const dynamic = 'force-dynamic'
+
+export default async function PreviewPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params
+  const { draft } = await requireSchoolDraft(id)
+  return (
+    <div className="staff-workspace">
+      <StaffHeader title={draft.kind === 'home' ? 'Pratonton laman utama' : 'Pratonton halaman arkib'} />
+      <main className="staff-preview">
+        <div className="staff-preview-heading">
+          <div>
+            <h2>{draft.name}</h2>
+            <p>Versi tersimpan · {draft._status === 'published' ? 'Diterbitkan' : 'Draf'}</p>
+          </div>
+          <a href={`/admin/collections/${CONTENT}/${draft.id}`}>Sunting kandungan</a>
+        </div>
+        <PreviewFrame src={`/staff/preview/${draft.id}/frame`} title={`Pratonton ${draft.name}`} />
+      </main>
+    </div>
+  )
+}

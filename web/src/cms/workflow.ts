@@ -1,0 +1,151 @@
+import { sql } from '@payloadcms/db-postgres'
+import { APIError, Forbidden, NotFound, type Endpoint, type PayloadRequest } from 'payload'
+import type { Localized } from '../domain/public'
+import { CONTENT, relationshipId, staffScope } from './access'
+import { workflowAuditAction } from './audit'
+
+const actions = ['save', 'request-review', 'publish', 'unpublish', 'restore'] as const
+type WorkflowAction = typeof actions[number]
+
+async function lock(req: PayloadRequest, namespace: number, id: number) {
+  const connection = req.payload.db as typeof req.payload.db & {
+    sessions: Record<string, { db: { execute: (statement: ReturnType<typeof sql>) => Promise<unknown> } }>
+  }
+  const key = await req.transactionID
+  const transaction = key != null ? connection.sessions?.[key]?.db : undefined
+  if (!transaction) throw new APIError('The editorial transaction could not start.', 503)
+  await transaction.execute(sql`select pg_advisory_xact_lock(${namespace}::integer, ${id}::integer)`)
+}
+
+export function lockEditorialRecord(req: PayloadRequest, id: number) {
+  return lock(req, 14819156, id)
+}
+
+export function lockSchoolReleaseRevision(req: PayloadRequest) {
+  return lock(req, 14819158, 1)
+}
+
+export async function readWorkflowRecord(req: PayloadRequest, id: number) {
+  const { docs: [doc] } = await req.payload.find({
+    collection: CONTENT, where: { id: { equals: id } },
+    req, overrideAccess: false, depth: 0, limit: 1, draft: true,
+  })
+  if (!doc) throw new NotFound()
+
+  const { docs: [latest] } = await req.payload.findVersions({
+    collection: CONTENT, where: { parent: { equals: id } },
+    req, overrideAccess: false, depth: 0, limit: 1, sort: '-id',
+  })
+  if (!latest) throw new NotFound()
+  const snapshot = latest.version as typeof latest.version & {
+    name: string
+    kind: string
+    archiveSourceId?: string
+    title?: Partial<Localized>
+    _status?: 'draft' | 'published'
+    review?: 'working' | 'requested'
+  }
+  return { doc: { ...snapshot, id: doc.id }, revisionId: latest.id }
+}
+
+function getCommand(input: unknown) {
+  if (!input || typeof input !== 'object') throw new APIError('An editorial command is required.', 400)
+  const data = input as Record<string, unknown>
+  const action = actions.find((value) => value === data.action)
+  const expectedRevision = relationshipId(data.expectedRevision)
+  if (!action || expectedRevision === undefined) throw new APIError('An action and saved revision are required.', 400)
+
+  const restoreVersion = relationshipId(data.restoreVersion)
+  if (action === 'restore' && restoreVersion === undefined) throw new APIError('Choose a revision to restore.', 400)
+
+  const patch: { name?: string; title?: { ms: string; ta?: string } } = {}
+  if (action === 'save') {
+    if (typeof data.name !== 'string' || !data.name.trim() || data.name.length > 180 ||
+        typeof data.titleMs !== 'string' || !data.titleMs.trim() || data.titleMs.length > 240 ||
+        (data.titleTa !== undefined && (typeof data.titleTa !== 'string' || data.titleTa.length > 240))) {
+      throw new APIError('Enter a name and a Malay title within the allowed length.', 400)
+    }
+    patch.name = data.name.trim()
+    patch.title = { ms: data.titleMs.trim(), ta: typeof data.titleTa === 'string' ? data.titleTa.trim() : '' }
+  }
+  return { action, expectedRevision, restoreVersion, patch }
+}
+
+function needsPublisher(action: WorkflowAction) {
+  return action === 'publish' || action === 'unpublish' || action === 'restore'
+}
+
+export async function runEditorialWorkflow(req: PayloadRequest, id: number, input: unknown) {
+  const staff = staffScope(req.user)
+  if (!staff) throw new Forbidden()
+  const { action, expectedRevision, restoreVersion, patch } = getCommand(input)
+  if (needsPublisher(action) && staff.role === 'contributor') throw new Forbidden()
+
+  const db = req.payload.db
+  const transactionID = await db.beginTransaction()
+  if (transactionID == null) throw new APIError('The editorial transaction could not start.', 503)
+  req.transactionID = transactionID
+  try {
+    await lockEditorialRecord(req, id)
+    const { revisionId } = await readWorkflowRecord(req, id)
+    if (Number(revisionId) !== expectedRevision) {
+      throw new APIError('This record changed. Reload the saved revision before submitting again.', 409)
+    }
+    workflowAuditAction(req, action)
+
+    if (action === 'restore' && restoreVersion !== undefined) {
+      const version = await req.payload.findVersionByID({
+        collection: CONTENT, id: String(restoreVersion), req, overrideAccess: false, depth: 0,
+      })
+      if (relationshipId(version.parent) !== id) throw new NotFound()
+      await req.payload.restoreVersion({ collection: CONTENT, id: String(restoreVersion), req, overrideAccess: false })
+    } else {
+      const draft = action === 'save' || action === 'request-review'
+      await req.payload.update({
+        collection: CONTENT, id, req, overrideAccess: false, depth: 0, draft, overrideLock: false,
+        data: {
+          ...patch,
+          _status: action === 'publish' ? 'published' : 'draft',
+          review: action === 'request-review' ? 'requested' : 'working',
+        },
+      })
+    }
+
+    const saved = await readWorkflowRecord(req, id)
+    await db.commitTransaction(transactionID)
+    return { revisionId: saved.revisionId, status: saved.doc._status, review: saved.doc.review }
+  } catch (error) {
+    await db.rollbackTransaction(transactionID)
+    throw error
+  } finally {
+    delete req.transactionID
+  }
+}
+
+const privateHeaders = { 'Cache-Control': 'private, no-store' }
+
+export const editorialEndpoints: Endpoint[] = [
+  {
+    path: '/:id/workflow',
+    method: 'get',
+    handler: async (req) => {
+      if (!staffScope(req.user)) throw new Forbidden()
+      const id = relationshipId(req.routeParams?.id)
+      if (id === undefined) throw new NotFound()
+      const { doc, revisionId } = await readWorkflowRecord(req, id)
+      return Response.json({ revisionId, status: doc._status, review: doc.review }, { headers: privateHeaders })
+    },
+  },
+  {
+    path: '/:id/workflow',
+    method: 'post',
+    handler: async (req) => {
+      if (!staffScope(req.user)) throw new Forbidden()
+      const id = relationshipId(req.routeParams?.id)
+      if (id === undefined) throw new NotFound()
+      const command = await req.json?.().catch(() => undefined)
+      const saved = await runEditorialWorkflow(req, id, command)
+      return Response.json(saved, { headers: privateHeaders })
+    },
+  },
+]

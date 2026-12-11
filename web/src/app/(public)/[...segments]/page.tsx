@@ -1,33 +1,39 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { notFound, permanentRedirect } from "next/navigation";
+import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { NoticeRows } from "../../../components/public/PublicHome";
 import { Words } from "../../../components/public/PublicChrome";
-import { PublishedArchive } from "../../../components/public/PublishedArchive";
+import { PublicContentPage } from "../../../components/public/PublicContentPage";
 import { readPublishedArchive, type ArchivePage } from "../../../lib/public/published-archive";
 import { readPublishedArtwork } from "../../../lib/public/published-artwork";
-import { PublicPage } from "../../../components/public/PublicPage";
-import { SchoolImage } from "../../../components/public/SchoolImage";
-import { formatActivityDate, labels, localizedHref, type Locale, type PublicHomeData } from "../../../lib/public/content";
 import { readPublishedHome } from "../../../lib/public/published-home";
-import { archiveIndex, ecosystemLinks, findPublicPage, indexActivity, searchPublicPages, sourceLink, type IndexedPage } from "../../../lib/public/routes";
+import { readReleaseIndex } from "../../../lib/public/read-release-index";
+import { availableHref, availableHome, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent, type ReleaseIndex } from "../../../lib/public/release-routing";
+import { SchoolImage } from "../../../components/public/SchoolImage";
+import { defaultPublicNavigation, formatActivityDate, localize, labels, localizedHref, type Locale } from "../../../lib/public/content";
+import { indexActivity, archiveIndex, ecosystemLinks, findPublicPage, publicBreadcrumb, searchPublicPages, sourceLink, type IndexedPage } from "../../../lib/public/routes";
 
 type RouteProps = {
   params: Promise<{ segments: string[] }>;
   searchParams: Promise<{ lang?: string | string[]; q?: string | string[]; tahun?: string | string[] }>;
 };
 
-export async function generateMetadata({ params }: RouteProps): Promise<Metadata> {
-  const { segments } = await params;
-  const path = segments.join("/");
-  const page = findPublicPage(path);
-  const [archive, { home }] = await Promise.all([readPublishedArchive(), readPublishedHome()]);
-  const migrated = archive?.pages.find(({ pathname }) => pathname === "/" + path);
-  const title = migrated?.title ?? (page?.kind === "story" ? home.activity.title.ms : page?.title.ms);
-  return title ? { title: title + " | " + home.schoolName.ms } : {};
+export async function generateMetadata({ params, searchParams }: RouteProps): Promise<Metadata> {
+  const [{ segments }, filters] = await Promise.all([params, searchParams]);
+  const pathname = "/" + segments.join("/");
+  const locale = contentLocale(filters.lang);
+  const [states, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()]);
+  if (states.get(pathname)?.state === "withdrawn") return { robots: { index: false, follow: false } };
+  const release = releasedContent(states, pathname);
+  const fallback = findPublicPage(pathname.slice(1));
+  const archive = baseline?.pages.find((record) => record.pathname === pathname);
+  const title = release ? localize(contentTitle(release), locale).text : archive?.title ?? fallback?.title.ms;
+  const schoolName = releasedContent(states, "/")?.home?.schoolName ?? mounted.home.schoolName;
+  return title ? { title: title + " | " + localize(schoolName, locale).text } : {};
 }
 
 function PageList({ items, locale }: { items: IndexedPage[]; locale: Locale }) {
+  if (!items.length) return null;
   return (
     <ul className="school-list">
       {items.map(({ href, title, date }) => (
@@ -42,11 +48,11 @@ function PageList({ items, locale }: { items: IndexedPage[]; locale: Locale }) {
   );
 }
 
-async function SearchResults({ query, locale, archive, home }: {
-  query: string; locale: Locale; archive: ArchivePage[]; home: PublicHomeData;
+async function SearchResults({ query, locale, archive, states, home }: {
+  query: string; locale: Locale; archive: ArchivePage[]; states: ReleaseIndex; home: Awaited<ReturnType<typeof readPublishedHome>>["home"];
 }) {
   const artwork = query ? await readPublishedArtwork() : new Map();
-  const results = searchPublicPages(query, archive, home, artwork);
+  const results = searchPublicPages(query, archive, states, home, artwork);
   return (
     <>
       <form className="school-inner-search" action="/carian" role="search" aria-label={locale === "ta" ? "தளத் தேடல்" : "Carian laman"}>
@@ -76,51 +82,75 @@ function OriginalLink({ path, locale }: { path: string; locale: Locale }) {
 export default async function ContentPage({ params, searchParams }: RouteProps) {
   const [{ segments }, filters] = await Promise.all([params, searchParams]);
   const path = segments.join("/");
-  const locale = filters.lang === "ta" ? "ta" : "ms";
+  const pathname = "/" + path;
+  const locale = contentLocale(filters.lang);
   if (path === "utama") permanentRedirect(localizedHref("/", locale));
   if (path === "takwim") permanentRedirect(localizedHref("/kalendar", locale));
   if (path === "hubungi") permanentRedirect(localizedHref("/direktori", locale));
-  const page = findPublicPage(path);
-  if (!page) notFound();
-  const [projection, { home, motto }] = await Promise.all([readPublishedArchive(), readPublishedHome()]);
-  const archive = projection?.pages ?? [];
-  const migrated = archive.find(({ pathname }) => pathname === "/" + path);
-  const fallbackTitle: IndexedPage["title"] = page.kind === "story" ? home.activity.title : page.title;
-  const title = migrated ? { ms: migrated.title, ta: fallbackTitle.ta } : fallbackTitle;
-  const parentPage = migrated?.parentPathname ? archive.find(({ pathname }) => pathname === migrated.parentPathname) : undefined;
+
+  const [states, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()]);
+  if (states.get(pathname)?.state === "withdrawn") {
+    const replacement = availableHref(states, pathname);
+    if (replacement) redirect(localizedHref(replacement, locale));
+    notFound();
+  }
+  const release = releasedContent(states, pathname);
+  const archive = effectiveArchive(states, baseline?.pages ?? []);
+  const page = findPublicPage(path, archive);
+  const kind = release && !release.archive ? release.kind : page?.kind ?? release?.kind;
+  if (!kind) notFound();
+
+  const migrated = archive.find((record) => record.pathname === pathname);
+  const fallbackTitle = page?.title as IndexedPage["title"] | undefined;
+  const title = release ? contentTitle(release)
+    : migrated ? { ms: migrated.title, ta: fallbackTitle?.ta }
+    : fallbackTitle;
+  if (!title) notFound();
+
+  const parent = publicBreadcrumb(states, archive, pathname, release?.parentPathname ?? migrated?.parentPathname);
   const query = typeof filters.q === "string" ? filters.q.trim().slice(0, 120) : "";
+  const home = availableHome(states, releasedContent(states, "/")?.home ?? mounted.home, defaultPublicNavigation);
   const { activity, notices, schoolName, navigation } = home;
+  const publishedActivities: IndexedPage[] = [...states.values()].flatMap((entry) =>
+    entry.state === "published" && entry.content.kind === "activity"
+      ? [{ href: entry.content.pathname, title: contentTitle(entry.content), date: entry.content.date ?? entry.content.archive?.date }]
+      : []);
   const children = archive.filter(({ parentPathname }) => parentPathname === "/aktiviti");
-  const storyIndex: IndexedPage[] = children.length ? children.map(({ pathname, title, date }) => ({
+  const archivedActivities = children.length ? children.map(({ pathname, title, date }) => ({
     href: pathname, title: { ms: title }, date,
-  })) : [indexActivity(home), ...archiveIndex];
+  })) : [indexActivity(home), ...archiveIndex].filter(({ href }) => availableHref(states, href) === href);
+  const storyIndex = [...new Map([...archivedActivities, ...publishedActivities].map((row) => [row.href, row])).values()];
   const archiveYears = [...new Set(storyIndex.flatMap(({ date }) => date ? [date.slice(0, 4)] : []))].sort().reverse();
   const selectedYear = typeof filters.tahun === "string" && archiveYears.includes(filters.tahun) ? filters.tahun : "";
   const ecosystemIndex = archive.filter(({ parentPathname }) => parentPathname === "/ekosistem");
   const schoolHome = archive.find(({ pathname }) => pathname === "/");
+  const archivedSourcePath = migrated?.id.startsWith("page:") ? migrated.id.slice(5) : path;
   return (
-    <PublicPage locale={locale} schoolName={schoolName} navigation={navigation} motto={motto} pathname={"/" + path} query={page.kind === "search" ? query : undefined}>
-      <header className="school-inner-banner">
-        <div className="school-wrap">
-          <nav className="school-breadcrumb" aria-label={locale === "ta" ? "நீங்கள் இருக்கும் பக்கம்" : "Jejak halaman"}>
-            <Link href={localizedHref("/", locale)}><Words value={labels.home} locale={locale} /></Link>
-            <span aria-hidden="true">/</span>
-            {parentPage && parentPage.pathname !== "/" && (
-              <>
-                <Link href={localizedHref(parentPage.pathname, locale)} lang="ms">{parentPage.title}</Link>
-                <span aria-hidden="true">/</span>
-              </>
-            )}
-            <span aria-current="page"><Words value={title} locale={locale} /></span>
-          </nav>
-          <h1><Words value={title} locale={locale} /></h1>
-        </div>
-      </header>
-      <div className="school-wrap school-inner-content">
-        {page.kind === "search" && <SearchResults query={query} locale={locale} archive={archive} home={home} />}
-        {migrated && <PublishedArchive page={migrated} locale={locale} />}
-        {page.kind === "notices" && <NoticeRows notices={notices} locale={locale} />}
-        {page.kind === "archive" && (
+    <PublicContentPage
+      locale={locale}
+      schoolName={schoolName}
+      motto={mounted.motto}
+      pathname={pathname}
+      title={title}
+      parent={parent}
+      query={kind === "search" ? query : undefined}
+      navigation={navigation}
+      siteLinks={availableSiteLinks(states)}
+      date={release?.date}
+      sections={release?.sections}
+      archive={migrated}
+    >
+        {kind === "search" && <SearchResults query={query} locale={locale} archive={archive} states={states} home={home} />}
+        {kind === "notices" && (
+          <>
+            <NoticeRows notices={notices} locale={locale} />
+            <PageList items={[...states.values()].flatMap((entry) =>
+              entry.state === "published" && entry.content.kind === "notice" && entry.content.pathname !== pathname
+                ? [{ href: entry.content.pathname, title: contentTitle(entry.content), date: entry.content.date }]
+                : [])} locale={locale} />
+          </>
+        )}
+        {kind === "archive" && (
           <>
             <form className="school-inner-search" action={"/" + path}>
               {locale === "ta" && <input type="hidden" name="lang" value="ta" />}
@@ -147,7 +177,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
             )}
           </>
         )}
-        {page.kind === "story" && !migrated && (
+        {kind === "story" && !migrated && !release && (
           <>
             <div className="school-inner-copy">
               <time className="school-post-date" dateTime={activity.date}>{formatActivityDate(activity.date, locale)}</time>
@@ -164,23 +194,23 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
             )}
           </>
         )}
-        {page.kind === "services" && <PageList items={home.shortcuts.map(({ href, label }) => ({ href, title: label }))} locale={locale} />}
-        {page.kind === "history" && !migrated && (
+        {kind === "services" && <PageList items={home.shortcuts.map(({ href, label }) => ({ href, title: label }))} locale={locale} />}
+        {kind === "history" && !migrated && !release && (
           <div className="school-inner-copy">
             <SchoolImage image={home.banner} sizes="(max-width: 780px) 100vw, 700px" featured />
             <OriginalLink path={path} locale={locale} />
           </div>
         )}
-        {page.kind === "ecosystem" && <PageList items={ecosystemIndex.length
+        {kind === "ecosystem" && <PageList items={ecosystemIndex.length
           ? ecosystemIndex.map(({ pathname, title }) => ({ href: pathname, title: { ms: title } }))
-          : ecosystemLinks.map(({ path, title }) => ({ href: "/" + path, title: { ms: title } }))} locale={locale} />}
-        {page.kind === "contact" && schoolHome && (
+          : ecosystemLinks.filter(({ path }) => availableHref(states, "/" + path) === "/" + path)
+            .map(({ path, title }) => ({ href: "/" + path, title: { ms: title } }))} locale={locale} />}
+        {kind === "contact" && schoolHome && (
           <Link className="school-inline-link" href={localizedHref("/#warga-sekolah", locale)}>
             {locale === "ta" ? "பள்ளிப் பணியாளர்களும் தொடர்பும்" : "Warga sekolah dan maklumat hubungan"}
           </Link>
         )}
-        {(migrated || page.kind === "contact" || page.kind === "source") && <OriginalLink path={path} locale={locale} />}
-      </div>
-    </PublicPage>
+        {(migrated || !release && (kind === "contact" || kind === "source")) && <OriginalLink path={archivedSourcePath} locale={locale} />}
+    </PublicContentPage>
   );
 }

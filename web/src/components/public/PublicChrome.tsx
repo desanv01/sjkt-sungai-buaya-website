@@ -3,7 +3,7 @@
 import { useId, useRef, useSyncExternalStore, type KeyboardEvent, type ReactNode } from "react";
 import Link from "next/link";
 import type { PublicNavigationItem } from "../../domain/public";
-import { labels, localize, localizedHref, type Localized, type Locale } from "../../lib/public/content";
+import { defaultPublicNavigation, labels, localize, localizedHref, type Localized, type Locale } from "../../lib/public/content";
 
 const themeEvent = "school-theme-change";
 const themeKey = "sungai-buaya-theme";
@@ -38,21 +38,6 @@ function chooseTheme(theme: Theme) {
   window.dispatchEvent(new Event(themeEvent));
 }
 
-const defaultNav: PublicNavigationItem[] = [
-  { id: "home", href: "/", label: labels.home, children: [] },
-  {
-    id: "school", label: labels.school, children: [
-      { id: "history", href: "/sejarah", label: labels.history, children: [] },
-      { id: "environment", href: "/ekosistem", label: labels.ecosystem, children: [] },
-      { id: "contact", href: "/direktori", label: labels.contact, children: [] },
-    ],
-  },
-  { id: "activity", href: "/aktiviti", label: labels.activity, children: [] },
-  { id: "panitia", href: "/panitia", label: { ms: "Panitia", ta: "பாடக் குழுக்கள்" }, children: [] },
-  { id: "pibg", href: "/pibg", label: { ms: "PIBG", ta: "பெற்றோர் ஆசிரியர் சங்கம்" }, children: [] },
-  { id: "notices", href: "/pengumuman", label: labels.notices, children: [] },
-];
-
 export function Words({ value, locale }: { value: Localized; locale: Locale }) {
   const { text, lang } = localize(value, locale);
   return <span lang={lang}>{text}</span>;
@@ -77,7 +62,7 @@ type ChromeProps = {
   footer?: ReactNode;
 };
 
-export function PublicChrome({ children, locale, schoolName, pathname, query, navigation = defaultNav, footer }: ChromeProps) {
+export function PublicChrome({ children, locale, schoolName, pathname, query, navigation = defaultPublicNavigation, footer }: ChromeProps) {
   const theme = useSyncExternalStore(subscribe, () => selectedTheme ?? readTheme(), () => "navy");
   const mainId = useId();
   const disclosureGroup = useId();

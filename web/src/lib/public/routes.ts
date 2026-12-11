@@ -1,3 +1,4 @@
+import { availableHref, contentTitle, releasedContent, releaseText, type ReleaseIndex } from "./release-routing";
 import { searchableArtwork, type ArtworkIndex } from "./published-artwork";
 import type { ArchivePage } from "./published-archive";
 import { labels, localize, originalSite, publicSample, type Localized, type PublicHomeData } from "./content";
@@ -40,10 +41,12 @@ export const sectionPages = {
 
 type SectionPage = (typeof sectionPages)[keyof typeof sectionPages];
 
-export function findPublicPage(path: string): SectionPage | undefined {
+export function findPublicPage(path: string, archive: ArchivePage[] = []): SectionPage | undefined {
   if (Object.hasOwn(sectionPages, path)) return sectionPages[path as keyof typeof sectionPages];
   const archived = [...archiveLinks, ...ecosystemLinks].find((link) => link.path === path);
   if (archived) return { title: { ms: archived.title }, kind: "source" };
+  const migrated = archive.find(({ pathname }) => pathname === "/" + path);
+  if (migrated) return { title: { ms: migrated.title }, kind: "source" };
 }
 
 export type IndexedPage = { href: string; title: Localized; date?: string; description?: Localized };
@@ -67,13 +70,14 @@ const searchablePages: IndexedPage[] = [
 ];
 
 export function searchPublicPages(
-  query: string, archive: ArchivePage[], home: PublicHomeData, artwork: ArtworkIndex = new Map(),
+  query: string, archive: ArchivePage[] = [], releases: ReleaseIndex = new Map(), home: PublicHomeData = publicSample,
+  artwork: ArtworkIndex = new Map(),
 ) {
   const normalize = (value: string) => value.normalize("NFC").toLocaleLowerCase("ms-MY");
   const terms = normalize(query).split(/\s+/u).filter(Boolean);
   if (!terms.length) return [];
   const archiveRoutes = new Set(archive.map(({ pathname }) => pathname));
-  const published: IndexedPage[] = archive.map((page) => ({
+  const baseline: IndexedPage[] = archive.filter(({ pathname }) => !releases.has(pathname)).map((page) => ({
     href: page.pathname,
     title: { ms: page.title },
     description: { ms: [
@@ -85,12 +89,23 @@ export function searchPublicPages(
     ].join(" ") },
     date: page.date,
   }));
+  const published: IndexedPage[] = [...releases.values()].flatMap((entry) => {
+    if (entry.state !== "published") return [];
+    const { content } = entry;
+    const page = content.archive;
+    return [{ href: content.pathname, title: contentTitle(content), date: content.date ?? page?.date,
+      description: { ms: [releaseText(content), ...(page ? searchableArtwork(artwork, page) : [])].join(" ") } }];
+  });
   const homeEntries: IndexedPage[] = [
     { href: "/", title: home.schoolName, description: home.seasonalGreeting },
     indexActivity(home),
     ...home.notices.map(({ id, title, href }) => ({ href: href ?? "/pengumuman#" + id, title })),
   ];
-  return [...published, ...[...homeEntries, ...searchablePages].filter(({ href }) => !archiveRoutes.has(href))].filter(({ title, description, date }) => {
+  const once = [...published, ...baseline, ...[...homeEntries, ...searchablePages].filter(({ href }) => {
+    const pathname = href.split("#", 1)[0];
+    return !releases.has(pathname) && !archiveRoutes.has(href);
+  })];
+  return once.filter(({ title, description, date }) => {
     const haystack = normalize([
       localize(title, "ms").text,
       title.ta,
@@ -104,4 +119,15 @@ export function searchPublicPages(
 
 export function sourceLink(path: string) {
   return originalSite + "/" + (path === "direktori" ? "utama" : path);
+}
+
+export function publicBreadcrumb(index: ReleaseIndex, archive: ArchivePage[], pathname: string, parentHint?: string | null) {
+  const defaultParent = pathname.startsWith("/aktiviti/") ? "/aktiviti" : undefined;
+  const parent = parentHint || defaultParent;
+  const target = parent ? availableHref(index, parent) : undefined;
+  if (!target || target === "/") return;
+  const entry = releasedContent(index, target);
+  const migrated = archive.find((page) => page.pathname === target);
+  const title = entry ? contentTitle(entry) : migrated ? { ms: migrated.title } : findPublicPage(target.slice(1))?.title;
+  return title ? { pathname: target, title } : undefined;
 }

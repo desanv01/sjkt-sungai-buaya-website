@@ -1,7 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { PublicNavigationItem } from "../../domain/public";
-import { labels, localizedHref, originalSite, schoolMotto, type Locale, type Localized } from "../../lib/public/content";
+import { defaultPublicSiteLinks, labels, localizedHref, originalSite, schoolMotto, type Locale, type Localized, type PublicSiteLinks } from "../../lib/public/content";
 import { PublicChrome, Words } from "./PublicChrome";
 import "./public.css";
 
@@ -10,12 +10,13 @@ type PublicPageProps = {
   schoolName: Localized;
   locale: Locale;
   pathname: string;
-  motto?: string;
   query?: string;
   navigation?: PublicNavigationItem[];
+  siteLinks?: PublicSiteLinks;
+  motto?: string;
 };
 
-export function PublicPage({ children, schoolName, locale, pathname, query, navigation, motto = schoolMotto }: PublicPageProps) {
+export function PublicPage({ children, schoolName, locale, pathname, query, navigation, siteLinks = defaultPublicSiteLinks, motto = schoolMotto }: PublicPageProps) {
   return (
     <PublicChrome schoolName={schoolName} locale={locale} pathname={pathname} query={query} navigation={navigation} footer={
       <footer className="school-footer">
@@ -25,8 +26,8 @@ export function PublicPage({ children, schoolName, locale, pathname, query, navi
             <p lang="ta">{motto}</p>
           </div>
           <ul>
-            <li><Link href={localizedHref("/pengumuman", locale)}><Words value={labels.notices} locale={locale} /></Link></li>
-            <li><Link href={localizedHref("/aktiviti", locale)}><Words value={labels.archive} locale={locale} /></Link></li>
+            {siteLinks.notices && <li><Link href={localizedHref(siteLinks.notices, locale)}><Words value={labels.notices} locale={locale} /></Link></li>}
+            {siteLinks.activities && <li><Link href={localizedHref(siteLinks.activities, locale)}><Words value={labels.archive} locale={locale} /></Link></li>}
             <li><a href={originalSite + "/utama"}><Words value={labels.original} locale={locale} /></a></li>
           </ul>
         </div>

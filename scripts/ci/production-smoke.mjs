@@ -9,7 +9,8 @@ import { once } from 'node:events'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const app = resolve(process.argv[2] ?? 'web')
-const publicOnly = process.argv[3] === '--public-only'
+const publicOnly = process.argv.includes('--public-only')
+const invalidCms = process.argv.includes('--invalid-cms')
 const scratch = join(dirname(app), '.school-local')
 await mkdir(scratch, { recursive: true })
 const fixture = await mkdtemp(join(scratch, 'ci-archive-'))
@@ -77,8 +78,9 @@ const server = spawn(process.execPath, [
     ...process.env,
     NODE_ENV: 'production',
     NEXT_TELEMETRY_DISABLED: '1',
-    SCHOOL_CMS_ENABLED: 'false',
-    SCHOOL_TEACHER_PREVIEW_DEV: '0',
+    SCHOOL_CMS_ENABLED: invalidCms ? 'true' : 'false',
+    PAYLOAD_SECRET: '',
+    SCHOOL_TEACHER_PREVIEW_DEV: invalidCms ? '1' : '0',
     SCHOOL_PUBLISHED_ARCHIVE_DIR: fixture,
     SCHOOL_PUBLISHED_ARTWORK_FILE: artworkPath,
   },
@@ -91,17 +93,7 @@ const request = (path, options) => fetch(origin + path, {
   redirect: 'manual', signal: AbortSignal.timeout(15_000), ...options,
 })
 
-try {
-  const deadline = Date.now() + 30_000
-  let homepage
-  while (!homepage && Date.now() < deadline) {
-    if (server.exitCode !== null || server.signalCode !== null) {
-      throw new Error('The production server exited before its health check.')
-    }
-    homepage = await request('/').catch(() => undefined)
-    if (!homepage) await delay(250)
-  }
-  assert.ok(homepage, 'The production server did not become ready.')
+async function verifyNormalSite(homepage) {
   assert.equal(homepage.status, 200, 'homepage')
   const defaultMarkup = await homepage.text()
   assert.match(defaultMarkup, /Sungai Buaya/i)
@@ -228,6 +220,33 @@ try {
   assert.doesNotMatch(await retiredArchive.text(), /Synthetic orchid compass/)
 
   console.log('Production smoke passed: artwork, image descriptions, fallback and mounted homepage, Tamil, archive, search, media allowlist and missing routes.' + (publicOnly ? '' : ' Anonymous staff and CMS gates passed.'))
+}
+
+try {
+  const deadline = Date.now() + 30_000
+  let homepage
+  while (!homepage && Date.now() < deadline) {
+    if (server.exitCode !== null || server.signalCode !== null) {
+      throw new Error('The production server exited before its health check.')
+    }
+    homepage = await request('/').catch(() => undefined)
+    if (!homepage) await delay(250)
+  }
+  assert.ok(homepage, 'The production server did not become ready.')
+  if (invalidCms) {
+    assert.equal(homepage.status, 500, 'opted-in CMS with invalid settings fails closed')
+    const archive = await request('/ekosistem')
+    assert.equal(archive.status, 500, 'historical archive fallback is unavailable')
+    const media = await request(imageUrl)
+    assert.equal(media.status, 500, 'historical media allowlist is unavailable')
+    assert.doesNotMatch(await homepage.text(), /Pengumuman contoh|Synthetic Approved School/)
+    assert.doesNotMatch(await archive.text(), /Synthetic Eco Archive|Teks contoh untuk ujian penerbitan/)
+    assert.doesNotMatch(media.headers.get('content-type') ?? '', /^image\//)
+    await media.arrayBuffer()
+    console.log('Production smoke passed: opted-in CMS with invalid settings cannot serve baseline pages or media.')
+  } else {
+    await verifyNormalSite(homepage)
+  }
 } finally {
   if (server.exitCode === null && server.signalCode === null) server.kill()
   await exited

@@ -1,0 +1,165 @@
+import { APIError, Forbidden, type CollectionConfig } from 'payload'
+import {
+  CONTENT, MEDIA, STAFF, canCreateDraft, ownerOnly, protectContentOperation,
+  readContent, readVersions, relationshipId, staffScope,
+} from './access'
+import { archiveFields, protectArchiveLayout } from './archive-fields'
+import { auditEditorialChange, workflowAuditAction } from './audit'
+import { calendarDay, localized, managedSchoolPath, pagePath } from './fields'
+import { currentPublicPath, recordPublicationTransition, withdrawDeletedPublication } from './withdrawals'
+import { editorialEndpoints, lockEditorialRecord } from './workflow'
+
+export const SchoolContent: CollectionConfig = {
+  slug: CONTENT,
+  disableBulkEdit: true,
+  disableBulkDelete: true,
+  labels: { singular: 'Kandungan sekolah', plural: 'Kandungan sekolah' },
+  admin: {
+    useAsTitle: 'name',
+    defaultColumns: ['name', 'kind', 'review', '_status', 'updatedAt'],
+    preview: (doc) => doc.kind === 'home' || doc.archiveSourceId ? `/staff/preview/${doc.id}` : null,
+  },
+  versions: { drafts: { validate: true }, maxPerDoc: 50 },
+  lockDocuments: { duration: 300 },
+  endpoints: editorialEndpoints,
+  access: {
+    create: canCreateDraft,
+    read: readContent,
+    readVersions,
+    update: readContent,
+    delete: ownerOnly,
+  },
+  hooks: {
+    beforeOperation: [protectContentOperation, async ({ args, operation, req, overrideAccess }) => {
+      if (!staffScope(req.user) && !overrideAccess) return args
+      if (operation === 'delete' && !overrideAccess &&
+          relationshipId((args as { id?: unknown }).id) === undefined) throw new Forbidden()
+      if (operation === 'update') {
+        const update = args as { id?: unknown; data?: { _status?: string }; draft?: boolean }
+        const id = relationshipId(update.id)
+        if (id === undefined && !overrideAccess) throw new Forbidden()
+        if (id !== undefined) {
+          await lockEditorialRecord(req, id)
+          const previous = await currentPublicPath(req, id)
+          req.context.schoolPreviousPublicPath = previous
+        }
+        req.context.schoolReleaseWrite = !update.draft || update.data?._status === 'published'
+        if (req.context.schoolEditorialAction === undefined && !update.draft) {
+          workflowAuditAction(req, update.data?._status === 'draft' ? 'unpublish' : 'publish')
+        }
+      }
+      if (operation === 'restoreVersion') {
+        req.context.schoolReleaseWrite = (args as { draft?: boolean }).draft !== true
+        const versionId = relationshipId((args as { id?: unknown }).id)
+        if (versionId === undefined) throw new Forbidden()
+        const version = await req.payload.findVersionByID({
+          collection: CONTENT, id: String(versionId), req, overrideAccess, depth: 0,
+        })
+        const id = relationshipId(version.parent)
+        if (id === undefined) throw new Forbidden()
+        await lockEditorialRecord(req, id)
+        const previous = await currentPublicPath(req, id)
+        req.context.schoolPreviousPublicPath = previous
+      }
+      return args
+    }],
+    afterChange: [recordPublicationTransition, auditEditorialChange],
+    beforeDelete: [async ({ id: rawId, req }) => {
+      const id = relationshipId(rawId)
+      if (id !== undefined) await lockEditorialRecord(req, id)
+    }, withdrawDeletedPublication],
+    beforeChange: [protectArchiveLayout, ({ data, operation, originalDoc, req }) => {
+      const candidate = data.pathname === undefined ? originalDoc?.pathname : data.pathname
+      if (candidate && (data.pathname !== undefined || data.kind !== undefined)) {
+        const pathname = managedSchoolPath(candidate)
+        if (!pathname || (pathname === '/' && (data.kind ?? originalDoc?.kind) !== 'home')) {
+          throw new APIError('Laluan ini dikhaskan untuk laman sekolah.', 400)
+        }
+        if (data.pathname !== undefined) data.pathname = pathname
+      }
+      const staff = staffScope(req.user)
+      if (staff?.role === 'contributor' && data._status !== 'draft') throw new Forbidden()
+      if (operation === 'update') data.author = originalDoc.author
+      else if (staff) data.author = staff.id
+      return data
+    }],
+  },
+  fields: [
+    { name: 'name', type: 'text', label: 'Nama dalam ruang kerja', required: true, maxLength: 180 },
+    {
+      name: 'kind', type: 'select', label: 'Jenis', required: true,
+      options: [
+        { label: 'Laman utama', value: 'home' },
+        { label: 'Halaman', value: 'page' },
+        { label: 'Pengumuman', value: 'notice' },
+        { label: 'Aktiviti', value: 'activity' },
+        { label: 'Profil', value: 'profile' },
+      ],
+    },
+    {
+      name: 'author', type: 'relationship', relationTo: STAFF, index: true,
+      admin: { readOnly: true, position: 'sidebar' },
+      access: { update: () => false },
+    },
+    {
+      name: 'review', type: 'select', label: 'Semakan', defaultValue: 'working',
+      options: [
+        { label: 'Dalam penyediaan', value: 'working' },
+        { label: 'Untuk semakan', value: 'requested' },
+      ],
+      admin: { position: 'sidebar' },
+    },
+    { name: 'parent', type: 'relationship', label: 'Halaman induk', relationTo: CONTENT },
+    {
+      ...pagePath('pathname', 'Laluan awam'),
+      unique: true,
+      access: {
+        create: ({ req }) => staffScope(req.user)?.role === 'owner',
+        update: ({ req }) => staffScope(req.user)?.role === 'owner',
+      },
+    },
+    calendarDay('date', 'Tarikh'),
+    ...archiveFields,
+    localized('title', 'Tajuk', false, true),
+    {
+      name: 'sections', type: 'array', label: 'Bahagian halaman',
+      fields: [
+        localized('text', 'Teks', true, true),
+        { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, hasMany: true },
+      ],
+    },
+    {
+      name: 'home', type: 'group', label: 'Laman utama',
+      admin: { condition: (data) => data.kind === 'home' },
+      fields: [
+        localized('schoolName', 'Nama sekolah'),
+        localized('greeting', 'Ucapan selamat datang', true),
+        localized('seasonalGreeting', 'Ucapan perayaan', true),
+        { name: 'banner', type: 'upload', label: 'Sepanduk', relationTo: MEDIA },
+        {
+          name: 'notices', type: 'array', label: 'Pengumuman', maxRows: 25,
+          fields: [
+            localized('title', 'Tajuk'),
+            { name: 'year', label: 'Tahun', type: 'number', min: 1900, max: 2200, required: true },
+            calendarDay('date', 'Tarikh'),
+            pagePath('href', 'Pautan'),
+          ],
+        },
+        {
+          name: 'shortcuts', type: 'array', label: 'Pautan perkhidmatan', maxRows: 25,
+          fields: [localized('label', 'Label'), pagePath('href', 'Pautan')],
+        },
+        {
+          name: 'activity', type: 'group', label: 'Aktiviti utama',
+          fields: [
+            localized('title', 'Tajuk'),
+            localized('description', 'Penerangan', true),
+            calendarDay('date', 'Tarikh'),
+            pagePath('href', 'Pautan'),
+            { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, hasMany: true },
+          ],
+        },
+      ],
+    },
+  ],
+}
