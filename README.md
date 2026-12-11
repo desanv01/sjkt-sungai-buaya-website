@@ -2,20 +2,46 @@
 
 # SJK(T) Sungai Buaya
 
-**A bilingual school website and publishing workspace for families and teachers.**
+சுங்கை புவாயா தமிழ்ப்பள்ளி
 
-[Development roadmap](https://github.com/desanv01/sjkt-sungai-buaya-website/issues) · [Browser design and review](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/4)
+**A Malay and Tamil school website and publishing workspace for families and teachers.**
+
+[![Repository checks](https://github.com/desanv01/sjkt-sungai-buaya-website/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/desanv01/sjkt-sungai-buaya-website/actions/workflows/ci.yml?query=branch%3Amain)
+[![Production build](https://github.com/desanv01/sjkt-sungai-buaya-website/actions/workflows/school-ci.yml/badge.svg?branch=main)](https://github.com/desanv01/sjkt-sungai-buaya-website/actions/workflows/school-ci.yml?query=branch%3Amain)
+
+[Development roadmap](https://github.com/desanv01/sjkt-sungai-buaya-website/issues) · [Public site and design](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/4) · [Launch and handover](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/8)
 
 </div>
 
-## Explore the site
+## Explore the public site
 
-**Utama** brings together notices, school shortcuts, and activities. **Sekolah** covers history, the school environment, and public contact information. **Aktiviti**, **Panitia**, and **PIBG** preserve the school’s reports and media archive.
+**Utama** brings together notices, school shortcuts and activities. **Sekolah** covers school history, the school environment and public contact information. **Aktiviti**, **Panitia** and **PIBG** lead to an archive of reports and ordered photo galleries. Search and navigation cover the mounted archive, including searchable artwork text where transcripts are available. **Tema** switches between navy and teal and school green and gold.
 
-The design uses navy and teal by default, with school green and gold available through **Tema**. Malay and Tamil text remain readable as text, alongside the school’s published artwork.
+## Staff publishing
 
-## Behind the scenes
+With the CMS configured, staff sign in at `/staff` to edit assigned bilingual drafts, preview the homepage and imported pages, and request review. Authorized publishers can publish, withdraw or restore a saved version. The public application uses Next.js and React, with Payload, PostgreSQL and private S3-compatible storage for editorial data and uploads. [Editorial setup and verification](docs/cms-editorial.md)
 
-The project uses Next.js, Payload, PostgreSQL, and S3-compatible media storage. The teacher workspace shares the public page renderer so staff can preview the same page before release. The code repository uses synthetic fixtures. School originals and private exports stay in school-controlled storage.
+A simpler authoring interface, scheduled publishing and a hosted staff pilot are in progress. Follow [staff editing and preview](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/5), [migration](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/6) and [acceptance and recovery](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/7).
 
-Runtime setup and clean-checkout CI are tracked in [Phase 2](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/2).
+## Run a synthetic local preview
+
+Use Node.js 24.24.0 and npm 11.19.0. Run these PowerShell commands from a fresh school repository checkout. On Windows, `./ops/local/Use-SchoolNode.ps1` can provision and select the pinned versions when dot-sourced.
+
+```powershell
+npm --prefix web ci --cache .cache/npm
+npm --prefix web run build
+npm --prefix web run start -- --port 3300
+```
+
+Open [the local portal](http://127.0.0.1:3300/). A fresh checkout serves a synthetic homepage without a database, object store or school credentials.
+
+## Run with an approved public archive
+
+The same build can read an approved export from a directory outside `web/public`. Set `SCHOOL_PUBLISHED_ARCHIVE_DIR` to the absolute path of that directory before starting the local server.
+
+```powershell
+$env:SCHOOL_PUBLISHED_ARCHIVE_DIR = 'C:\path\to\approved-published-content'
+npm --prefix web run start -- --port 3300
+```
+
+Mount `published-site.json`, `published-home.json` and `derivatives/` together. The archive lists eligible WebP derivatives, and the companion homepage projection supplies the approved homepage text and navigation. GitHub CI starts the same production build with a generated archive and verifies public routes and allowlisted media. Keep school exports, original media and credentials in school-controlled storage. [Local setup and projection format](ops/local/README.md) · [Curated content recovery](ops/release/CURATED-CONTENT.md)
