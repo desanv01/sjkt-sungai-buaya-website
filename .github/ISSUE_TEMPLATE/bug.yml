@@ -6,6 +6,6 @@ body:
     id: report
     attributes:
       label: What happened?
-      description: Include the page and steps to reproduce with identifying school details removed.
+      description: Include the page and steps to reproduce with identifying school details removed. Redact pupil names and photos, private links, and identifying details from any screenshots.
     validations:
       required: true

@@ -6,6 +6,6 @@ body:
     id: report
     attributes:
       label: Who needs the change and what should they be able to do?
-      description: Include the expected result.
+      description: Include the expected result. Redact pupil names and photos, private links, and identifying details from any screenshots.
     validations:
       required: true
