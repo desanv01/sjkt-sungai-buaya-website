@@ -64,8 +64,8 @@ try {
     assert.ok([401, 403, 404].includes(response.status), `${label} returned ${response.status}`)
 
   const sessionToken = (response) => {
-    const cookie = response.headers.get('Set-Cookie') ?? ''
-    const token = /(?:^|;\s*)vasu-school-token=([^;]+)/u.exec(cookie)?.[1]
+    const cookie = response.headers.getSetCookie().find((value) => value.startsWith('vasu-school-token=')) ?? ''
+    const token = /^vasu-school-token=([^;]+)/u.exec(cookie)?.[1]
     assert.ok(token, 'Authentication must return a session cookie')
     assert.ok(/;\s*HttpOnly(?:=true)?(?:;|$)/iu.test(cookie), 'Session cookie must be HttpOnly')
     return token
@@ -75,7 +75,7 @@ try {
   })
   const owner = await ok(ownerResponse, 'First account')
   assert.equal(owner.user.role, 'owner')
-  const ownerToken = sessionToken(ownerResponse)
+  const ownerToken = owner.token
 
   const contributor = await ok(await request(`/api/${STAFF}`, {
     token: ownerToken, method: 'POST',
