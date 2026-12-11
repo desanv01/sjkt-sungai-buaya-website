@@ -1,3 +1,4 @@
+import { searchableArtwork, type ArtworkIndex } from "./published-artwork";
 import type { ArchivePage } from "./published-archive";
 import { labels, localize, originalSite, publicSample, type Localized, type PublicHomeData } from "./content";
 
@@ -65,19 +66,24 @@ const searchablePages: IndexedPage[] = [
   ...ecosystemLinks.map(({ path, title }) => ({ href: "/" + path, title: { ms: title } })),
 ];
 
-export function searchPublicPages(query: string, archive: ArchivePage[], home: PublicHomeData) {
+export function searchPublicPages(
+  query: string, archive: ArchivePage[], home: PublicHomeData, artwork: ArtworkIndex = new Map(),
+) {
   const normalize = (value: string) => value.normalize("NFC").toLocaleLowerCase("ms-MY");
   const terms = normalize(query).split(/\s+/u).filter(Boolean);
   if (!terms.length) return [];
   const archiveRoutes = new Set(archive.map(({ pathname }) => pathname));
-  const published: IndexedPage[] = archive.map(({ pathname, title, date, sections }) => ({
-    href: pathname,
-    title: { ms: title },
-    description: { ms: sections.flatMap(({ items }) =>
-      items.flatMap((item) => "text" in item ? [item.text] : item.kind === "gallery"
-        ? item.slides.flatMap(({ caption }) => caption ? [caption] : []) : [])
-    ).join(" ") },
-    date,
+  const published: IndexedPage[] = archive.map((page) => ({
+    href: page.pathname,
+    title: { ms: page.title },
+    description: { ms: [
+      ...page.sections.flatMap(({ items }) =>
+        items.flatMap((item) => "text" in item ? [item.text] : item.kind === "gallery"
+          ? item.slides.flatMap(({ caption }) => caption ? [caption] : []) : [])
+      ),
+      ...searchableArtwork(artwork, page),
+    ].join(" ") },
+    date: page.date,
   }));
   const homeEntries: IndexedPage[] = [
     { href: "/", title: home.schoolName, description: home.seasonalGreeting },
