@@ -22,6 +22,7 @@ export default async function StaffPage() {
             <a href={`/admin/collections/${CONTENT}/create`}>Cipta kandungan</a>
           )}
         </div>
+        {staff.role === 'owner' && <p><a href="/staff/invitations">Jemput kakitangan</a></p>}
         {docs.length > 0 ? (
           <ul className="staff-records">
             {docs.map((doc) => (

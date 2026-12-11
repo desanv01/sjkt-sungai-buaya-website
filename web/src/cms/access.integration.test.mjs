@@ -63,11 +63,19 @@ try {
   const denied = (response, label) =>
     assert.ok([401, 403, 404].includes(response.status), `${label} returned ${response.status}`)
 
-  const owner = await ok(await request(`/api/${STAFF}/first-register`, {
+  const sessionToken = (response) => {
+    const cookie = response.headers.get('Set-Cookie') ?? ''
+    const token = /(?:^|;\s*)vasu-school-token=([^;]+)/u.exec(cookie)?.[1]
+    assert.ok(token, 'Authentication must return a session cookie')
+    assert.ok(/;\s*HttpOnly(?:=true)?(?:;|$)/iu.test(cookie), 'Session cookie must be HttpOnly')
+    return token
+  }
+  const ownerResponse = await request('/api/' + STAFF + '/first-register', {
     method: 'POST', data: { email: 'owner@example.invalid', password: pw, role: 'contributor' },
-  }), 'First account')
+  })
+  const owner = await ok(ownerResponse, 'First account')
   assert.equal(owner.user.role, 'owner')
-  const ownerToken = owner.token
+  const ownerToken = sessionToken(ownerResponse)
 
   const contributor = await ok(await request(`/api/${STAFF}`, {
     token: ownerToken, method: 'POST',
@@ -77,9 +85,14 @@ try {
     token: ownerToken, method: 'POST',
     data: { email: 'publisher@example.invalid', password: pw, role: 'publisher' },
   }), 'Owner creates a publisher')
-  const login = async (email) => (await ok(await request(`/api/${STAFF}/login`, {
-    method: 'POST', data: { email, password: pw },
-  }), `Log in ${email}`)).token
+  const login = async (email) => {
+    const response = await request(`/api/${STAFF}/login`, {
+      method: 'POST', data: { email, password: pw },
+    })
+    const body = await ok(response, 'Staff login')
+    assert.equal(Object.hasOwn(body, 'token'), false)
+    return sessionToken(response)
+  }
   const contributorToken = await login('contributor@example.invalid')
   const publisherToken = await login('publisher@example.invalid')
 

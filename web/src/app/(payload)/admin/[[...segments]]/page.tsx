@@ -1,5 +1,5 @@
 import { generatePageMetadata, RootPage } from '@payloadcms/next/views'
-import { notFound } from 'next/navigation'
+import { notFound, redirect } from 'next/navigation'
 import { canRegisterFirstUserLocally } from '@/cms-settings'
 import { canServeSchoolCms } from '../../school-schema'
 import { importMap } from '../importMap'
@@ -26,5 +26,6 @@ export default async function AdminPage({ params, searchParams }: AdminPageProps
   }
 
   const { default: config } = await import('@payload-config')
+  if (segments?.length === 1 && segments[0] === 'forgot') redirect('/staff/recovery')
   return RootPage({ config, params, searchParams, importMap })
 }

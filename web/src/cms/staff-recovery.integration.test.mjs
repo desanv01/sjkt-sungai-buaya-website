@@ -1,0 +1,180 @@
+import assert from 'node:assert/strict'
+import { randomBytes, randomUUID } from 'node:crypto'
+import { setTimeout as delay } from 'node:timers/promises'
+import { Client } from 'pg'
+import { getPayload, handleEndpoints } from 'payload'
+import { STAFF } from './access.ts'
+import { safeStaffMail } from './staff-mail.ts'
+import { inviteStaff, recoveryRequestInterval, requestStaffRecovery } from './staff-recovery.ts'
+import { migrations } from '../migrations/index.ts'
+
+const database = new URL(process.env.DATABASE_URL)
+const origin = new URL(process.env.SCHOOL_CMS_ORIGIN)
+const objects = new URL(process.env.S3_ENDPOINT)
+for (const address of [database, origin, objects]) {
+  assert.equal(address.hostname, '127.0.0.1', 'Use disposable loopback services.')
+}
+const name = 'staff_recovery_test_' + randomUUID().replaceAll('-', '')
+const admin = new Client({ connectionString: database.href, connectionTimeoutMillis: 5000 })
+const messages = []
+const testMail = safeStaffMail(() => ({
+  name: 'in-memory-test-mail',
+  defaultFromAddress: 'test@example.invalid',
+  defaultFromName: 'Synthetic test',
+  async sendEmail({ to, html }) {
+    assert.ok(typeof to === 'string' && to.endsWith('@example.invalid'))
+    assert.equal(typeof html, 'string')
+    messages.push(html)
+    return { accepted: 1 }
+  },
+}))
+const ownerEmail = 'owner@example.invalid'
+const memberEmail = 'publisher@example.invalid'
+const unknownEmail = 'missing@example.invalid'
+const originalPassword = randomBytes(24).toString('base64url')
+const nextPassword = randomBytes(24).toString('base64url')
+const sessionCookie = 'vasu-school-token'
+let payload
+let config
+
+function request(path, { method = 'GET', data, cookie, requestOrigin = origin.origin } = {}) {
+  const headers = new Headers({ Origin: requestOrigin })
+  if (cookie) headers.set('Cookie', sessionCookie + '=' + cookie)
+  if (data) headers.set('Content-Type', 'application/json')
+  return new Request(new URL('/api/' + STAFF + '/' + path, origin), {
+    method, headers, body: data && JSON.stringify(data),
+  })
+}
+
+function authEndpoint(path, options) {
+  const input = request(path, options)
+  return handleEndpoints({ config, path: new URL(input.url).pathname, request: input })
+}
+
+async function authenticated(response) {
+  assert.equal(response.status, 200)
+  const headers = response.headers.get('Set-Cookie') ?? ''
+  const cookie = /^vasu-school-token=([^;]+)/u.exec(headers)?.[1]
+  assert.ok(cookie, 'Expected the native session cookie.')
+  assert.ok(/;\s*HttpOnly(?:=true)?(?:;|$)/iu.test(headers))
+  const body = await response.json()
+  assert.equal(Object.hasOwn(body, 'token'), false)
+  assert.equal(Boolean(body.user?.resetPasswordToken), false)
+  return { body, cookie }
+}
+
+function recoveryToken(message) {
+  const href = /href="([^"]+)"/u.exec(message)?.[1]
+  assert.ok(href, 'The test message must have a recovery link.')
+  const url = new URL(href)
+  assert.equal(url.origin, origin.origin)
+  assert.equal(url.pathname, '/staff/recovery')
+  assert.equal(url.search, '')
+  const token = new URLSearchParams(url.hash.slice(1)).get('token')
+  assert.ok(token && /^[a-f0-9]{40}$/u.test(token), 'Expected a fragment-only recovery token.')
+  return token
+}
+
+await admin.connect()
+try {
+  await admin.query(`CREATE DATABASE "${name}"`)
+  database.pathname = '/' + name
+  process.env.DATABASE_URL = database.href
+  process.env.SCHOOL_CMS_SCHEMA_PUSH = 'false'
+  const app = await (await import('../payload.config.ts')).default
+  config = Promise.resolve({ ...app, email: testMail })
+  payload = await getPayload({ config })
+
+  const publishedCore = new Set([
+    '20261211_065909_school_core', '20261211_070322_release_and_editable_archive',
+  ])
+  const previousMigrations = migrations.filter(({ name }) => publishedCore.has(name))
+  assert.equal(previousMigrations.length, publishedCore.size)
+  assert.ok(migrations.length > previousMigrations.length, 'Expected the Runtime additive migration registry.')
+  await payload.db.migrate({ migrations: previousMigrations })
+  const { rows: [existing] } = await payload.db.pool.query(
+    'INSERT INTO school_staff (email, role, active) VALUES ($1, $2, $3) RETURNING id',
+    ['existing@example.invalid', 'contributor', true],
+  )
+  await payload.db.migrate({ migrations })
+  const { rows } = await payload.db.pool.query(
+    'SELECT role, active, invitation_pending FROM school_staff WHERE id = $1', [existing.id],
+  )
+  assert.deepEqual(rows, [{ role: 'contributor', active: true, invitation_pending: false }])
+  await payload.db.pool.query('DELETE FROM school_staff WHERE id = $1', [existing.id])
+
+  const seed = await payload.create({
+    collection: STAFF, overrideAccess: true,
+    data: { email: ownerEmail, password: originalPassword },
+  })
+  assert.equal(seed.role, 'owner')
+  const ownerLogin = await authenticated(await authEndpoint('login', {
+    method: 'POST', data: { email: ownerEmail, password: originalPassword },
+  }))
+  const owner = (await payload.auth({ headers: request('me', { cookie: ownerLogin.cookie }).headers })).user
+  assert.ok(owner)
+
+  const invite = await inviteStaff(payload, owner, { email: memberEmail, name: 'Fixture', role: 'publisher' })
+  const pending = await payload.findByID({ collection: STAFF, id: invite.id, overrideAccess: true })
+  assert.equal(invite.delivery, 'sent')
+  assert.equal(pending.active, false)
+  assert.equal(pending.invitationPending, true)
+  assert.equal(messages.length, 1)
+  const inviteLink = recoveryToken(messages[0])
+  const activation = await authenticated(await authEndpoint('reset-password', {
+    method: 'POST', data: { token: inviteLink, password: originalPassword },
+  }))
+  assert.equal(activation.body.user.active, true)
+  assert.equal(activation.body.user.role, 'publisher')
+  assert.equal(activation.body.user.invitationPending, false)
+  const publisher = (await payload.auth({ headers: request('me', { cookie: activation.cookie }).headers })).user
+  assert.ok(publisher)
+  await assert.rejects(inviteStaff(payload, publisher, {
+    email: unknownEmail, name: 'Fixture', role: 'contributor',
+  }), { status: 403 })
+
+  const forgot = (email, requestOrigin) => requestStaffRecovery(payload, request('forgot-password', {
+    method: 'POST', data: { email }, requestOrigin,
+  }))
+  assert.equal((await forgot(memberEmail, 'http://127.0.0.1:1')).status, 403)
+  const unknown = await forgot(unknownEmail)
+  await delay(recoveryRequestInterval + 50)
+  const known = await forgot(memberEmail)
+  assert.equal(unknown.status, 200)
+  assert.equal(known.status, 200)
+  assert.equal(known.headers.get('cache-control'), 'no-store')
+  assert.deepEqual(await known.json(), await unknown.json())
+  assert.equal(messages.length, 2)
+  const resetLink = recoveryToken(messages[1])
+  const reset = await authenticated(await authEndpoint('reset-password', {
+    method: 'POST', data: { token: resetLink, password: nextPassword },
+  }))
+  assert.equal(reset.body.user.role, 'publisher')
+  const previous = await authEndpoint('me', { cookie: activation.cookie })
+  assert.ok(!(await previous.json()).user)
+  const retry = await authEndpoint('reset-password', {
+    method: 'POST', data: { token: resetLink, password: originalPassword },
+  })
+  assert.equal(retry.status, 403)
+  const oldLogin = await authEndpoint('login', {
+    method: 'POST', data: { email: memberEmail, password: originalPassword },
+  })
+  assert.equal(oldLogin.status, 401)
+  await authenticated(await authEndpoint('login', {
+    method: 'POST', data: { email: memberEmail, password: nextPassword },
+  }))
+  console.log('Passed existing-account migration, owner invitation, activation, neutral recovery, HttpOnly cookies, revoked sessions, and single use.')
+} finally {
+  try {
+    if (payload) {
+      await payload.db.pool.end()
+      await payload.destroy()
+    }
+  } finally {
+    try {
+      await admin.query(`DROP DATABASE IF EXISTS "${name}"`)
+    } finally {
+      await admin.end()
+    }
+  }
+}
