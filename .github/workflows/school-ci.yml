@@ -43,6 +43,9 @@ jobs:
       - name: Rehearse migration and curated recovery with synthetic fixtures
         run: node --test scripts/migration/migration.test.mjs ops/release/curated-public.test.mjs
 
+      - name: Test production release preflight with synthetic fixtures
+        run: node --test ops/release/production-preflight.test.mjs
+
       - name: Lint
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run lint
 
