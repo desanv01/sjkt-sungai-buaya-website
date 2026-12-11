@@ -1,0 +1,19 @@
+# Local media, export and evidence
+/.school-local/
+/design/
+/planning/
+/web/public/school-media/
+**/private-media/
+**/exports/
+**/node_modules/
+**/.next/
+**/coverage/
+**/.cache/
+**/.workers/
+**/.turbo/
+**/test-results/
+**/playwright-report/
+**/.env*
+!**/.env.example
+*.log
+*.tsbuildinfo
