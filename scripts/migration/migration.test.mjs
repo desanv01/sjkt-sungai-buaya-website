@@ -180,6 +180,28 @@ test("a missing mapped original or out-of-order slide prevents projection", asyn
     { stderr: /Slide position differs from source order/u });
 });
 
+test("incomplete review requires a separate output and preserves the default archive", async (t) => {
+  const f = await createFixture(t);
+  await f.run("project-published-school.mjs");
+  const canonical = await readFile(f.full(f.archive));
+
+  const mapping = f.source + "published-images.json";
+  const images = JSON.parse(await f.read(mapping));
+  await f.write(mapping, json(images.filter(({ assetRef }) => assetRef !== assetRefs[2])));
+
+  await assert.rejects(f.run("project-published-school.mjs", "--allow-missing"),
+    { stderr: /--allow-missing requires a separate --output-prefix/u });
+  assert.deepEqual(await readFile(f.full(f.archive)), canonical);
+
+  await f.run("project-published-school.mjs", "--allow-missing", "--output-prefix", "incomplete-review");
+  const preview = JSON.parse(await f.read(f.migration + "incomplete-review/published-site.json"));
+  const report = JSON.parse(await f.read(f.migration + "incomplete-review/reconciliation.json"));
+  assert.equal(preview.pages[1].sections[0].items.find(({ id }) => id === inlineId).image, null);
+  assert.deepEqual(report.missingImageReferences, [assetRefs[2]]);
+  assert.deepEqual(report.missingImagePlacements, [inlineId]);
+  assert.deepEqual(await readFile(f.full(f.archive)), canonical);
+});
+
 test("reviewed alternatives and passages remain bound to the reviewed derivative", async (t) => {
   const f = await createFixture(t);
   await f.run("project-published-school.mjs");

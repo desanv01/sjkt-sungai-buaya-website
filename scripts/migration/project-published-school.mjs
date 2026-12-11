@@ -141,13 +141,14 @@ async function main() {
       "Intake and output prefixes must be valid local directory names.");
   }
   assert.ok(!intakePrefix || outputPrefix, "An alternate intake needs a separate output prefix.");
+  assert.ok(!values["allow-missing"] || outputPrefix, "--allow-missing requires a separate --output-prefix.");
   const inputPath = (filename) => intakePrefix ? intakePrefix + "/" + filename : filename;
   const output = outputPrefix ? resolve(migrationDirectory, outputPrefix) : migrationDirectory;
   await mkdir(output, { recursive: true });
   const realOutput = await realpath(output);
   const realMigration = await realpath(migrationDirectory);
-  assert.ok(realOutput === realMigration || realOutput.startsWith(realMigration + sep),
-    "Projection output must stay inside the school migration directory.");
+  assert.ok(outputPrefix ? realOutput.startsWith(realMigration + sep) : realOutput === realMigration,
+    "A prefixed projection must use a separate subdirectory of the school migration directory.");
   const raw = await readFile(await sourceFile(inputPath("inventory.json")));
   const inventory = JSON.parse(raw.toString("utf8"));
   const inspected = inspectPublishedInventory(inventory);
@@ -194,7 +195,7 @@ async function main() {
     assert.ok(inventory.assetReferences.some(({ sourceId }) => sourceId === assetRef), "Image mapping has an unknown asset reference.");
   }
   const missing = [...imageIds].filter((id) => !entries.has(id));
-  if (missing.length && !values["allow-missing"]) throw new Error("Published image mapping is missing " + missing.length + " image references. Use --allow-missing for an incomplete local review.");
+  if (missing.length && !values["allow-missing"]) throw new Error("Published image mapping is missing " + missing.length + " image references. Use --allow-missing with --output-prefix for an incomplete local review.");
 
   async function reuseDerivatives(path) {
     let records;
