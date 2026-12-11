@@ -46,5 +46,11 @@ jobs:
       - name: Typecheck
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run typecheck
 
+      - name: Run publication model tests
+        run: node --test web/src/domain/model.test.mjs
+
       - name: Build production application
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run build
+
+      - name: Exercise production routes with synthetic content
+        run: node scripts/ci/production-smoke.mjs web --public-only

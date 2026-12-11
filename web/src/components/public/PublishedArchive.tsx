@@ -1,0 +1,134 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { labels, localizedHref, type Locale } from "../../lib/public/content";
+import type { ArchiveGallery, ArchiveImage, ArchiveItem, ArchivePage, ArchivePlacement, ArchiveSection, ArchiveText, ArchiveWidget } from "../../lib/public/published-archive";
+import { Words } from "./PublicChrome";
+import { SchoolCountdown } from "./SchoolCountdown";
+import "./archive.css";
+
+function BilingualText({ text, lang }: { text: string; lang: string }) {
+  if (lang !== "ms" || !/[\u0B80-\u0BFF]/u.test(text)) return <span lang={lang}>{text}</span>;
+  const scripts = text.split(/([^\S\r\n]*[\u0B80-\u0BFF][\u0B80-\u0BFF\s.,'"()‌‍-]*)/u).filter(Boolean);
+  return scripts.map((part, index) => (
+    <span key={index} lang={/[\u0B80-\u0BFF]/u.test(part) ? "ta" : "ms"}>{part}</span>
+  ));
+}
+
+function SourceText({ block }: { block: ArchiveText }) {
+  const { id, tag, text, lang } = block;
+  const words = <BilingualText text={text} lang={lang} />;
+  if (/^h[1-6]$/u.test(tag)) return <h2 data-source-id={id}>{words}</h2>;
+  if (tag === "small") return <small data-source-id={id}>{words}</small>;
+  if (tag === "blockquote") return <blockquote data-source-id={id}>{words}</blockquote>;
+  return <p data-source-id={id}>{words}</p>;
+}
+
+function ResponsiveArchiveImage({ image, alt, sizes }: { image: ArchiveImage; alt: string; sizes: string }) {
+  // The importer has already generated and verified the responsive variants for this image.
+  // eslint-disable-next-line @next/next/no-img-element
+  return <img src={image.src} alt={alt} width={image.width} height={image.height} sizes={sizes} loading="lazy" decoding="async"
+    srcSet={image.variants.map(({ src, width }) => src + " " + width + "w").join(", ")} />;
+}
+
+function SourceImage({ placement, label, sizes, children, background = false, slide = false }: {
+  placement: ArchivePlacement; label: string; sizes: string; children?: ReactNode; background?: boolean; slide?: boolean;
+}) {
+  const { image, alt, id } = placement;
+  const imageAlt = alt || (background ? "" : label);
+  return (
+    <figure className={background ? "school-source-image school-source-background" : "school-source-image"} data-source-id={id}
+      data-placement-kind={slide ? "slide" : background ? "background" : "inline"} data-slide-position={slide ? placement.position : undefined}>
+      {image && (background
+        ? <ResponsiveArchiveImage image={image} alt={imageAlt} sizes={sizes} />
+        : <a href={image.src} aria-label={imageAlt} ><ResponsiveArchiveImage image={image} alt={imageAlt} sizes={sizes} /></a>)}
+      {!image && !background && <div className="school-source-image-missing"><span lang="ms">Foto belum tersedia</span></div>}
+      {(placement.caption || children) && <figcaption>{placement.caption && <p>{placement.caption}</p>}{children}</figcaption>}
+    </figure>
+  );
+}
+
+function OrderedGallery({ gallery, captions, locale, open }: {
+  gallery: ArchiveGallery; captions: ArchiveText[]; locale: Locale; open: boolean;
+}) {
+  const accessibleTitle = captions.map(({ text }) => text).join(" ").replace(/\s+/gu, " ").trim();
+  return (
+    <details className="school-source-gallery" data-source-id={gallery.id} data-gallery-id={gallery.id} open={open || undefined}>
+      <summary>
+        <span>
+          {captions.length
+            ? captions.map(({ id, lang, text }) => <span key={id} className="school-source-gallery-title" data-source-id={id}><BilingualText text={text} lang={lang} /></span>)
+            : <Words value={labels.gallery} locale={locale} />}
+        </span>
+        <span className="school-source-gallery-count">{gallery.slides.length} {locale === "ta" ? "படங்கள்" : "foto"}</span>
+      </summary>
+      <ol aria-label={accessibleTitle || (locale === "ta" ? labels.gallery.ta : labels.gallery.ms)}>
+        {gallery.slides.map((slide) => (
+          <li key={slide.id}>
+            <SourceImage placement={slide} label={locale === "ta" ? "புகைப்படம் " + slide.position : "Foto " + slide.position}
+              sizes="(max-width: 650px) 47vw, (max-width: 960px) 31vw, 22vw" slide />
+          </li>
+        ))}
+      </ol>
+    </details>
+  );
+}
+
+function SourceWidget({ widget, locale }: { widget: ArchiveWidget; locale: Locale }) {
+  if (widget.kind === "marquee") return (
+    <p className="school-source-marquee" data-source-id={widget.id} data-widget="marquee"><BilingualText text={widget.text} lang="ms" /></p>
+  );
+  return <div className="school-source-countdown" data-source-id={widget.id} data-widget="countdown">
+    <strong lang="ms">{widget.text}</strong>
+    {widget.at && <SchoolCountdown at={widget.at} sourceTime={widget.sourceTime} locale={locale} />}
+  </div>;
+}
+
+function renderItem(item: ArchiveItem, locale: Locale, page: ArchivePage) {
+  if (item.kind === "text") return <SourceText key={item.id} block={item} />;
+  if (item.kind === "link") return <p key={item.id} data-source-id={item.id}><Link href={localizedHref(item.href, locale)}>{item.text}</Link></p>;
+  if (item.kind === "background" || item.kind === "inline") {
+    const label = locale === "ta" ? "பள்ளியின் வெளியிடப்பட்ட படம்" : "Imej terbitan sekolah";
+    return <SourceImage key={item.id} placement={item} label={label} background={item.kind === "background"}
+      sizes="(max-width: 680px) 96vw, 65vw" />;
+  }
+  if (item.kind === "gallery") return <OrderedGallery key={item.id} gallery={item} captions={[]} locale={locale} open={page.pathname !== "/"} />;
+  if (item.kind === "marquee" || item.kind === "countdown") {
+    return <SourceWidget key={item.id} widget={item} locale={locale} />;
+  }
+}
+
+function ArchiveSectionContent({ section, page, locale }: { section: ArchiveSection; page: ArchivePage; locale: Locale }) {
+  const items: ReactNode[] = [];
+  const captionsFollowGalleries = page.pathname === "/" && section.items.some(({ kind }) => kind === "gallery");
+  const portraitGroup = page.pathname === "/" && [16, 18, 20, 22].includes(section.position);
+  for (let index = 0; index < section.items.length; index++) {
+    const item = section.items[index];
+    if ((captionsFollowGalleries && item.kind === "gallery") || (portraitGroup && item.kind === "inline")) {
+      const captions = [];
+      while (section.items[index + 1]?.kind === "text") {
+        captions.push(section.items[++index] as ArchiveText);
+      }
+      items.push(item.kind === "gallery"
+        ? <OrderedGallery key={item.id} gallery={item} captions={captions} locale={locale} open={false} />
+        : <SourceImage key={item.id} placement={item} label={captions.map(({ text }) => text).join(" ").replace(/\s+/gu, " ")}
+          sizes="(max-width: 650px) 45vw, 24vw">{captions.map((caption) => <SourceText key={caption.id} block={caption} />)}</SourceImage>);
+    } else {
+      items.push(renderItem(item, locale, page));
+    }
+  }
+  const sectionLayout = portraitGroup ? "school-source-portraits" : "";
+  return (
+    <div className={"school-source-section " + sectionLayout} id={portraitGroup && section.position === 16 ? "warga-sekolah" : undefined} data-source-id={section.id} data-section-position={section.position}>
+      {section.anchors.map(({ id, anchor, href }) => <a className="school-source-permalink" key={id} id={anchor} href={"#" + anchor} data-source-id={id} data-source-href={href} aria-label={locale === "ta" ? "பகுதி இணைப்பு" : "Pautan bahagian"}>#</a>)}
+      {items}
+    </div>
+  );
+}
+
+export function PublishedArchive({ page, locale }: { page: ArchivePage; locale: Locale }) {
+  return (
+    <div className="school-source-archive" data-source-page={page.id}>
+      {page.sections.map((section) => <ArchiveSectionContent key={section.id} page={page} section={section} locale={locale} />)}
+    </div>
+  );
+}
