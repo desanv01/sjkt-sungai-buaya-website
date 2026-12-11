@@ -34,7 +34,7 @@ for (const label of labels) {
   process.env.DATABASE_URL = url.href
   const { default: configPromise } = await import(pathToFileURL(resolve(app, 'src/payload.config.ts')).href)
   const config = await configPromise
-  const { postgresAdapter } = await import(pathToFileURL(resolve(app, 'node_modules/@payloadcms/db-postgres/dist/index.js')).href)
+  const { postgresAdapter, sql } = await import(pathToFileURL(resolve(app, 'node_modules/@payloadcms/db-postgres/dist/index.js')).href)
   config.db = postgresAdapter({ pool: { connectionString: url.href }, migrationDir: resolve(app, 'src/migrations'), push: false })
   const payload = await getPayload({ config: Promise.resolve(config), key: label })
   const pg = new Client({ connectionString: url.href })
@@ -66,6 +66,29 @@ for (const label of labels) {
     const compatible = await payload.find({ collection: 'school-content', limit: 5, depth: 0, overrideAccess: true })
     assert.equal(compatible.docs.length, label === 'historical' ? 1 : 0)
     const read = (sql: string) => pg.query(sql).then(({ rows }) => rows)
+    const schedules = migrations.find(({ name }) => name.endsWith('_publication_schedules'))
+    const profiles = migrations.find(({ name }) => name.endsWith('_public_staff_profiles'))
+    assert.ok(schedules && profiles)
+    const reverse = (migration: typeof schedules) =>
+      payload.db.drizzle.transaction((db) => migration.down({ db, payload }))
+    if (label === 'fresh') {
+      await payload.db.drizzle.transaction(async (db) => {
+        await profiles.down({ db, payload })
+        const { rows: removed } = await db.execute(sql`
+          SELECT count(*)::int AS fields FROM information_schema.columns
+           WHERE table_schema = 'public'
+             AND ((table_name = 'school_content' AND column_name = 'profile_listed')
+               OR (table_name = '_school_content_v' AND column_name = 'version_profile_listed'))
+        `)
+        assert.equal(removed[0].fields, 0)
+        await profiles.up({ db, payload })
+        await schedules.down({ db, payload })
+        const { rows: [removedSchedule] } = await db.execute(sql`SELECT to_regclass('public.school_publication_schedules') AS relation`)
+        assert.equal(removedSchedule.relation, null)
+        await schedules.up({ db, payload })
+      })
+      assert.deepEqual(preflight().pending, [])
+    }
     if (label === 'historical') {
       assert.deepEqual(await read("SELECT role, active, invitation_pending FROM school_staff"), [{ role: 'contributor', active: true, invitation_pending: false }])
       assert.equal((await read('SELECT school_content_id FROM school_staff_rels'))[0].school_content_id, 1)
@@ -78,6 +101,37 @@ for (const label of labels) {
       await payload.db.migrate({ migrations })
       assert.equal((await read('SELECT invitation_pending FROM school_staff'))[0].invitation_pending, true)
       assert.equal((await read('SELECT state FROM school_publication_schedules'))[0].state, 'pending')
+      for (const state of ['pending', 'applied']) {
+        await pg.query('UPDATE school_publication_schedules SET state = $1', [state])
+        await assert.rejects(reverse(schedules), /Preserve schedule history/)
+        assert.equal((await read('SELECT state FROM school_publication_schedules'))[0].state, state)
+      }
+      const profileFixtures = [
+        {
+          write: "UPDATE school_content SET profile_role_ms = 'Guru' WHERE id = 1",
+          verify: 'SELECT profile_role_ms AS value FROM school_content WHERE id = 1',
+          clear: 'UPDATE school_content SET profile_role_ms = NULL WHERE id = 1',
+          value: 'Guru',
+        },
+        {
+          write: 'UPDATE _school_content_v SET version_profile_listed = true WHERE id = 1',
+          verify: 'SELECT version_profile_listed AS value FROM _school_content_v WHERE id = 1',
+          clear: 'UPDATE _school_content_v SET version_profile_listed = false WHERE id = 1',
+          value: true,
+        },
+        ...['school_content_rels', '_school_content_v_rels'].map((table) => ({
+          write: `INSERT INTO ${table} (parent_id, path, school_content_id) VALUES (1, 'profile.authoredUpdates', 1)`,
+          verify: `SELECT school_content_id AS value FROM ${table} WHERE parent_id = 1 AND path = 'profile.authoredUpdates'`,
+          clear: `DELETE FROM ${table} WHERE parent_id = 1 AND path = 'profile.authoredUpdates' AND school_content_id = 1`,
+          value: 1,
+        })),
+      ]
+      for (const fixture of profileFixtures) {
+        await pg.query(fixture.write)
+        await assert.rejects(reverse(profiles), /Preserve current and versioned profile data/)
+        assert.equal((await read(fixture.verify))[0].value, fixture.value)
+        await pg.query(fixture.clear)
+      }
       const calendar = migrations.find(({ name }) => name.endsWith('_school_calendar'))
       assert.ok(calendar, 'Expected the calendar migration in the aggregate')
       await pg.query("INSERT INTO school_content (name, kind, pathname, title_ms, event_timing, event_starts_local, _status) VALUES ('Calendar fixture', 'event', '/calendar-proof', 'Acara', 'timed', '2026-12-11 10:30', 'published')")
@@ -111,5 +165,5 @@ for (const label of labels) {
   } finally { await pg.end(); await payload.destroy() }
 }
 assert.equal(evidence.fresh, evidence.historical)
-console.log(JSON.stringify({ verified: true, evidence, archiveFirst: true, preservedHistoricalFixture: true, rejectedSchemaDrift: true }))
+console.log(JSON.stringify({ verified: true, evidence, archiveFirst: true, preservedHistoricalFixture: true, rejectedSchemaDrift: true, guardedRollback: true }))
 process.exit(0)
