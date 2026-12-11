@@ -87,6 +87,7 @@ try {
   assert.equal(await schoolStaffMail({
     ...remoteHost, NODE_ENV: 'development', SCHOOL_STAFF_SMTP_SECURITY: 'starttls',
   }), unavailableStaffMail)
+  // Load the same config as the application, using only loopback SMTP environment settings.
   config = (await import('../payload.config.ts')).default
   payload = await getPayload({ config })
 
@@ -122,11 +123,11 @@ try {
   assert.deepEqual(rows, [{ role: 'contributor', active: true, invitation_pending: false }])
   await payload.db.pool.query('DELETE FROM school_staff WHERE id = $1', [existing.id])
 
-  const seed = await payload.create({
-    collection: STAFF, overrideAccess: true,
-    data: { email: ownerEmail, password: originalPassword },
+  const bootstrap = await authEndpoint('first-register', {
+    method: 'POST', data: { email: ownerEmail, password: originalPassword, role: 'contributor' },
   })
-  assert.equal(seed.role, 'owner')
+  assert.equal(bootstrap.status, 200)
+  assert.equal((await bootstrap.json()).user.role, 'owner')
   const ownerLogin = await authenticated(await authEndpoint('login', {
     method: 'POST', data: { email: ownerEmail, password: originalPassword },
   }))
