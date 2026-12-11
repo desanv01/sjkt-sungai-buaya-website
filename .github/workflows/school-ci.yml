@@ -88,6 +88,13 @@ jobs:
           node scripts/ci/write-cms-fixture-env.mjs
           docker compose -p cms-ci --env-file .school-local/ci-cms.env -f ops/local/compose.yaml up -d --wait
 
+      - name: Check fresh and archive-first PostgreSQL migrations
+        env:
+          NODE_ENV: production
+          SCHOOL_CMS_SCHEMA_PUSH: 'false'
+          TSX_TSCONFIG_PATH: web/tsconfig.json
+        run: node --env-file=.school-local/ci-cms.env --import ./web/node_modules/tsx/dist/loader.mjs scripts/ci/postgres-migrations.mts
+
       - name: Exercise migrations, publication, and role gates
         run: node --env-file=.school-local/ci-cms.env --import ./web/node_modules/tsx/dist/loader.mjs web/src/cms/access.integration.test.mjs
 
