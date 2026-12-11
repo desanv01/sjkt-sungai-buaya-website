@@ -7,6 +7,8 @@ Run these tools from the school repository root after installing the locked depe
 3. Run `node scripts/migration/project-published-school.mjs`. The output directory contains `published-site.json`, `reconciliation.json`, `derivatives/` and `image-cache-v1/`. Repeating the command with the same inputs reuses valid derivatives and regenerates missing derivatives. Check counts, deferred video references and unresolved placements in the reconciliation report. Published image files listed in intake must be present and must match their recorded lengths and digests.
 4. Use `--intake-prefix <name> --output-prefix <name>` to rehearse with separate subdirectories of the ignored source and migration folders. `--allow-missing` requires a separate `--output-prefix` and permits unresolved image mappings in that preview. Every listed published image file still needs to pass validation.
 
+The responsive output keeps the V1 widths of 480, 960 and 2,048 pixels and adds a 384 px candidate. Widths are limited to the oriented original dimensions. The existing cache supplies any variants with verified bytes. An upgrade generates the new width where needed, and recovery recreates a missing or corrupt derivative from the approved original while keeping the other verified file identities and the full-size image path.
+
 ## Editorial attachments
 
 Run the following commands after a complete projection in the default local directories.
