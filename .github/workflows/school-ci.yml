@@ -53,4 +53,44 @@ jobs:
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run build
 
       - name: Exercise production routes with synthetic content
-        run: node scripts/ci/production-smoke.mjs web --public-only
+        run: node scripts/ci/production-smoke.mjs web
+
+  cms:
+    name: Synthetic CMS access
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+
+      - name: Install pinned npm
+        run: npm install --prefix .school-local/ci-toolchain --no-save --no-package-lock --no-audit --no-fund npm@11.19.0
+
+      - name: Install locked dependencies
+        run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web ci --no-audit --no-fund
+
+      - name: Start disposable CMS services
+        run: |
+          node scripts/ci/write-cms-fixture-env.mjs
+          docker compose -p cms-ci --env-file .school-local/ci-cms.env -f ops/local/compose.yaml up -d --wait
+
+      - name: Exercise migrations, publication, and role gates
+        run: node --env-file=.school-local/ci-cms.env --import ./web/node_modules/tsx/dist/loader.mjs web/src/cms/access.integration.test.mjs
+
+      - name: Exercise release-aware public routing
+        run: node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/lib/public/release-routing.test.mjs
+
+      - name: Remove disposable services
+        if: always()
+        run: |
+          if test -f .school-local/ci-cms.env; then
+            docker compose -p cms-ci --env-file .school-local/ci-cms.env -f ops/local/compose.yaml down --volumes
+          fi
