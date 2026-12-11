@@ -6,6 +6,8 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import sharp from 'sharp'
 import { requireCmsSettings } from './cms-settings'
+import { schoolStaffMail } from './cms/staff-mail'
+import { withStaffRecovery } from './cms/staff-recovery'
 import { getSchoolCmsSchema } from './app/(payload)/school-schema'
 
 const configDirectory = dirname(fileURLToPath(import.meta.url))
@@ -21,7 +23,10 @@ export default buildConfig({
       importMapFile: resolve(configDirectory, 'app/(payload)/admin/importMap.js'),
     },
   },
-  collections: schema.collections,
+  collections: schema.collections.map((collection) => collection.slug === schema.staffCollection
+    ? withStaffRecovery(collection, { origin: settings.origin })
+    : collection),
+  email: schoolStaffMail(),
   globals: schema.globals,
   cookiePrefix: 'vasu-school',
   serverURL: settings.origin,

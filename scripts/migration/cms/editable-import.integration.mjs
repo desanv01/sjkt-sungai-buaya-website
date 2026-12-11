@@ -110,9 +110,18 @@ try {
     collection: staff, data: { email: 'fixture-publisher@example.invalid', password, role: 'publisher',
       assignedRecords: [id] },
   })
-  const login = async (email) => (await ok(await request('/api/' + staff + '/login', {
-    method: 'POST', data: { email, password },
-  }), 'Login')).token
+  const login = async (email) => {
+    const response = await request('/api/' + staff + '/login', {
+      method: 'POST', data: { email, password },
+    })
+    const body = await ok(response, 'Login')
+    assert.equal(Object.hasOwn(body, 'token'), false)
+    const cookie = response.headers.getSetCookie().find((value) => value.startsWith('vasu-school-token=')) ?? ''
+    const token = /^vasu-school-token=([^;]+)/u.exec(cookie)?.[1]
+    assert.ok(token, 'Expected the native session cookie.')
+    assert.ok(/;\s*HttpOnly(?:=true)?(?:;|$)/iu.test(cookie))
+    return token
+  }
   const teacherToken = await login(teacher.email)
   const publisherToken = await login(publisher.email)
   const requireWeb = createRequire(new URL('../../../web/package.json', import.meta.url))

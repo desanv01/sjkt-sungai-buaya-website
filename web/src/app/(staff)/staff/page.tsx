@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { CONTENT } from '@/cms/access'
 import { requireStaff } from '@/cms/session'
 import { StaffHeader } from '@/components/staff/StaffHeader'
@@ -22,6 +23,7 @@ export default async function StaffPage() {
             <a href={`/admin/collections/${CONTENT}/create`}>Cipta kandungan</a>
           )}
         </div>
+        {staff.role === 'owner' && <p><Link href="/staff/invitations" prefetch={false}>Jemput kakitangan</Link></p>}
         {docs.length > 0 ? (
           <ul className="staff-records">
             {docs.map((doc) => (
