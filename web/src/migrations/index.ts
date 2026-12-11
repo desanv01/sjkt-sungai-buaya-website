@@ -1,5 +1,9 @@
 import * as migration_20261211_065909_school_core from './20261211_065909_school_core';
+import * as migration_20261211_070000_staff_invitation_pending from './20261211_070000_staff_invitation_pending';
 import * as migration_20261211_070322_release_and_editable_archive from './20261211_070322_release_and_editable_archive';
+import * as migration_20261211_073000_publication_schedules from './20261211_073000_publication_schedules';
+import * as migration_20261211_080000_public_staff_profiles from './20261211_080000_public_staff_profiles';
+import * as migration_20261211_083000_school_calendar from './20261211_083000_school_calendar';
 
 export const migrations = [
   {
@@ -8,8 +12,28 @@ export const migrations = [
     name: '20261211_065909_school_core',
   },
   {
+    up: migration_20261211_070000_staff_invitation_pending.up,
+    down: migration_20261211_070000_staff_invitation_pending.down,
+    name: '20261211_070000_staff_invitation_pending',
+  },
+  {
     up: migration_20261211_070322_release_and_editable_archive.up,
     down: migration_20261211_070322_release_and_editable_archive.down,
-    name: '20261211_070322_release_and_editable_archive'
+    name: '20261211_070322_release_and_editable_archive',
+  },
+  {
+    up: migration_20261211_073000_publication_schedules.up,
+    down: migration_20261211_073000_publication_schedules.down,
+    name: '20261211_073000_publication_schedules',
+  },
+  {
+    up: migration_20261211_080000_public_staff_profiles.up,
+    down: migration_20261211_080000_public_staff_profiles.down,
+    name: '20261211_080000_public_staff_profiles',
+  },
+  {
+    up: migration_20261211_083000_school_calendar.up,
+    down: migration_20261211_083000_school_calendar.down,
+    name: '20261211_083000_school_calendar',
   },
 ];
