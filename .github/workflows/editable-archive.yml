@@ -1,0 +1,45 @@
+name: Editable archive checks
+
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/editable-archive.yml'
+      - 'ops/local/compose.yaml'
+      - 'scripts/migration/cms/**'
+      - 'web/package*.json'
+      - 'web/src/cms-settings.ts'
+      - 'web/src/cms/**'
+      - 'web/src/migrations/**'
+      - 'web/src/payload.config.ts'
+
+permissions:
+  contents: read
+
+jobs:
+  editable-archive:
+    name: Synthetic editable archive import
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '24.24.0'
+          package-manager-cache: false
+
+      - name: Run archive model tests
+        run: node --test scripts/migration/cms/archive-model.test.mjs
+
+      - name: Install pinned npm
+        run: npm install --prefix .school-local/ci-toolchain --no-save --no-package-lock --no-audit --no-fund npm@11.19.0
+
+      - name: Install locked CMS dependencies
+        run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web ci --no-audit --no-fund
+
+      - name: Exercise editable import with disposable Compose services
+        run: node scripts/migration/cms/run-fixture-compose.mjs

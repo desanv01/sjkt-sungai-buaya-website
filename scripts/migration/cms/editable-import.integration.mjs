@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { readSchoolPublicRoutes } from '../../../web/src/cms/published.ts'
 import { migrations } from '../../../web/src/migrations/index.ts'
 import { openCms } from './cms-runtime.mjs'
@@ -114,6 +115,28 @@ try {
   }), 'Login')).token
   const teacherToken = await login(teacher.email)
   const publisherToken = await login(publisher.email)
+  const requireWeb = createRequire(new URL('../../../web/package.json', import.meta.url))
+  const sharp = requireWeb('sharp')
+  const photos = []
+  for (const [index, background] of ['#337799', '#884422'].entries()) {
+    const data = await sharp({ create: { width: 8, height: 8, channels: 3, background } }).png().toBuffer()
+    photos.push(await payload.create({
+      collection: 'private-media', user: ownerUser, overrideAccess: false,
+      data: { record: id, alt: 'Gambar latihan ' + (index + 1) },
+      file: { data, name: 'fixture-' + index + '.png', mimetype: 'image/png', size: data.length },
+    }))
+  }
+
+  const native = await ok(await request(recordPath + '?draft=true', {
+    method: 'PATCH', token: teacherToken,
+    data: { _status: 'draft', sections: [
+      { text: { ms: 'Perenggan galeri guru' }, photos: photos.map(({ id }) => id) },
+      { text: { ms: 'Catatan penerangan guru' }, photos: [] },
+    ] },
+  }), 'Save native teacher sections')
+  const reordered = native.doc.sections.toReversed().map((section) => ({
+    ...section, photos: section.photos.toReversed(),
+  }))
   const before = await ok(await request(recordPath + '?draft=true', { token: teacherToken }), 'Read assigned draft')
   const edits = before.archiveEdits.map((row) => ({
     ...row, value: row.sourceKey === bodyKey ? bodyEdit : row.sourceKey === photoKey ? captionEdit : row.value,
@@ -123,7 +146,7 @@ try {
   })
   assert.equal(denied.status, 400)
   const saved = await ok(await request(recordPath + '?draft=true', {
-    method: 'PATCH', token: teacherToken, data: { archiveEdits: edits, _status: 'draft' },
+    method: 'PATCH', token: teacherToken, data: { archiveEdits: edits, sections: reordered, _status: 'draft' },
   }), 'Save text and caption')
   assert.deepEqual(saved.doc.archiveEdits.map(({ id }) => id), before.archiveEdits.map(({ id }) => id))
   assert.equal((await routes()).has(activityPath), false)
@@ -143,7 +166,21 @@ try {
   assert.deepEqual(blocks[2].slides.map(({ id, position, caption }) => [id, position, caption]),
     [['fixture:photo:first', 1, captionEdit], ['fixture:photo:second', 2, '']])
 
-  const delta = structuredClone(pages)
+  const safe = structuredClone(pages)
+  safe.find(({ pathname }) => pathname === activityPath).sections[0].items[0].text = 'Tajuk sumber disemak'
+  const refreshed = await importPages(store, safe, options)
+  assert.equal(refreshed.staged, 1)
+  assert.deepEqual(refreshed.conflicts, [])
+  const teacherDraft = await ok(await request(recordPath + '?draft=true', { token: teacherToken }),
+    'Read a teacher draft after an unrelated source update')
+  assert.deepEqual(teacherDraft.sections.map(({ id, text, photos }) => ({ id, text, photos })),
+    saved.doc.sections.map(({ id, text, photos }) => ({ id, text, photos })))
+  assert.deepEqual(teacherDraft.sections[1].photos, photos.map(({ id }) => id).toReversed())
+  assert.equal(teacherDraft.archiveEdits.find(({ sourceKey }) => sourceKey === bodyKey).value, bodyEdit)
+  assert.equal(teacherDraft.archiveEdits.find(({ sourceKey }) => sourceKey === photoKey).value, captionEdit)
+  assert.deepEqual((await routes()).get(activityPath), published)
+
+  const delta = structuredClone(safe)
   delta.find(({ pathname }) => pathname === activityPath).sections[0].items[1].text = 'Perubahan pada sumber'
   delta.find(({ pathname }) => pathname === siblingPath).sections[0].items[0].text = 'Notis sumber seterusnya'
   const changed = await importPages(store, delta, options)
@@ -161,7 +198,7 @@ try {
   assert.deepEqual((await routes()).get(activityPath), { state: 'withdrawn' })
   await ok(await command('restore', publisherToken, { restoreVersion: release.id }), 'Restore release')
   assert.deepEqual((await routes()).get(activityPath), published)
-  console.log('Synthetic CMS passed guarded adoption, transaction rollback, replay, caption publication, source conflict, withdrawal, and restore.')
+  console.log('Synthetic CMS passed guarded adoption, transaction rollback, replay, caption publication, staff block and photo order, source conflict, withdrawal, and restore.')
 } finally {
   await payload.destroy()
 }

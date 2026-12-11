@@ -28,7 +28,13 @@ Keep the projection inputs, sample credentials, source snapshots, and any produc
 node --test scripts/migration/cms/archive-model.test.mjs
 ```
 
-The integration test requires a fresh loopback PostgreSQL database named `school_import_fixture_<12 hexadecimal characters>` and a separate loopback S3-compatible bucket with the same name using hyphens. Supply the normal CMS environment through a private fixture file and set `SCHOOL_CMS_SCHEMA_PUSH=false`. The test applies the reviewed CMS migrations and generates three synthetic pages and temporary staff credentials.
+The **Synthetic editable archive import** Actions job runs the model tests and the integration rehearsal with disposable Compose services. Run the same fixture locally with:
+
+~~~text
+node scripts/migration/cms/run-fixture-compose.mjs
+~~~
+
+To supply fixture services yourself, the integration test requires a fresh loopback PostgreSQL database named `school_import_fixture_<12 hexadecimal characters>` and a separate loopback S3-compatible bucket with the same name using hyphens. Supply the normal CMS environment through a private fixture file and set `SCHOOL_CMS_SCHEMA_PUSH=false`. The test applies the reviewed CMS migrations and generates three synthetic pages and temporary staff credentials.
 
 ```text
 node --env-file=<fixture-env> --import ./web/node_modules/tsx/dist/loader.mjs scripts/migration/cms/editable-import.integration.mjs
