@@ -1,4 +1,4 @@
-import type { Locale, Localized, PublicHomeData } from "../../domain/public";
+import type { Locale, Localized, PublicHomeData, PublicNavigationItem } from "../../domain/public";
 
 export type { Locale, Localized, PublicHomeData, PublicImage, PublicNotice, PublicShortcut } from "../../domain/public";
 
@@ -85,3 +85,27 @@ export function formatActivityDate(date: string, locale: Locale) {
     timeZone: "Asia/Kuala_Lumpur",
   }).format(new Date(date + "T00:00:00+08:00"));
 }
+
+export const defaultPublicNavigation: PublicNavigationItem[] = [
+  { id: "home", href: "/", label: labels.home, children: [] },
+  {
+    id: "school", label: labels.school, children: [
+      { id: "history", href: "/sejarah", label: labels.history, children: [] },
+      { id: "environment", href: "/ekosistem", label: labels.ecosystem, children: [] },
+      { id: "contact", href: "/direktori", label: labels.contact, children: [] },
+    ],
+  },
+  { id: "activity", href: "/aktiviti", label: labels.activity, children: [] },
+  { id: "panitia", href: "/panitia", label: { ms: "Panitia", ta: "பாடக் குழுக்கள்" }, children: [] },
+  { id: "pibg", href: "/pibg", label: { ms: "PIBG", ta: "பெற்றோர் ஆசிரியர் சங்கம்" }, children: [] },
+  { id: "notices", href: "/pengumuman", label: labels.notices, children: [] },
+];
+
+
+export const defaultPublicSiteLinks = {
+  notices: "/pengumuman",
+  activities: "/aktiviti",
+  news: "/berita",
+};
+
+export type PublicSiteLinks = Partial<Record<keyof typeof defaultPublicSiteLinks, string>>;

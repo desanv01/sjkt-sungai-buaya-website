@@ -1,0 +1,70 @@
+import { notFound } from 'next/navigation'
+import { projectReleasedArchive } from '@/cms/archive-projection'
+import { projectHomeDraft } from '@/cms/home-preview'
+import { projectPublicContent } from '@/cms/published'
+import { requireSchoolDraft } from '@/cms/session'
+import { Words } from '@/components/public/PublicChrome'
+import { PublicContentPage } from '@/components/public/PublicContentPage'
+import { PublicHome } from '@/components/public/PublicHome'
+import { defaultPublicNavigation, labels, publicSample } from '@/lib/public/content'
+import { readPublishedArchive } from '@/lib/public/published-archive'
+import { readReleaseIndex } from '@/lib/public/read-release-index'
+import { availableHome, availableHref, contentLocale, contentTitle, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
+import { publicBreadcrumb, sourceLink } from '@/lib/public/routes'
+
+export const dynamic = 'force-dynamic'
+
+export default async function PreviewDocument({
+  params, searchParams,
+}: {
+  params: Promise<{ id: string }>
+  searchParams: Promise<{ lang?: string }>
+}) {
+  const [{ id }, { lang }] = await Promise.all([params, searchParams])
+  const { draft, pathname, payload, user } = await requireSchoolDraft(id)
+  const locale = contentLocale(lang)
+  const draftArchive = draft.archiveSourceId ? projectReleasedArchive(draft, pathname) : undefined
+  if (draft.archiveSourceId && !draftArchive) notFound()
+
+  const [releases, baseline] = await Promise.all([readReleaseIndex(locale), readPublishedArchive()])
+  const releasedHome = releasedContent(releases, '/')
+
+  const mounted = await readPublishedHome()
+  if (draft.kind === 'home') {
+    const home = await projectHomeDraft(payload, user, draft, locale, mounted.home)
+    const data = availableHome(releases, home, defaultPublicNavigation)
+    const archive = draftArchive ?? releasedHome?.archive ?? baseline?.pages.find((page) => page.pathname === '/') ?? null
+    return (
+      <PublicHome
+        data={data}
+        locale={locale}
+        archive={archive}
+        featuredHref={availableHref(releases, data.activity.href) ?? null}
+      />
+    )
+  }
+
+  const entry = projectPublicContent(draft, pathname)
+  if (!entry || !draftArchive) notFound()
+
+  const home = availableHome(releases, releasedHome?.home ?? publicSample, defaultPublicNavigation)
+  const publishedArchive = effectiveArchive(releases, baseline?.pages ?? [])
+  const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive.parentPathname)
+  return (
+    <PublicContentPage
+      locale={locale}
+      schoolName={home.schoolName}
+      navigation={home.navigation}
+      pathname={pathname}
+      title={contentTitle({ ...entry, archive: draftArchive })}
+      date={draftArchive.date ?? entry.date}
+      sections={entry.sections}
+      archive={draftArchive}
+      parent={parent}
+    >
+      <a className="school-inline-link" href={sourceLink(pathname.slice(1))}>
+        <Words value={labels.original} locale={locale} /><span aria-hidden="true">↗</span>
+      </a>
+    </PublicContentPage>
+  )
+}

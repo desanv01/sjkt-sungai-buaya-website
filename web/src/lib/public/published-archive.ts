@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { createHash } from "node:crypto";
 import { open, readFile } from "node:fs/promises";
 import { basename, resolve } from "node:path";
 
@@ -33,7 +34,7 @@ export type ArchivePage = {
   sections: ArchiveSection[];
 };
 
-type Archive = { version: 1; pages: ArchivePage[]; media: Record<string, number> };
+export type PublishedArchiveProjection = { version: 1; pages: ArchivePage[]; media: Record<string, number> };
 
 export function archiveDirectory() {
   const cwd = process.cwd();
@@ -41,9 +42,9 @@ export function archiveDirectory() {
   return process.env.SCHOOL_PUBLISHED_ARCHIVE_DIR ?? resolve(schoolRoot, ".school-local/migration");
 }
 
-let cachedRevision: { key: string; contents: Promise<Archive> } | undefined;
+let cachedRevision: { key: string; contents: Promise<PublishedArchiveProjection> } | undefined;
 
-export const readPublishedArchive = cache(async (): Promise<Archive | null> => {
+export const readPublishedArchive = cache(async (): Promise<PublishedArchiveProjection | null> => {
   const path = resolve(archiveDirectory(), "published-site.json");
   let file;
   try {
@@ -60,7 +61,7 @@ export const readPublishedArchive = cache(async (): Promise<Archive | null> => {
     const key = [path, stats.dev, stats.ino, stats.size, stats.mtimeNs].join(":");
     if (cachedRevision?.key !== key) {
       const contents = file.readFile("utf8").then((json) => {
-        const data = JSON.parse(json) as Archive;
+        const data = JSON.parse(json) as PublishedArchiveProjection;
         if (data.version !== 1 || !Array.isArray(data.pages) || typeof data.media !== "object" || data.media === null) {
           throw new Error("Invalid published school archive projection.");
         }
@@ -79,13 +80,14 @@ export const readPublishedArchive = cache(async (): Promise<Archive | null> => {
   }
 });
 
-export async function readPublishedArchiveImage(name: string) {
+export async function readPublishedArchiveImage(name: string, length?: number) {
   if (!/^[a-f0-9]{64}\.webp$/u.test(name)) return null;
-  const archive = await readPublishedArchive();
-  if (!archive || !Object.hasOwn(archive.media, name)) return null;
   try {
     const bytes = await readFile(resolve(archiveDirectory(), "derivatives", name));
-    if (bytes.length !== archive.media[name]) throw new Error("Published school image has the wrong length.");
+    if (length !== undefined && bytes.length !== length) throw new Error("Published school image has the wrong length.");
+    if (createHash("sha256").update(bytes).digest("hex") + ".webp" !== name) {
+      throw new Error("Published school image has the wrong checksum.");
+    }
     return bytes;
   } catch (error) {
     if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;

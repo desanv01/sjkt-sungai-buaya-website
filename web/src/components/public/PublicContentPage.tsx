@@ -1,0 +1,59 @@
+import Link from "next/link";
+import type { ReactNode } from "react";
+import { formatActivityDate, labels, localizedHref, type Locale, type Localized, type PublicSiteLinks } from "../../lib/public/content";
+import type { PublicNavigationItem } from "../../domain/public";
+import type { ArchivePage } from "../../lib/public/published-archive";
+import { PublishedArchive } from "./PublishedArchive";
+import { PublicPage } from "./PublicPage";
+import { Words } from "./PublicChrome";
+
+type PublicContentPageProps = {
+  children?: ReactNode;
+  locale: Locale;
+  schoolName: Localized;
+  title: Localized;
+  pathname: string;
+  parent?: { pathname: string; title: Localized };
+  navigation?: PublicNavigationItem[];
+  siteLinks?: PublicSiteLinks;
+  motto?: string;
+  query?: string;
+  date?: string;
+  sections?: Localized[];
+  archive?: ArchivePage;
+};
+
+export function PublicContentPage({
+  children, locale, schoolName, title, pathname, parent, navigation, siteLinks, motto, query, date, sections, archive,
+}: PublicContentPageProps) {
+  return (
+    <PublicPage locale={locale} schoolName={schoolName} pathname={pathname} query={query} navigation={navigation} siteLinks={siteLinks} motto={motto}>
+      <header className="school-inner-banner">
+        <div className="school-wrap">
+          <nav className="school-breadcrumb" aria-label={locale === "ta" ? "நீங்கள் இருக்கும் பக்கம்" : "Jejak halaman"}>
+            <Link href={localizedHref("/", locale)}><Words value={labels.home} locale={locale} /></Link>
+            <span aria-hidden="true">/</span>
+            {parent && (
+              <>
+                <Link href={localizedHref(parent.pathname, locale)}><Words value={parent.title} locale={locale} /></Link>
+                <span aria-hidden="true">/</span>
+              </>
+            )}
+            <span aria-current="page"><Words value={title} locale={locale} /></span>
+          </nav>
+          <h1><Words value={title} locale={locale} /></h1>
+        </div>
+      </header>
+      <div className="school-wrap school-inner-content">
+        {((date && !archive?.date) || sections?.length) ? (
+          <div className="school-inner-copy">
+            {date && !archive?.date && <time className="school-post-date" dateTime={date}>{formatActivityDate(date, locale)}</time>}
+            {sections?.map((section, position) => <p key={position}><Words value={section} locale={locale} /></p>)}
+          </div>
+        ) : null}
+        {archive && <PublishedArchive page={archive} locale={locale} />}
+        {children}
+      </div>
+    </PublicPage>
+  );
+}
