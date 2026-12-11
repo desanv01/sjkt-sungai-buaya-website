@@ -1,0 +1,40 @@
+name: vasu-school-local
+
+services:
+  postgres:
+    image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    environment:
+      POSTGRES_DB: vasu_school
+      POSTGRES_USER: vasu_school
+      POSTGRES_PASSWORD: ${SCHOOL_LOCAL_POSTGRES_PASSWORD:?Initialize school-local credentials first}
+    ports:
+      - "127.0.0.1:${SCHOOL_LOCAL_POSTGRES_PORT:-35432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U vasu_school -d vasu_school"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  objects:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["mini", "-dir=/data", "-admin.allowInsecureBind=false", "-webdav.allowInsecureBind=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:?Initialize school-local credentials first}
+      AWS_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:?Initialize school-local credentials first}
+      S3_BUCKET: ${S3_BUCKET:?Initialize the school-local bucket name first}
+    ports:
+      - "127.0.0.1:${SCHOOL_LOCAL_S3_PORT:-38333}:8333"
+    volumes:
+      - object_data:/data
+
+volumes:
+  postgres_data:
+  object_data:
+
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SCHOOL_LOCAL_SUBNET:-10.252.228.0/28}

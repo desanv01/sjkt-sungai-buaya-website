@@ -17,3 +17,4 @@
 !**/.env.example
 *.log
 *.tsbuildinfo
+/web/next-env.d.ts
