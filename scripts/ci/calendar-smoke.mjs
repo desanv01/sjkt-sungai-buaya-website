@@ -19,11 +19,11 @@ const title = {
   finished: 'Synthetic finished event ' + fixtureTag,
   historic: 'Synthetic archive event ' + fixtureTag,
 }
-let token
+let sessionCookie
 
 async function request(path, { auth = false, method = 'GET', data } = {}) {
   const headers = new Headers({ Origin: origin })
-  if (auth) headers.set('Cookie', 'vasu-school-token=' + token)
+  if (auth) headers.set('Cookie', sessionCookie)
   if (data !== undefined) headers.set('Content-Type', 'application/json')
   try {
     return await fetch(origin + path, { method, headers, redirect: 'manual',
@@ -57,12 +57,17 @@ function localDayOffset(days) {
   return parts.year + '-' + parts.month + '-' + parts.day
 }
 
-const first = await json('/api/school-staff/first-register', { method: 'POST', data: {
+const registrationPath = '/api/school-staff/first-register'
+const registration = await request(registrationPath, { method: 'POST', data: {
   email: 'calendar-fixture-' + fixtureTag + '@example.invalid',
   password,
 } })
-assert.equal(first.user.role, 'owner')
-token = first.token
+assert.equal(registration.status, 200, methodResult(registrationPath, { method: 'POST' }, registration.status))
+const cookie = registration.headers.getSetCookie().find((value) => value.startsWith('vasu-school-token='))
+assert.ok(cookie?.split(';').some((attribute) => attribute.trim().toLowerCase() === 'httponly'),
+  'First registration must set an HttpOnly session cookie.')
+sessionCookie = cookie.split(';', 1)[0]
+assert.equal((await registration.json()).user.role, 'owner')
 
 async function createDraft(name, event) {
   const slug = '/kalendar/fixture-' + name + '-' + fixtureTag

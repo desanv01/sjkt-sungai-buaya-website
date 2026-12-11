@@ -9,6 +9,7 @@ import { PublicContentPage } from '@/components/public/PublicContentPage'
 import { PublicHome } from '@/components/public/PublicHome'
 import { SchoolCalendar } from '@/components/public/SchoolCalendar'
 import { visibleCalendarEntries } from '@/lib/public/calendar'
+import { readCalendarRequestTime } from '@/lib/public/calendar-clock'
 import { defaultPublicNavigation, labels } from '@/lib/public/content'
 import { readPublishedArchive } from '@/lib/public/published-archive'
 import { readReleaseIndex } from '@/lib/public/read-release-index'
@@ -53,6 +54,7 @@ export default async function PreviewDocument({
   const home = availableHome(releases, releasedHome?.home ?? mounted.home, defaultPublicNavigation)
   const publishedArchive = effectiveArchive(releases, baseline?.pages ?? [])
   const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive?.parentPathname ?? (entry.kind === 'event' ? '/kalendar' : undefined))
+  const calendarNow = pathname === '/kalendar' ? await readCalendarRequestTime() : undefined
   return (
     <PublicContentPage
       locale={locale}
@@ -68,7 +70,7 @@ export default async function PreviewDocument({
       archive={draftArchive}
       parent={parent}
     >
-      {pathname === '/kalendar' && <SchoolCalendar entries={visibleCalendarEntries(releases, baseline?.pages ?? [])} locale={locale} now={Date.now()} />}
+      {calendarNow !== undefined && <SchoolCalendar entries={visibleCalendarEntries(releases, baseline?.pages ?? [])} locale={locale} now={calendarNow} />}
       {draftArchive && <a className="school-inline-link" href={sourceLink(pathname.slice(1))}>
         <Words value={labels.original} locale={locale} /><span aria-hidden="true">↗</span>
       </a>}
