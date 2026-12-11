@@ -1,0 +1,128 @@
+[
+  {
+    "sourcePath": "utama",
+    "pathname": "/",
+    "parentPathname": null,
+    "kind": "home"
+  },
+  {
+    "sourcePath": "aktiviti",
+    "pathname": "/aktiviti",
+    "parentPathname": "/",
+    "kind": "archive"
+  },
+  {
+    "sourcePath": "aktiviti/bengkel-matriks",
+    "pathname": "/aktiviti/bengkel-matriks",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/kehadiran-ogos",
+    "pathname": "/aktiviti/kehadiran-ogos",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/gb-jaya",
+    "pathname": "/aktiviti/gb-jaya",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/lawatan-melaka",
+    "pathname": "/aktiviti/lawatan-melaka",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/kemerdekaan",
+    "pathname": "/aktiviti/kemerdekaan",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/bengkel-motivasi",
+    "pathname": "/aktiviti/bengkel-motivasi",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/dekorat-makanan",
+    "pathname": "/aktiviti/dekorat-makanan",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/karnival-pendidikan",
+    "pathname": "/aktiviti/karnival-pendidikan",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/perbingan-dgn-pengawas",
+    "pathname": "/aktiviti/perbingan-dgn-pengawas",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/perhimpunan",
+    "pathname": "/aktiviti/perhimpunan",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/bengkel-safe",
+    "pathname": "/aktiviti/bengkel-safe",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "aktiviti/merdeka-dihargai",
+    "pathname": "/aktiviti/merdeka-dihargai",
+    "parentPathname": "/aktiviti",
+    "kind": "activity"
+  },
+  {
+    "sourcePath": "panitia",
+    "pathname": "/panitia",
+    "parentPathname": "/",
+    "kind": "page"
+  },
+  {
+    "sourcePath": "ekosistem",
+    "pathname": "/ekosistem",
+    "parentPathname": "/",
+    "kind": "page"
+  },
+  {
+    "sourcePath": "ekosistem/fizikal",
+    "pathname": "/ekosistem/fizikal",
+    "parentPathname": "/ekosistem",
+    "kind": "page"
+  },
+  {
+    "sourcePath": "ekosistem/budaya",
+    "pathname": "/ekosistem/budaya",
+    "parentPathname": "/ekosistem",
+    "kind": "page"
+  },
+  {
+    "sourcePath": "ekosistem/amalan-terbaik",
+    "pathname": "/ekosistem/amalan-terbaik",
+    "parentPathname": "/ekosistem",
+    "kind": "page"
+  },
+  {
+    "sourcePath": "sejarah",
+    "pathname": "/sejarah",
+    "parentPathname": "/",
+    "kind": "page"
+  },
+  {
+    "sourcePath": "pibg",
+    "pathname": "/pibg",
+    "parentPathname": "/",
+    "kind": "page"
+  }
+]
