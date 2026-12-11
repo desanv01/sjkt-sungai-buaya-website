@@ -4,7 +4,8 @@ import { setTimeout as delay } from 'node:timers/promises'
 import { Client } from 'pg'
 import { getPayload, handleEndpoints } from 'payload'
 import { STAFF } from './access.ts'
-import { safeStaffMail } from './staff-mail.ts'
+import { schoolStaffMail, unavailableStaffMail } from './staff-mail.ts'
+import { startStaffSmtpFixture } from './staff-recovery.smtp-fixture.mjs'
 import { inviteStaff, recoveryRequestInterval, requestStaffRecovery } from './staff-recovery.ts'
 import { migrations } from '../migrations/index.ts'
 
@@ -16,18 +17,6 @@ for (const address of [database, origin, objects]) {
 }
 const name = 'staff_recovery_test_' + randomUUID().replaceAll('-', '')
 const admin = new Client({ connectionString: database.href, connectionTimeoutMillis: 5000 })
-const messages = []
-const testMail = safeStaffMail(() => ({
-  name: 'in-memory-test-mail',
-  defaultFromAddress: 'test@example.invalid',
-  defaultFromName: 'Synthetic test',
-  async sendEmail({ to, html }) {
-    assert.ok(typeof to === 'string' && to.endsWith('@example.invalid'))
-    assert.equal(typeof html, 'string')
-    messages.push(html)
-    return { accepted: 1 }
-  },
-}))
 const ownerEmail = 'owner@example.invalid'
 const memberEmail = 'publisher@example.invalid'
 const unknownEmail = 'missing@example.invalid'
@@ -36,6 +25,7 @@ const nextPassword = randomBytes(24).toString('base64url')
 const sessionCookie = 'vasu-school-token'
 let payload
 let config
+let smtp
 
 function request(path, { method = 'GET', data, cookie, requestOrigin = origin.origin } = {}) {
   const headers = new Headers({ Origin: requestOrigin })
@@ -80,10 +70,39 @@ try {
   await admin.query(`CREATE DATABASE "${name}"`)
   database.pathname = '/' + name
   process.env.DATABASE_URL = database.href
-  process.env.SCHOOL_CMS_SCHEMA_PUSH = 'false'
-  const app = await (await import('../payload.config.ts')).default
-  config = Promise.resolve({ ...app, email: testMail })
+  smtp = await startStaffSmtpFixture()
+  const mailEnv = {
+    SCHOOL_STAFF_SMTP_HOST: '127.0.0.1',
+    SCHOOL_STAFF_SMTP_PORT: String(smtp.port),
+    SCHOOL_STAFF_SMTP_SECURITY: 'plain',
+    SCHOOL_STAFF_SMTP_FROM_ADDRESS: 'test@example.invalid',
+    SCHOOL_STAFF_SMTP_FROM_NAME: 'Synthetic school SMTP',
+    SCHOOL_STAFF_SMTP_USER: '',
+    SCHOOL_STAFF_SMTP_PASSWORD: '',
+  }
+  Object.assign(process.env, { ...mailEnv, NODE_ENV: 'development', SCHOOL_CMS_SCHEMA_PUSH: 'false' })
+  const remoteHost = { ...mailEnv, SCHOOL_STAFF_SMTP_HOST: 'smtp.example.invalid' }
+  assert.equal(await schoolStaffMail({}), unavailableStaffMail)
+  assert.equal(await schoolStaffMail({ ...remoteHost, NODE_ENV: 'production' }), unavailableStaffMail)
+  assert.equal(await schoolStaffMail({
+    ...remoteHost, NODE_ENV: 'development', SCHOOL_STAFF_SMTP_SECURITY: 'starttls',
+  }), unavailableStaffMail)
+  config = (await import('../payload.config.ts')).default
   payload = await getPayload({ config })
+
+  const message = { subject: 'Synthetic transport probe', html: '<p>Synthetic fixture</p>' }
+  const unavailable = { status: 503, message: 'Staff email is temporarily unavailable.' }
+  await assert.rejects(payload.sendEmail({ ...message, to: 'outside@example.test' }), unavailable)
+  assert.equal(smtp.connections(), 0, 'Development must block non-fixture addresses before connecting.')
+  const requireTls = await schoolStaffMail({
+    ...mailEnv, NODE_ENV: 'development', SCHOOL_STAFF_SMTP_SECURITY: 'starttls',
+  })
+  await assert.rejects(requireTls({ payload }).sendEmail({
+    ...message, to: 'probe@example.invalid',
+  }), unavailable)
+  assert.equal(smtp.messages.length, 0, 'STARTTLS must fail closed on a plaintext-only sink.')
+  smtp.refuseNext()
+  await assert.rejects(payload.sendEmail({ ...message, to: 'probe@example.invalid' }), unavailable)
 
   const publishedCore = new Set([
     '20261211_065909_school_core', '20261211_070322_release_and_editable_archive',
@@ -119,8 +138,9 @@ try {
   assert.equal(invite.delivery, 'sent')
   assert.equal(pending.active, false)
   assert.equal(pending.invitationPending, true)
-  assert.equal(messages.length, 1)
-  const inviteLink = recoveryToken(messages[0])
+  assert.equal(smtp.messages.length, 1)
+  assert.equal(smtp.messages[0].recipient, memberEmail)
+  const inviteLink = recoveryToken(smtp.messages[0].html)
   const activation = await authenticated(await authEndpoint('reset-password', {
     method: 'POST', data: { token: inviteLink, password: originalPassword },
   }))
@@ -144,8 +164,9 @@ try {
   assert.equal(known.status, 200)
   assert.equal(known.headers.get('cache-control'), 'no-store')
   assert.deepEqual(await known.json(), await unknown.json())
-  assert.equal(messages.length, 2)
-  const resetLink = recoveryToken(messages[1])
+  assert.equal(smtp.messages.length, 2)
+  assert.equal(smtp.messages[1].recipient, memberEmail)
+  const resetLink = recoveryToken(smtp.messages[1].html)
   const reset = await authenticated(await authEndpoint('reset-password', {
     method: 'POST', data: { token: resetLink, password: nextPassword },
   }))
@@ -163,7 +184,7 @@ try {
   await authenticated(await authEndpoint('login', {
     method: 'POST', data: { email: memberEmail, password: nextPassword },
   }))
-  console.log('Passed existing-account migration, owner invitation, activation, neutral recovery, HttpOnly cookies, revoked sessions, and single use.')
+  console.log('Passed existing-account migration, configured SMTP invitation and recovery, sanitized relay failures, HttpOnly cookies, revoked sessions, and single use.')
 } finally {
   try {
     if (payload) {
@@ -174,7 +195,7 @@ try {
     try {
       await admin.query(`DROP DATABASE IF EXISTS "${name}"`)
     } finally {
-      await admin.end()
+      try { await admin.end() } finally { await smtp?.close() }
     }
   }
 }
