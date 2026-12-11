@@ -1,3 +1,4 @@
+import { readPublishedHome } from '@/lib/public/published-home'
 import { notFound } from 'next/navigation'
 import { projectReleasedArchive } from '@/cms/archive-projection'
 import { projectHomeDraft } from '@/cms/home-preview'

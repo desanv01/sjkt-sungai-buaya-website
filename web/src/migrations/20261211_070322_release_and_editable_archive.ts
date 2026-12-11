@@ -4,48 +4,48 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   await db.execute(sql`
    CREATE TYPE "public"."enum_school_editorial_audit_action" AS ENUM('create', 'save', 'request-review', 'publish', 'unpublish', 'restore');
   CREATE TABLE "school_content_archive_edits" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
-  	"source_key" varchar,
-  	"label" varchar,
-  	"value" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" varchar PRIMARY KEY NOT NULL,
+    "source_key" varchar,
+    "label" varchar,
+    "value" varchar
   );
-  
+
   CREATE TABLE "_school_content_v_version_archive_edits" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"source_key" varchar,
-  	"label" varchar,
-  	"value" varchar,
-  	"_uuid" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" serial PRIMARY KEY NOT NULL,
+    "source_key" varchar,
+    "label" varchar,
+    "value" varchar,
+    "_uuid" varchar
   );
-  
+
   CREATE TABLE "school_editorial_audit" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"record_id" numeric NOT NULL,
-  	"actor_id" numeric NOT NULL,
-  	"action" "enum_school_editorial_audit_action" NOT NULL,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+    "id" serial PRIMARY KEY NOT NULL,
+    "record_id" numeric NOT NULL,
+    "actor_id" numeric NOT NULL,
+    "action" "enum_school_editorial_audit_action" NOT NULL,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
-  
+
   CREATE TABLE "school_public_withdrawals" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"pathname" varchar NOT NULL,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+    "id" serial PRIMARY KEY NOT NULL,
+    "pathname" varchar NOT NULL,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
-  
+
   CREATE TABLE "school_public_revision" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"key" varchar NOT NULL,
-  	"revision" numeric NOT NULL,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+    "id" serial PRIMARY KEY NOT NULL,
+    "key" varchar NOT NULL,
+    "revision" numeric NOT NULL,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
-  
+
   ALTER TABLE "school_content" ADD COLUMN "archive_source_id" varchar;
   ALTER TABLE "school_content" ADD COLUMN "archive_source" jsonb;
   ALTER TABLE "_school_content_v" ADD COLUMN "version_archive_source_id" varchar;
@@ -94,11 +94,11 @@ export async function down({ db }: MigrateDownArgs): Promise<void> {
   DROP TABLE "school_public_withdrawals" CASCADE;
   DROP TABLE "school_public_revision" CASCADE;
   ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_school_editorial_audit_fk";
-  
+
   ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_school_public_withdrawals_fk";
-  
+
   ALTER TABLE "payload_locked_documents_rels" DROP CONSTRAINT "payload_locked_documents_rels_school_public_revision_fk";
-  
+
   DROP INDEX "school_content_pathname_idx";
   DROP INDEX "school_content_archive_source_id_idx";
   DROP INDEX "_school_content_v_version_version_pathname_idx";

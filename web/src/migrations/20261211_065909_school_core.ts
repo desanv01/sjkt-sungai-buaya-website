@@ -10,242 +10,242 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
   CREATE TYPE "public"."enum__school_content_v_version_review" AS ENUM('working', 'requested');
   CREATE TYPE "public"."enum__school_content_v_version_status" AS ENUM('draft', 'published');
   CREATE TABLE "school_staff_sessions" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
-  	"created_at" timestamp(3) with time zone,
-  	"expires_at" timestamp(3) with time zone NOT NULL
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" varchar PRIMARY KEY NOT NULL,
+    "created_at" timestamp(3) with time zone,
+    "expires_at" timestamp(3) with time zone NOT NULL
   );
-  
+
   CREATE TABLE "school_staff" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"name" varchar,
-  	"role" "enum_school_staff_role" DEFAULT 'contributor' NOT NULL,
-  	"active" boolean DEFAULT true NOT NULL,
-  	"may_create_drafts" boolean DEFAULT true,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"email" varchar NOT NULL,
-  	"reset_password_token" varchar,
-  	"reset_password_expiration" timestamp(3) with time zone,
-  	"salt" varchar,
-  	"hash" varchar,
-  	"reset_password_requested_at" timestamp(3) with time zone,
-  	"login_attempts" numeric DEFAULT 0,
-  	"lock_until" timestamp(3) with time zone
+    "id" serial PRIMARY KEY NOT NULL,
+    "name" varchar,
+    "role" "enum_school_staff_role" DEFAULT 'contributor' NOT NULL,
+    "active" boolean DEFAULT true NOT NULL,
+    "may_create_drafts" boolean DEFAULT true,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "email" varchar NOT NULL,
+    "reset_password_token" varchar,
+    "reset_password_expiration" timestamp(3) with time zone,
+    "salt" varchar,
+    "hash" varchar,
+    "reset_password_requested_at" timestamp(3) with time zone,
+    "login_attempts" numeric DEFAULT 0,
+    "lock_until" timestamp(3) with time zone
   );
-  
+
   CREATE TABLE "school_staff_rels" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"order" integer,
-  	"parent_id" integer NOT NULL,
-  	"path" varchar NOT NULL,
-  	"school_content_id" integer
+    "id" serial PRIMARY KEY NOT NULL,
+    "order" integer,
+    "parent_id" integer NOT NULL,
+    "path" varchar NOT NULL,
+    "school_content_id" integer
   );
-  
+
   CREATE TABLE "school_content_sections" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
-  	"text_ms" varchar,
-  	"text_ta" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" varchar PRIMARY KEY NOT NULL,
+    "text_ms" varchar,
+    "text_ta" varchar
   );
-  
+
   CREATE TABLE "school_content_home_notices" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
-  	"title_ms" varchar,
-  	"title_ta" varchar,
-  	"year" numeric,
-  	"date" varchar,
-  	"href" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" varchar PRIMARY KEY NOT NULL,
+    "title_ms" varchar,
+    "title_ta" varchar,
+    "year" numeric,
+    "date" varchar,
+    "href" varchar
   );
-  
+
   CREATE TABLE "school_content_home_shortcuts" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" varchar PRIMARY KEY NOT NULL,
-  	"label_ms" varchar,
-  	"label_ta" varchar,
-  	"href" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" varchar PRIMARY KEY NOT NULL,
+    "label_ms" varchar,
+    "label_ta" varchar,
+    "href" varchar
   );
-  
+
   CREATE TABLE "school_content" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"name" varchar,
-  	"kind" "enum_school_content_kind",
-  	"author_id" integer,
-  	"review" "enum_school_content_review" DEFAULT 'working',
-  	"parent_id" integer,
-  	"pathname" varchar,
-  	"date" varchar,
-  	"title_ms" varchar,
-  	"title_ta" varchar,
-  	"home_school_name_ms" varchar,
-  	"home_school_name_ta" varchar,
-  	"home_greeting_ms" varchar,
-  	"home_greeting_ta" varchar,
-  	"home_seasonal_greeting_ms" varchar,
-  	"home_seasonal_greeting_ta" varchar,
-  	"home_banner_id" integer,
-  	"home_activity_title_ms" varchar,
-  	"home_activity_title_ta" varchar,
-  	"home_activity_description_ms" varchar,
-  	"home_activity_description_ta" varchar,
-  	"home_activity_date" varchar,
-  	"home_activity_href" varchar,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"_status" "enum_school_content_status" DEFAULT 'draft'
+    "id" serial PRIMARY KEY NOT NULL,
+    "name" varchar,
+    "kind" "enum_school_content_kind",
+    "author_id" integer,
+    "review" "enum_school_content_review" DEFAULT 'working',
+    "parent_id" integer,
+    "pathname" varchar,
+    "date" varchar,
+    "title_ms" varchar,
+    "title_ta" varchar,
+    "home_school_name_ms" varchar,
+    "home_school_name_ta" varchar,
+    "home_greeting_ms" varchar,
+    "home_greeting_ta" varchar,
+    "home_seasonal_greeting_ms" varchar,
+    "home_seasonal_greeting_ta" varchar,
+    "home_banner_id" integer,
+    "home_activity_title_ms" varchar,
+    "home_activity_title_ta" varchar,
+    "home_activity_description_ms" varchar,
+    "home_activity_description_ta" varchar,
+    "home_activity_date" varchar,
+    "home_activity_href" varchar,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "_status" "enum_school_content_status" DEFAULT 'draft'
   );
-  
+
   CREATE TABLE "school_content_rels" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"order" integer,
-  	"parent_id" integer NOT NULL,
-  	"path" varchar NOT NULL,
-  	"private_media_id" integer
+    "id" serial PRIMARY KEY NOT NULL,
+    "order" integer,
+    "parent_id" integer NOT NULL,
+    "path" varchar NOT NULL,
+    "private_media_id" integer
   );
-  
+
   CREATE TABLE "_school_content_v_version_sections" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"text_ms" varchar,
-  	"text_ta" varchar,
-  	"_uuid" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" serial PRIMARY KEY NOT NULL,
+    "text_ms" varchar,
+    "text_ta" varchar,
+    "_uuid" varchar
   );
-  
+
   CREATE TABLE "_school_content_v_version_home_notices" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"title_ms" varchar,
-  	"title_ta" varchar,
-  	"year" numeric,
-  	"date" varchar,
-  	"href" varchar,
-  	"_uuid" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" serial PRIMARY KEY NOT NULL,
+    "title_ms" varchar,
+    "title_ta" varchar,
+    "year" numeric,
+    "date" varchar,
+    "href" varchar,
+    "_uuid" varchar
   );
-  
+
   CREATE TABLE "_school_content_v_version_home_shortcuts" (
-  	"_order" integer NOT NULL,
-  	"_parent_id" integer NOT NULL,
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"label_ms" varchar,
-  	"label_ta" varchar,
-  	"href" varchar,
-  	"_uuid" varchar
+    "_order" integer NOT NULL,
+    "_parent_id" integer NOT NULL,
+    "id" serial PRIMARY KEY NOT NULL,
+    "label_ms" varchar,
+    "label_ta" varchar,
+    "href" varchar,
+    "_uuid" varchar
   );
-  
+
   CREATE TABLE "_school_content_v" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"parent_id" integer,
-  	"version_name" varchar,
-  	"version_kind" "enum__school_content_v_version_kind",
-  	"version_author_id" integer,
-  	"version_review" "enum__school_content_v_version_review" DEFAULT 'working',
-  	"version_parent_id" integer,
-  	"version_pathname" varchar,
-  	"version_date" varchar,
-  	"version_title_ms" varchar,
-  	"version_title_ta" varchar,
-  	"version_home_school_name_ms" varchar,
-  	"version_home_school_name_ta" varchar,
-  	"version_home_greeting_ms" varchar,
-  	"version_home_greeting_ta" varchar,
-  	"version_home_seasonal_greeting_ms" varchar,
-  	"version_home_seasonal_greeting_ta" varchar,
-  	"version_home_banner_id" integer,
-  	"version_home_activity_title_ms" varchar,
-  	"version_home_activity_title_ta" varchar,
-  	"version_home_activity_description_ms" varchar,
-  	"version_home_activity_description_ta" varchar,
-  	"version_home_activity_date" varchar,
-  	"version_home_activity_href" varchar,
-  	"version_updated_at" timestamp(3) with time zone,
-  	"version_created_at" timestamp(3) with time zone,
-  	"version__status" "enum__school_content_v_version_status" DEFAULT 'draft',
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"latest" boolean
+    "id" serial PRIMARY KEY NOT NULL,
+    "parent_id" integer,
+    "version_name" varchar,
+    "version_kind" "enum__school_content_v_version_kind",
+    "version_author_id" integer,
+    "version_review" "enum__school_content_v_version_review" DEFAULT 'working',
+    "version_parent_id" integer,
+    "version_pathname" varchar,
+    "version_date" varchar,
+    "version_title_ms" varchar,
+    "version_title_ta" varchar,
+    "version_home_school_name_ms" varchar,
+    "version_home_school_name_ta" varchar,
+    "version_home_greeting_ms" varchar,
+    "version_home_greeting_ta" varchar,
+    "version_home_seasonal_greeting_ms" varchar,
+    "version_home_seasonal_greeting_ta" varchar,
+    "version_home_banner_id" integer,
+    "version_home_activity_title_ms" varchar,
+    "version_home_activity_title_ta" varchar,
+    "version_home_activity_description_ms" varchar,
+    "version_home_activity_description_ta" varchar,
+    "version_home_activity_date" varchar,
+    "version_home_activity_href" varchar,
+    "version_updated_at" timestamp(3) with time zone,
+    "version_created_at" timestamp(3) with time zone,
+    "version__status" "enum__school_content_v_version_status" DEFAULT 'draft',
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "latest" boolean
   );
-  
+
   CREATE TABLE "_school_content_v_rels" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"order" integer,
-  	"parent_id" integer NOT NULL,
-  	"path" varchar NOT NULL,
-  	"private_media_id" integer
+    "id" serial PRIMARY KEY NOT NULL,
+    "order" integer,
+    "parent_id" integer NOT NULL,
+    "path" varchar NOT NULL,
+    "private_media_id" integer
   );
-  
+
   CREATE TABLE "private_media" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"record_id" integer NOT NULL,
-  	"alt" varchar NOT NULL,
-  	"prefix" varchar DEFAULT '',
-  	"_objectkey" varchar,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"url" varchar,
-  	"thumbnail_u_r_l" varchar,
-  	"filename" varchar,
-  	"mime_type" varchar,
-  	"filesize" numeric,
-  	"width" numeric,
-  	"height" numeric,
-  	"focal_x" numeric,
-  	"focal_y" numeric
+    "id" serial PRIMARY KEY NOT NULL,
+    "record_id" integer NOT NULL,
+    "alt" varchar NOT NULL,
+    "prefix" varchar DEFAULT '',
+    "_objectkey" varchar,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "url" varchar,
+    "thumbnail_u_r_l" varchar,
+    "filename" varchar,
+    "mime_type" varchar,
+    "filesize" numeric,
+    "width" numeric,
+    "height" numeric,
+    "focal_x" numeric,
+    "focal_y" numeric
   );
-  
+
   CREATE TABLE "payload_kv" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"key" varchar NOT NULL,
-  	"data" jsonb NOT NULL
+    "id" serial PRIMARY KEY NOT NULL,
+    "key" varchar NOT NULL,
+    "data" jsonb NOT NULL
   );
-  
+
   CREATE TABLE "payload_locked_documents" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"global_slug" varchar,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+    "id" serial PRIMARY KEY NOT NULL,
+    "global_slug" varchar,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
-  
+
   CREATE TABLE "payload_locked_documents_rels" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"order" integer,
-  	"parent_id" integer NOT NULL,
-  	"path" varchar NOT NULL,
-  	"school_staff_id" integer,
-  	"school_content_id" integer,
-  	"private_media_id" integer
+    "id" serial PRIMARY KEY NOT NULL,
+    "order" integer,
+    "parent_id" integer NOT NULL,
+    "path" varchar NOT NULL,
+    "school_staff_id" integer,
+    "school_content_id" integer,
+    "private_media_id" integer
   );
-  
+
   CREATE TABLE "payload_preferences" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"key" varchar,
-  	"value" jsonb,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+    "id" serial PRIMARY KEY NOT NULL,
+    "key" varchar,
+    "value" jsonb,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
-  
+
   CREATE TABLE "payload_preferences_rels" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"order" integer,
-  	"parent_id" integer NOT NULL,
-  	"path" varchar NOT NULL,
-  	"school_staff_id" integer
+    "id" serial PRIMARY KEY NOT NULL,
+    "order" integer,
+    "parent_id" integer NOT NULL,
+    "path" varchar NOT NULL,
+    "school_staff_id" integer
   );
-  
+
   CREATE TABLE "payload_migrations" (
-  	"id" serial PRIMARY KEY NOT NULL,
-  	"name" varchar,
-  	"batch" numeric,
-  	"updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
-  	"created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
+    "id" serial PRIMARY KEY NOT NULL,
+    "name" varchar,
+    "batch" numeric,
+    "updated_at" timestamp(3) with time zone DEFAULT now() NOT NULL,
+    "created_at" timestamp(3) with time zone DEFAULT now() NOT NULL
   );
-  
+
   ALTER TABLE "school_staff_sessions" ADD CONSTRAINT "school_staff_sessions_parent_id_fk" FOREIGN KEY ("_parent_id") REFERENCES "public"."school_staff"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "school_staff_rels" ADD CONSTRAINT "school_staff_rels_parent_fk" FOREIGN KEY ("parent_id") REFERENCES "public"."school_staff"("id") ON DELETE cascade ON UPDATE no action;
   ALTER TABLE "school_staff_rels" ADD CONSTRAINT "school_staff_rels_school_content_fk" FOREIGN KEY ("school_content_id") REFERENCES "public"."school_content"("id") ON DELETE cascade ON UPDATE no action;

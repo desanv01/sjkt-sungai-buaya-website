@@ -7,6 +7,7 @@ The staff workspace opens at `/staff`. It uses scoped Payload sessions for saved
 - Public baseline [#12](https://github.com/desanv01/sjkt-sungai-buaya-website/pull/12) merged at `609ecd94739b6300262b0e909f7c239ba7eeb899`. The public renderer, synthetic default, mounted `published-home.json`, mounted `published-site.json`, and derivative storage contract are its inputs.
 - Public transcript and alternative text support comes from #14 at `1038bd3d285b2f331b1ea3adc18fb9b96af1ff00`. Search uses only the effective archive and exact placement/image pairs.
 - The synthetic migration rehearsal from #13 at `52ba0109d4222d0f344d8926ff0b5994824db662` runs as part of the required production check.
+- The curated recovery verification from #16 at `70d72dc8f259b0487aee2e6c987f5e1dbd172c25` stays in the required production workflow.
 - The ordered database migrations are `20261211_065909_school_core` and `20261211_070322_release_and_editable_archive`. Use a versioned migration run with schema push disabled on hosted databases. Apply both migrations to a new database before serving the CMS. Confirm the database and backup before an existing database upgrade.
 - Editable import operators use validated archive layouts and stable edit rows. Only a revision-checked draft can adopt the canonical homepage. The production importer workflow, invitation and recovery delivery, and artwork accessibility sidecars retain their own review scopes.
 
