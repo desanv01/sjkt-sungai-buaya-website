@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { NoticeRows } from "../../../components/public/PublicHome";
 import { Words } from "../../../components/public/PublicChrome";
@@ -8,6 +9,7 @@ import { readPublishedArchive, type ArchivePage } from "../../../lib/public/publ
 import { readPublishedArtwork } from "../../../lib/public/published-artwork";
 import { readPublishedHome } from "../../../lib/public/published-home";
 import { readReleaseIndex } from "../../../lib/public/read-release-index";
+import { isLegacyPublicAlias, legacyPublicDestination, nonIndexable, publicIndexingOrigin, publicPageMetadata } from "../../../lib/public/public-metadata";
 import { availableHref, availableHome, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent, type ReleaseIndex } from "../../../lib/public/release-routing";
 import { SchoolImage } from "../../../components/public/SchoolImage";
 import { defaultPublicNavigation, formatActivityDate, localize, labels, localizedHref, type Locale } from "../../../lib/public/content";
@@ -22,14 +24,20 @@ export async function generateMetadata({ params, searchParams }: RouteProps): Pr
   const [{ segments }, filters] = await Promise.all([params, searchParams]);
   const pathname = "/" + segments.join("/");
   const locale = contentLocale(filters.lang);
-  const [states, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()]);
-  if (states.get(pathname)?.state === "withdrawn") return { robots: { index: false, follow: false } };
+  if (isLegacyPublicAlias(pathname)) return nonIndexable;
+  const [states, baseline, mounted, requestHeaders] = await Promise.all([
+    readReleaseIndex(locale), readPublishedArchive(), readPublishedHome(), headers(),
+  ]);
+  if (states.get(pathname)?.state === "withdrawn") return nonIndexable;
   const release = releasedContent(states, pathname);
-  const fallback = findPublicPage(pathname.slice(1));
-  const archive = baseline?.pages.find((record) => record.pathname === pathname);
-  const title = release ? localize(contentTitle(release), locale).text : archive?.title ?? fallback?.title.ms;
+  const archive = effectiveArchive(states, baseline?.pages ?? []);
+  const page = findPublicPage(pathname.slice(1), archive);
+  const title = release ? localize(contentTitle(release), locale).text
+    : archive.find((record) => record.pathname === pathname)?.title ?? page?.title.ms;
+  if (!title) return nonIndexable;
   const schoolName = releasedContent(states, "/")?.home?.schoolName ?? mounted.home.schoolName;
-  return title ? { title: title + " | " + localize(schoolName, locale).text } : {};
+  const origin = publicIndexingOrigin(requestHeaders.get("host"));
+  return { ...publicPageMetadata(origin, pathname, locale), title: title + " | " + localize(schoolName, locale).text };
 }
 
 function PageList({ items, locale }: { items: IndexedPage[]; locale: Locale }) {
@@ -84,11 +92,12 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
   const path = segments.join("/");
   const pathname = "/" + path;
   const locale = contentLocale(filters.lang);
-  if (path === "utama") permanentRedirect(localizedHref("/", locale));
-  if (path === "takwim") permanentRedirect(localizedHref("/kalendar", locale));
-  if (path === "hubungi") permanentRedirect(localizedHref("/direktori", locale));
-
   const [states, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()]);
+  if (isLegacyPublicAlias(pathname)) {
+    const destination = legacyPublicDestination(pathname, states, baseline?.pages ?? []);
+    if (!destination) notFound();
+    permanentRedirect(localizedHref(destination, locale));
+  }
   if (states.get(pathname)?.state === "withdrawn") {
     const replacement = availableHref(states, pathname);
     if (replacement) redirect(localizedHref(replacement, locale));

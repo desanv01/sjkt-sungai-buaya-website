@@ -43,6 +43,9 @@ jobs:
       - name: Rehearse migration and curated recovery with synthetic fixtures
         run: node --test scripts/migration/migration.test.mjs ops/release/curated-public.test.mjs
 
+      - name: Test production release preflight with synthetic fixtures
+        run: node --test ops/release/production-preflight.test.mjs
+
       - name: Lint
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run lint
 
@@ -102,7 +105,7 @@ jobs:
         run: node --env-file=.school-local/ci-cms.env --import ./web/node_modules/tsx/dist/loader.mjs web/src/cms/staff-recovery.integration.test.mjs
 
       - name: Exercise release-aware public routing
-        run: node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/lib/public/release-routing.test.mjs
+        run: node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/lib/public/release-routing.test.mjs web/src/lib/public/public-metadata.test.mjs
 
       - name: Remove disposable services
         if: always()

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { PublicHome } from "../../components/public/PublicHome";
 import { defaultPublicNavigation } from "../../lib/public/content";
@@ -6,15 +7,17 @@ import { readPublishedHome } from "../../lib/public/published-home";
 import { readPublishedArchive } from "../../lib/public/published-archive";
 import { availableHref, availableHome, availableSiteLinks, contentLocale, effectiveHome, releasedContent } from "../../lib/public/release-routing";
 import { readReleaseIndex } from "../../lib/public/read-release-index";
+import { nonIndexable, publicIndexingOrigin, publicPageMetadata } from "../../lib/public/public-metadata";
 
 type HomeProps = { searchParams: Promise<{ lang?: string | string[] }> };
 
 export async function generateMetadata({ searchParams }: HomeProps): Promise<Metadata> {
   const locale = contentLocale((await searchParams).lang);
-  const [states, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedHome()]);
-  if (states.get("/")?.state === "withdrawn") return { robots: { index: false, follow: false } };
+  const [states, mounted, requestHeaders] = await Promise.all([readReleaseIndex(locale), readPublishedHome(), headers()]);
+  if (states.get("/")?.state === "withdrawn") return nonIndexable;
   const name = releasedContent(states, "/")?.home?.schoolName ?? mounted.home.schoolName;
   return {
+    ...publicPageMetadata(publicIndexingOrigin(requestHeaders.get("host")), "/", locale),
     title: locale === "ta" && name.ta ? name.ta : name.ms,
     description: "Laman web SJK(T) Sungai Buaya. Pengumuman, aktiviti dan pautan sekolah.",
   };
