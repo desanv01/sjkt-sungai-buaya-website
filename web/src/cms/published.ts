@@ -57,7 +57,7 @@ export function projectPublicContent(doc: Record<string, unknown>, pathname: str
 
 export const readSchoolPublicSnapshot = cache(async (
   payload: Payload, locale: Locale, baseline?: PublicHomeData,
-): Promise<{ revision: number; routes: SchoolPublicRoutes }> => {
+): Promise<{ revision: number; routes: SchoolPublicRoutes; releasedUpdatesById: ReadonlyMap<string, SchoolPublicContent> }> => {
   const db = payload.db
   const transactionID = await db.beginTransaction({ isolationLevel: 'repeatable read', accessMode: 'read only' })
   if (transactionID == null) throw new Error('The public route snapshot could not start.')
@@ -78,7 +78,7 @@ export const readSchoolPublicSnapshot = cache(async (
       },
     })
     const routes = new Map<string, SchoolPublicRoute>()
-    const publicEntriesById = new Map<string, SchoolPublicContent>()
+    const releasedUpdatesById = new Map<string, SchoolPublicContent>()
     const profiles: Array<{ profile: PublicProfile; fields: unknown }> = []
     for (const { pathname: value } of withdrawals) {
       const pathname = managedSchoolPath(value)
@@ -98,12 +98,14 @@ export const readSchoolPublicSnapshot = cache(async (
         : entry
       const home = pathname === '/' && entry.kind === 'home' ? projectHomeFields(doc, locale, undefined, baseline) : undefined
       routes.set(pathname, { state: 'published', entry: projectedEntry, home, archive })
-      publicEntriesById.set(String(doc.id), projectedEntry)
+      if (projectedEntry.kind === 'notice' || projectedEntry.kind === 'activity') {
+        releasedUpdatesById.set(String(doc.id), projectedEntry)
+      }
       if (projectedEntry.profile) profiles.push({ profile: projectedEntry.profile, fields: doc.profile })
     }
-    for (const { profile, fields } of profiles) profile.updates = releasedProfileUpdates(fields, publicEntriesById)
+    for (const { profile, fields } of profiles) profile.updates = releasedProfileUpdates(fields, releasedUpdatesById)
     await db.commitTransaction(transactionID)
-    return { revision, routes }
+    return { revision, routes, releasedUpdatesById }
   } catch (error) {
     await db.rollbackTransaction(transactionID)
     throw error

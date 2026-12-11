@@ -18,7 +18,7 @@ export const SchoolContent: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'kind', 'review', '_status', 'updatedAt'],
-    preview: (doc) => doc.kind === 'home' || doc.archiveSourceId ? `/staff/preview/${doc.id}` : null,
+    preview: (doc) => doc.kind === 'home' || doc.kind === 'profile' || doc.archiveSourceId ? `/staff/preview/${doc.id}` : null,
   },
   versions: { drafts: { validate: true }, maxPerDoc: 50 },
   lockDocuments: { duration: 300 },
