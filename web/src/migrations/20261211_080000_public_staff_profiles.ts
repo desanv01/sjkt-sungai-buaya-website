@@ -41,8 +41,45 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 
 export async function down({ db }: MigrateDownArgs): Promise<void> {
   await db.execute(sql`
-    DELETE FROM "school_content_rels" WHERE "school_content_id" IS NOT NULL;
-    DELETE FROM "_school_content_v_rels" WHERE "school_content_id" IS NOT NULL;
+    LOCK TABLE "school_content", "_school_content_v", "school_content_rels", "_school_content_v_rels"
+      IN ACCESS EXCLUSIVE MODE
+  `)
+  const populated = await db.execute(sql`
+    SELECT 1 FROM "school_content"
+      WHERE "profile_listed" IS TRUE
+        OR "profile_display_order" IS NOT NULL
+        OR "profile_role_ms" IS NOT NULL
+        OR "profile_role_ta" IS NOT NULL
+        OR "profile_biography_ms" IS NOT NULL
+        OR "profile_biography_ta" IS NOT NULL
+        OR "profile_education_ms" IS NOT NULL
+        OR "profile_education_ta" IS NOT NULL
+        OR "profile_experience_ms" IS NOT NULL
+        OR "profile_experience_ta" IS NOT NULL
+        OR "profile_skills_ms" IS NOT NULL
+        OR "profile_skills_ta" IS NOT NULL
+    UNION ALL
+    SELECT 1 FROM "_school_content_v"
+      WHERE "version_profile_listed" IS TRUE
+        OR "version_profile_display_order" IS NOT NULL
+        OR "version_profile_role_ms" IS NOT NULL
+        OR "version_profile_role_ta" IS NOT NULL
+        OR "version_profile_biography_ms" IS NOT NULL
+        OR "version_profile_biography_ta" IS NOT NULL
+        OR "version_profile_education_ms" IS NOT NULL
+        OR "version_profile_education_ta" IS NOT NULL
+        OR "version_profile_experience_ms" IS NOT NULL
+        OR "version_profile_experience_ta" IS NOT NULL
+        OR "version_profile_skills_ms" IS NOT NULL
+        OR "version_profile_skills_ta" IS NOT NULL
+    UNION ALL
+    SELECT 1 FROM "school_content_rels" WHERE "school_content_id" IS NOT NULL
+    UNION ALL
+    SELECT 1 FROM "_school_content_v_rels" WHERE "school_content_id" IS NOT NULL
+    LIMIT 1
+  `)
+  if (populated.rows.length) throw new Error('Preserve current and versioned profile data before reversing this migration.')
+  await db.execute(sql`
     ALTER TABLE "school_content_rels" DROP COLUMN "school_content_id";
     ALTER TABLE "_school_content_v_rels" DROP COLUMN "school_content_id";
     ALTER TABLE "school_content"

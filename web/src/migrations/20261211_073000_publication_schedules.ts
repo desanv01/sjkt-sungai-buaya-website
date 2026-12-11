@@ -26,6 +26,9 @@ export async function up({ db }: MigrateUpArgs): Promise<void> {
 }
 
 export async function down({ db }: MigrateDownArgs): Promise<void> {
+  await db.execute(sql`LOCK TABLE "school_publication_schedules" IN ACCESS EXCLUSIVE MODE`)
+  const history = await db.execute(sql`SELECT 1 FROM "school_publication_schedules" LIMIT 1`)
+  if (history.rows.length) throw new Error('Preserve schedule history before reversing this migration.')
   await db.execute(sql`
     DROP TABLE "school_publication_schedules";
     DROP TYPE "enum_school_publication_schedules_action";
