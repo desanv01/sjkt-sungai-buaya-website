@@ -1,4 +1,5 @@
 import { availableHref, contentTitle, releasedContent, releaseText, type ReleaseIndex } from "./release-routing";
+import { searchableArtwork, type ArtworkIndex } from "./published-artwork";
 import type { ArchivePage } from "./published-archive";
 import { labels, localize, originalSite, publicSample, type Localized, type PublicHomeData } from "./content";
 
@@ -70,6 +71,7 @@ const searchablePages: IndexedPage[] = [
 
 export function searchPublicPages(
   query: string, archive: ArchivePage[] = [], releases: ReleaseIndex = new Map(), home: PublicHomeData = publicSample,
+  artwork: ArtworkIndex = new Map(),
 ) {
   const normalize = (value: string) => value.normalize("NFC").toLocaleLowerCase("ms-MY");
   const terms = normalize(query).split(/\s+/u).filter(Boolean);
@@ -83,15 +85,16 @@ export function searchPublicPages(
         items.flatMap((item) => "text" in item ? [item.text] : item.kind === "gallery"
           ? item.slides.flatMap(({ caption }) => caption ? [caption] : []) : [])
       ),
+      ...searchableArtwork(artwork, page),
     ].join(" ") },
     date: page.date,
   }));
   const published: IndexedPage[] = [...releases.values()].flatMap((entry) => {
     if (entry.state !== "published") return [];
     const { content } = entry;
-    const page = archive.find(({ pathname }) => pathname === content.pathname);
+    const page = content.archive;
     return [{ href: content.pathname, title: contentTitle(content), date: content.date ?? page?.date,
-      description: { ms: releaseText(content) } }];
+      description: { ms: [releaseText(content), ...(page ? searchableArtwork(artwork, page) : [])].join(" ") } }];
   });
   const homeEntries: IndexedPage[] = [
     { href: "/", title: home.schoolName, description: home.seasonalGreeting },

@@ -77,3 +77,12 @@ export function requireCmsSettings() {
 export function canRegisterFirstUserLocally() {
   return readCmsSettings()?.allowLocalOwnerSetup === true
 }
+
+export function useLocalTeacherPreviewBaseline(settings: {
+  origin: string
+  databaseUrl: string
+  s3: { endpoint: string }
+}) {
+  return process.env.NODE_ENV === 'development' && process.env.SCHOOL_TEACHER_PREVIEW_DEV === '1' &&
+    [settings.origin, settings.databaseUrl, settings.s3.endpoint].every((destination) => isLoopback(new URL(destination)))
+}

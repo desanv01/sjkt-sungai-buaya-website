@@ -53,7 +53,10 @@ jobs:
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run build
 
       - name: Exercise production routes with synthetic content
-        run: node scripts/ci/production-smoke.mjs web
+        run: |
+          node scripts/ci/production-smoke.mjs web
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          node scripts/ci/production-smoke.mjs web --invalid-cms
 
   cms:
     name: Synthetic CMS access

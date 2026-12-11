@@ -1,6 +1,6 @@
 import { readPublishedHome } from "./published-home";
 import { readReleaseSource } from "./read-release-index";
-import { effectiveArchive } from "./release-routing";
+import { effectiveArchive, homeArchiveAssetNames } from "./release-routing";
 import type { PublishedArchiveProjection } from "./published-archive";
 
 function effectiveMediaNames(archive: ReturnType<typeof effectiveArchive>) {
@@ -26,26 +26,33 @@ function effectiveMediaNames(archive: ReturnType<typeof effectiveArchive>) {
 let cachedVisibility: {
   projection: PublishedArchiveProjection | null;
   revision: number;
-  visible: Promise<{ revision: number; names: ReadonlySet<string>; rootAvailable: boolean }>;
+  mountedKey: string;
+  visible: Promise<{ revision: number; names: ReadonlySet<string> }>;
 } | undefined;
 
 export async function isPublishedArchiveAsset(projection: PublishedArchiveProjection | null, asset: string) {
   const source = await readReleaseSource();
   if (!source) return Boolean(projection && Object.hasOwn(projection.media, asset));
 
+  const { home } = await readPublishedHome();
+  const mountedKey = JSON.stringify(homeArchiveAssetNames(new Map(), home));
+
   // Every request polls one small publication-revision record. Older or shared derivative bytes
   // stay on disk, and become available only while referenced by an effective public page.
   for (let attempt = 0; attempt < 3; attempt++) {
     const revision = await source.revision();
-    if (cachedVisibility?.projection !== projection || cachedVisibility.revision !== revision) {
+    if (cachedVisibility?.projection !== projection || cachedVisibility.revision !== revision || cachedVisibility.mountedKey !== mountedKey) {
       cachedVisibility = {
         projection,
         revision,
-        visible: source.snapshot("ms").then((snapshot) => ({
-          revision: snapshot.revision,
-          rootAvailable: snapshot.routes.get("/")?.state !== "withdrawn",
-          names: effectiveMediaNames(effectiveArchive(snapshot.routes, projection?.pages ?? [])),
-        })),
+        mountedKey,
+        visible: source.snapshot("ms", home).then((snapshot) => {
+          const names = effectiveMediaNames(effectiveArchive(snapshot.routes, projection?.pages ?? []));
+          for (const name of homeArchiveAssetNames(snapshot.routes, home)) {
+            if (projection && Object.hasOwn(projection.media, name)) names.add(name);
+          }
+          return { revision: snapshot.revision, names };
+        }),
       };
     }
     const entry = cachedVisibility;
@@ -56,13 +63,7 @@ export async function isPublishedArchiveAsset(projection: PublishedArchiveProjec
       if (cachedVisibility === entry) cachedVisibility = undefined;
       throw error;
     }
-    if (visible.revision === revision) {
-      if (visible.names.has(asset)) return true;
-      if (!visible.rootAvailable || !projection || !Object.hasOwn(projection.media, asset)) return false;
-      const { home } = await readPublishedHome();
-      const href = "/school-media/archive/" + asset;
-      return [home.banner, ...home.activity.photos].some(({ src }) => src === href);
-    }
+    if (visible.revision === revision) return visible.names.has(asset);
     if (cachedVisibility === entry) cachedVisibility = undefined;
   }
   throw new Error("The public archive changed during the media visibility check.");

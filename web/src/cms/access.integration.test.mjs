@@ -3,7 +3,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { Client } from 'pg'
 import { createLocalReq, getPayload, handleEndpoints } from 'payload'
 import { CONTENT, MEDIA, STAFF } from './access.ts'
-import { projectHomeDraft } from './home-preview.ts'
+import { projectHomeDraft, projectHomeFields } from './home-preview.ts'
 import { AUDIT } from './audit.ts'
 import { publicSample } from '../lib/public/content.ts'
 import { adoptArchiveHome } from './archive-fields.ts'
@@ -223,6 +223,10 @@ try {
   const publishedHome = (await readSchoolPublicSnapshot(payload, 'ta', syntheticHome)).routes.get('/')?.home
   assert.equal(publishedHome.locale, 'ta')
   assert.equal(publishedHome.banner.src, fallbackSrc)
+  const photoFallback = { ...syntheticHome, activity: { ...syntheticHome.activity, photos: [syntheticHome.banner] } }
+  const emptyPhotos = projectHomeFields({ home: { activity: { photos: [] } } }, 'ms', undefined, photoFallback)
+  assert.deepEqual(emptyPhotos.activity.photos, [], 'An intentionally empty photo list is public as empty')
+  assert.deepEqual(projectHomeFields({}, 'ms', undefined, photoFallback).activity.photos, photoFallback.activity.photos)
   assert.ok(publishedHome.activity.photos.every((photo) => photo.src.startsWith('/school-media/')))
   assert.equal(publishedHome.greeting.ms, draftData.home.greeting.ms)
 

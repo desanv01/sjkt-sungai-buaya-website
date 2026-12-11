@@ -35,6 +35,21 @@ export function availableNavigation(index: ReleaseIndex, items: PublicNavigation
   });
 }
 
+export function effectiveHome(index: ReleaseIndex, mounted: PublicHomeData): PublicHomeData | undefined {
+  const route = index.get("/");
+  if (route?.state === "withdrawn") return;
+  return route?.content.home ?? mounted;
+}
+
+export function homeArchiveAssetNames(index: ReleaseIndex, mounted: PublicHomeData): string[] {
+  const home = effectiveHome(index, mounted);
+  if (!home) return [];
+  return [home.banner, ...home.activity.photos].flatMap(({ src }) => {
+    const asset = /^\/school-media\/archive\/([a-f0-9]{64}\.webp)$/u.exec(src)?.[1];
+    return asset ? [asset] : [];
+  });
+}
+
 export function availableHome(index: ReleaseIndex, data: PublicHomeData, navigation: PublicNavigationItem[]): PublicHomeData {
   return {
     ...data,

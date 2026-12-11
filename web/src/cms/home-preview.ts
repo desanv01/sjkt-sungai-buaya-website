@@ -44,7 +44,8 @@ export async function projectHomeDraft(
 ): Promise<PublicHomeData> {
   const home = row(doc.home)
   const activity = row(home.activity)
-  const photoIds = Array.isArray(activity.photos) ? activity.photos.map(relationshipId) : []
+  const savedPhotos = Array.isArray(activity.photos) ? activity.photos : undefined
+  const photoIds = savedPhotos?.map(relationshipId) ?? []
   const ids = [...new Set([relationshipId(home.banner), ...photoIds].filter((id) => id !== undefined))]
   const images = new Map<string, PublicImage>()
 
@@ -69,7 +70,8 @@ export async function projectHomeDraft(
 export function projectHomeFields(doc: Row, locale: Locale, images = new Map<string, PublicImage>(), baseline = publicSample): PublicHomeData {
   const home = row(doc.home)
   const activity = row(home.activity)
-  const photoIds = Array.isArray(activity.photos) ? activity.photos.map(relationshipId) : []
+  const savedPhotos = Array.isArray(activity.photos) ? activity.photos : undefined
+  const photoIds = savedPhotos?.map(relationshipId) ?? []
 
   return {
     ...baseline,
@@ -98,7 +100,7 @@ export function projectHomeFields(doc: Row, locale: Locale, images = new Map<str
       description: localized(activity.description, baseline.activity.description),
       href: path(activity.href) ?? baseline.activity.href,
       date: day(activity.date) ?? baseline.activity.date,
-      photos: photoIds.length && images.size > 0 ? photoIds.flatMap((id) => {
+      photos: savedPhotos?.length === 0 ? [] : photoIds.length && images.size > 0 ? photoIds.flatMap((id) => {
         const image = images.get(String(id))
         return image ? [image] : []
       }) : baseline.activity.photos,

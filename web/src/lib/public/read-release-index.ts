@@ -1,20 +1,21 @@
-import type { Locale } from "../../domain/public";
+import type { Locale, PublicHomeData } from "../../domain/public";
 import { cache } from "react";
 import { readPublishedHome } from "./published-home";
-import { isCmsConfigured } from "../../cms-settings";
+import { requireCmsSettings, useLocalTeacherPreviewBaseline } from "../../cms-settings";
 import { isPublicContentPath, type ReleaseIndex, type ReleasedRoute } from "./release-routing";
 
 export const readReleaseSource = cache(async () => {
-  // The shared teacher preview fixture keeps its approved source baseline.
-  if (!isCmsConfigured() || process.env.SCHOOL_TEACHER_PREVIEW_DEV === "1") return undefined;
+  if (process.env.SCHOOL_CMS_ENABLED !== "true") return undefined;
+  const settings = requireCmsSettings();
+  if (useLocalTeacherPreviewBaseline(settings)) return undefined;
 
   const [cms, { getPayload }, { default: config }] = await Promise.all([
     import("../../cms/published"), import("payload"), import("@payload-config"),
   ]);
   const payload = await getPayload({ config });
   return {
-    async snapshot(locale: Locale): Promise<{ revision: number; routes: ReleaseIndex }> {
-      const { revision, routes } = await cms.readSchoolPublicSnapshot(payload, locale, (await readPublishedHome()).home);
+    async snapshot(locale: Locale, mounted?: PublicHomeData): Promise<{ revision: number; routes: ReleaseIndex }> {
+      const { revision, routes } = await cms.readSchoolPublicSnapshot(payload, locale, mounted ?? (await readPublishedHome()).home);
       const projected = new Map<string, ReleasedRoute>();
       for (const [pathname, route] of routes) {
         if (!isPublicContentPath(pathname)) continue;

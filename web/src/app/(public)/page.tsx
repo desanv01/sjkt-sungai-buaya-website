@@ -4,7 +4,7 @@ import { PublicHome } from "../../components/public/PublicHome";
 import { defaultPublicNavigation } from "../../lib/public/content";
 import { readPublishedHome } from "../../lib/public/published-home";
 import { readPublishedArchive } from "../../lib/public/published-archive";
-import { availableHref, availableHome, availableSiteLinks, contentLocale, releasedContent } from "../../lib/public/release-routing";
+import { availableHref, availableHome, availableSiteLinks, contentLocale, effectiveHome, releasedContent } from "../../lib/public/release-routing";
 import { readReleaseIndex } from "../../lib/public/read-release-index";
 
 type HomeProps = { searchParams: Promise<{ lang?: string | string[] }> };
@@ -23,10 +23,11 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
 export default async function HomePage({ searchParams }: HomeProps) {
   const locale = contentLocale((await searchParams).lang);
   const [states, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()]);
-  if (states.get("/")?.state === "withdrawn") notFound();
   const release = releasedContent(states, "/");
-  const data = availableHome(states, release?.home ?? mounted.home, defaultPublicNavigation);
-  const archive = release?.archive ?? baseline?.pages.find(({ pathname }) => pathname === "/") ?? null;
+  const home = effectiveHome(states, mounted.home);
+  if (!home) notFound();
+  const data = availableHome(states, home, defaultPublicNavigation);
+  const archive = release ? release.archive ?? null : baseline?.pages.find(({ pathname }) => pathname === "/") ?? null;
   const featuredHref = availableHref(states, data.activity.href) ?? null;
   return <PublicHome data={data} motto={mounted.motto} locale={locale} archive={archive} featuredHref={featuredHref} siteLinks={availableSiteLinks(states)} />;
 }

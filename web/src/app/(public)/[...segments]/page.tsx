@@ -5,6 +5,7 @@ import { NoticeRows } from "../../../components/public/PublicHome";
 import { Words } from "../../../components/public/PublicChrome";
 import { PublicContentPage } from "../../../components/public/PublicContentPage";
 import { readPublishedArchive, type ArchivePage } from "../../../lib/public/published-archive";
+import { readPublishedArtwork } from "../../../lib/public/published-artwork";
 import { readPublishedHome } from "../../../lib/public/published-home";
 import { readReleaseIndex } from "../../../lib/public/read-release-index";
 import { availableHref, availableHome, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent, type ReleaseIndex } from "../../../lib/public/release-routing";
@@ -47,10 +48,11 @@ function PageList({ items, locale }: { items: IndexedPage[]; locale: Locale }) {
   );
 }
 
-function SearchResults({ query, locale, archive, states, home }: {
+async function SearchResults({ query, locale, archive, states, home }: {
   query: string; locale: Locale; archive: ArchivePage[]; states: ReleaseIndex; home: Awaited<ReturnType<typeof readPublishedHome>>["home"];
 }) {
-  const results = searchPublicPages(query, archive, states, home);
+  const artwork = query ? await readPublishedArtwork() : new Map();
+  const results = searchPublicPages(query, archive, states, home, artwork);
   return (
     <>
       <form className="school-inner-search" action="/carian" role="search" aria-label={locale === "ta" ? "தளத் தேடல்" : "Carian laman"}>
