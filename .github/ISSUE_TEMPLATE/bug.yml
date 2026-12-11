@@ -1,0 +1,11 @@
+name: Bug report
+description: Report a problem on the school website or teacher workspace.
+title: "[Bug report] "
+body:
+  - type: textarea
+    id: report
+    attributes:
+      label: What happened?
+      description: Include the page and steps to reproduce with identifying school details removed. Redact pupil names and photos, private links, and identifying details from any screenshots.
+    validations:
+      required: true

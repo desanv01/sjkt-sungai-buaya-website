@@ -1,0 +1,11 @@
+name: Engineering task
+description: Track implementation, migration, verification, or release work.
+title: "[Engineering task] "
+body:
+  - type: textarea
+    id: report
+    attributes:
+      label: What scope and evidence should be tracked?
+      description: Link the parent issue and record acceptance criteria.
+    validations:
+      required: true
