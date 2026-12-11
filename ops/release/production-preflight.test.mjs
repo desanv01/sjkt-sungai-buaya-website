@@ -68,6 +68,7 @@ async function fixture(t, photoIndexes = [1, 2, 3]) {
     SCHOOL_RELEASE_PRIVATE_MEDIA_PROBE_ID: '107',
     SCHOOL_RELEASE_PRIVATE_FILE_PROBE_PATH: '/api/private-media/file/synthetic-probe.webp?prefix=school-media%2Fprivate-media',
     SCHOOL_RELEASE_PILOT_ORIGIN: 'https://school-test.invalid',
+    SCHOOL_RELEASE_PREVIEW_BASIC: 'Basic ' + Buffer.from('fixture-user:fixture-password').toString('base64'),
     SCHOOL_RELEASE_APP_DIR: runtime + '-app',
   }
   t.after(() => rm(env.SCHOOL_RELEASE_APP_DIR, { recursive: true, force: true }))
@@ -137,7 +138,7 @@ test('mount gate rejects missing or replaced projections and derivatives', async
   })
   staged.archive.pages.push({
     pathname: routeInventory.at(-1).pathname, parentPathname: routeInventory.at(-1).parentPathname,
-    title: 'Synthetic restored test page', sections: [{ items: [] }],
+    id: 'restored-fixture-page', title: 'Synthetic restored test page', sections: [{ items: [] }],
   })
   await staged.manifest()
   await assert.rejects(verifyMount(staged.env), /outside the approved media allowlist/)
@@ -156,14 +157,28 @@ test('CLI blocks fallback configuration without echoing an input', () => {
 
 function pilotFixture(staged, result, scenario = '') {
   const paths = []
+  const requests = []
   const response = (status, text = null, headers) => new Response(text, { status, headers })
   const fetcher = async (url, options) => {
     assert.equal(url.origin, staged.env.SCHOOL_RELEASE_PILOT_ORIGIN)
     assert.equal(options.method, 'GET')
     assert.equal(options.redirect, 'manual')
+    assert.equal(options.credentials, 'omit')
     assert.equal(Object.hasOwn(options.headers ?? {}, 'cookie'), false)
     const path = url.pathname
     paths.push(path)
+    const hasGatewayAccess = Boolean(options.headers?.authorization)
+    requests.push({ path, hasGatewayAccess })
+    if (!hasGatewayAccess) {
+      if (scenario === 'public-pilot' || (scenario === 'public-media' && path.startsWith('/school-media/archive/'))) {
+        return response(200, '<h1>Public response</h1>')
+      }
+      return response(401, null, scenario === 'wrong-challenge' ? undefined : { 'www-authenticate': 'Basic realm="Fixture"' })
+    }
+    assert.equal(options.headers.authorization, staged.env.SCHOOL_RELEASE_PREVIEW_BASIC)
+    const route = result.routes.find(({ pathname }) => pathname === path)
+    const archiveMarkup = (sourceId, body = '') => '<div class="school-source-archive" data-source-page="' +
+      sourceId + '">' + body + '</div>'
     if (path === '/_next/static/' + buildId + '/_buildManifest.js') {
       return response(200, scenario === 'old-build' ? 'different deployed build' : buildMarker)
     }
@@ -176,13 +191,22 @@ function pilotFixture(staged, result, scenario = '') {
         bindings.map(image => '<img src="/_next/image?url=' +
           encodeURIComponent('/school-media/archive/' + image.name) + '&amp;w=640">')
       return response(200, '<h1>' + result.home.motto + '</h1><p>' + result.home.home.greeting[locale] +
-        '</p>' + images.join(''))
+        '</p>' + images.join('') + archiveMarkup(route.id))
     }
     if (path === '/aktiviti') {
-      return response(200, scenario === 'archive-fallback'
+      return response(200, archiveMarkup(route.id, scenario === 'archive-fallback'
         ? '<p>Fallback link</p>'
-        : '<p data-source-id="' + result.archiveProbe.id + '">' + result.archiveProbe.text + '</p>')
+        : '<p data-source-id="' + result.archiveProbe.id + '">' + result.archiveProbe.text + '</p>'))
     }
+    if (route && path === '/sejarah') {
+      if (scenario === 'generic-200') return response(200, '<h1>Generic school page</h1>')
+      if (scenario === 'soft-404') {
+        return response(200, '<h1>Page not found</h1><script>self.__next_f.push(' +
+          JSON.stringify([1, archiveMarkup(route.id)]) + ')</script>')
+      }
+      if (scenario === 'wrong-page') return response(200, archiveMarkup(result.routes[0].id))
+    }
+    if (route) return response(200, archiveMarkup(route.id))
     if (path === '/api/school-staff/first-register') return response(404)
     if (path === '/utama') return response(308, null, { location: '/' })
     if (path.startsWith('/school-media/archive/')) {
@@ -198,17 +222,20 @@ function pilotFixture(staged, result, scenario = '') {
     }
     return response(200)
   }
-  return { fetcher, paths }
+  return { fetcher, paths, requests }
 }
 
 test('pilot gate verifies live responses without staff credentials or writes', async t => {
   const staged = await fixture(t)
   const mounted = await verifyMount(staged.env)
-  const { fetcher, paths } = pilotFixture(staged, mounted)
+  const { fetcher, paths, requests } = pilotFixture(staged, mounted)
   const result = await verifyPilot(staged.env, mounted, fetcher)
   assert.equal(result.buildId, buildId)
   assert.equal(result.pilotRoutes, routeInventory.length)
+  assert.equal(result.boundaryProbes, 4)
   assert.equal(result.privacyProbes, 6)
+  assert.deepEqual(requests.slice(0, 4).map(({ hasGatewayAccess }) => hasGatewayAccess), [false, false, false, false])
+  assert.ok(requests.slice(4).every(({ hasGatewayAccess }) => hasGatewayAccess))
   assert.ok(paths.includes('/api/private-media/file/synthetic-probe.webp'))
   assert.ok(paths.includes('/school-media/authored/107'))
 })
@@ -220,6 +247,9 @@ test('pilot gate rejects fallback markup, wrong deployed bytes, exposed routes a
     ['fallback', /approved mounted images/],
     ['wrong-order', /mounted images in order/],
     ['archive-fallback', /approved archive paragraph/],
+    ['generic-200', /did not render the approved archive page/],
+    ['soft-404', /did not render the approved archive page/],
+    ['wrong-page', /did not render the approved archive page/],
     ['old-build', /Pilot Next build marker/],
     ['wrong-media', /Mounted homepage WebP differs/],
     ['redirect', /same-origin login/],
@@ -229,6 +259,19 @@ test('pilot gate rejects fallback markup, wrong deployed bytes, exposed routes a
   }
   await mkdir(join(staged.env.SCHOOL_RELEASE_APP_DIR, 'public', 'school-media'), { recursive: true })
   await assert.rejects(verifyPilot(staged.env, mounted, pilotFixture(staged, mounted).fetcher), /Remove bundled public\/school-media/)
+})
+
+test('pilot gate rejects a public boundary or an unsupported challenge before requesting approved access', async t => {
+  const staged = await fixture(t)
+  const mounted = await verifyMount(staged.env)
+  for (const scenario of ['public-pilot', 'public-media', 'wrong-challenge']) {
+    const { fetcher, requests } = pilotFixture(staged, mounted, scenario)
+    await assert.rejects(verifyPilot(staged.env, mounted, fetcher), /Anonymous preview boundary probe/)
+    assert.ok(requests.length > 0 && requests.every(({ hasGatewayAccess }) => !hasGatewayAccess))
+  }
+  const missing = { ...staged.env, SCHOOL_RELEASE_PREVIEW_BASIC: undefined }
+  await assert.rejects(verifyPilot(missing, mounted, async () => assert.fail('unexpected network call')),
+    /Set SCHOOL_RELEASE_PREVIEW_BASIC explicitly/)
 })
 
 test('approved ordered homepage placements accept empty, shorter, and reused activity photos', async t => {

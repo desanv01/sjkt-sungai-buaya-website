@@ -106,7 +106,11 @@ function canonicalArchive(archive, expected) {
         (parentPathname === '/' && page.parentPathname === null))
     }),
   'Published archive does not match the canonical school route and parent inventory.')
+  const archiveIds = new Set()
   for (const page of pages.values()) {
+    check(typeof page.id === 'string' && page.id.trim() && !archiveIds.has(page.id),
+      'Every canonical archive page needs a unique rendered source identifier.')
+    archiveIds.add(page.id)
     check(typeof page.title === 'string' && page.title.trim() && page.sections.length > 0,
       'A canonical archive page has no approved content.')
     for (const { items } of page.sections) {
@@ -121,7 +125,7 @@ function canonicalArchive(archive, expected) {
       }
     }
   }
-  return [...pages.keys()]
+  return [...pages.values()].map(({ pathname, id }) => ({ pathname, id }))
 }
 
 export async function verifyMount(env) {
@@ -276,8 +280,13 @@ const normalizeCopy = value => value.normalize('NFC').replace(/\s+/gu, ' ').trim
 const renderedHtml = html => html.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/giu, '')
 const visibleCopy = html => normalizeCopy(decodeEntities(html.replace(/<[^>]*>/gu, ' ')))
 
-function verifyHomeHtml(html, result, locale, origin) {
-  const rendered = renderedHtml(html)
+function verifyArchiveMarkup(html, pageId, label) {
+  const pageIds = [...html.matchAll(/<div\b[^>]*\sdata-source-page="([^"]+)"/giu)]
+    .map(match => decodeEntities(match[1]))
+  check(pageIds.includes(pageId), label + ' did not render the approved archive page.')
+}
+
+function verifyHomeHtml(rendered, result, locale, origin) {
   const visible = visibleCopy(rendered)
   const copy = result.home.home.greeting[locale] ?? result.home.home.greeting.ms
   check(visible.includes(normalizeCopy(result.home.motto)) && visible.includes(normalizeCopy(copy)),
@@ -299,14 +308,15 @@ export async function verifyPilot(env, result, fetcher = fetch) {
   const probes = privacyProbes(env, origin)
   const marker = await packageMarker(env)
   check(result.archiveProbe, 'The approved activity projection needs a rendered archive paragraph for the pilot check.')
-  const authorization = env.SCHOOL_RELEASE_PREVIEW_BASIC?.trim()
-  check(!authorization || /^Basic [a-z0-9+/]+={0,2}$/iu.test(authorization),
+  const authorization = required(env, 'SCHOOL_RELEASE_PREVIEW_BASIC')
+  check(/^Basic [a-z0-9+/]+={0,2}$/iu.test(authorization),
     'SCHOOL_RELEASE_PREVIEW_BASIC must be a preview gateway Basic authorization value.')
-  const headers = authorization ? { authorization } : undefined
-  const get = async (path, label) => {
+  const headers = { authorization }
+  const get = async (path, label, throughGateway = true) => {
     try {
       return await fetcher(new URL(path, origin), {
-        method: 'GET', headers, redirect: 'manual', cache: 'no-store', signal: AbortSignal.timeout(15_000),
+        method: 'GET', headers: throughGateway ? headers : undefined, redirect: 'manual',
+        credentials: 'omit', cache: 'no-store', signal: AbortSignal.timeout(15_000),
       })
     } catch {
       throw new ReleaseError(label + ' could not be reached.')
@@ -331,26 +341,42 @@ export async function verifyPilot(env, result, fetcher = fetch) {
     check(bytes.length === length && sha256(bytes) === digest, label + ' differs from the approved release bytes.')
   }
 
-  await expectBytes(marker.path, 'Pilot Next build marker', marker.bytes, marker.digest)
-  for (const locale of ['ms', 'ta']) {
-    const response = await get(locale === 'ms' ? '/' : '/?lang=ta', 'Pilot homepage')
+  // Use an independent request without either gateway access or a staff session.
+  const boundary = ['/', '/aktiviti', publicImagePath + result.homeImages[0].name, '/staff']
+  for (const [index, path] of boundary.entries()) {
+    const label = 'Anonymous preview boundary probe ' + (index + 1)
+    const response = await get(path, label, false)
+    const challenges = response.headers.get('www-authenticate') ?? ''
+    await response.body?.cancel()
+    check(response.status === 401 && /(?:^|,\s*)Basic(?:\s|$)/iu.test(challenges),
+      `${label} must return HTTP 401 with a Basic challenge. Received HTTP ${response.status}.`)
+  }
+
+  const readPage = async (path, label) => {
+    const response = await get(path, label)
     if (response.status !== 200) {
       await response.body?.cancel()
-      throw new ReleaseError(`Pilot homepage returned HTTP ${response.status}.`)
+      throw new ReleaseError(`${label} returned HTTP ${response.status}.`)
     }
-    verifyHomeHtml((await boundedBody(response, 8 * 1024 * 1024, 'Pilot homepage')).toString('utf8'), result, locale, origin)
+    return renderedHtml((await boundedBody(response, 8 * 1024 * 1024, label)).toString('utf8'))
   }
-  const activity = await get('/aktiviti', 'Pilot activity archive')
-  if (activity.status !== 200) {
-    await activity.body?.cancel()
-    throw new ReleaseError(`Pilot activity archive returned HTTP ${activity.status}.`)
+  await expectBytes(marker.path, 'Pilot Next build marker', marker.bytes, marker.digest)
+  const homeId = result.routes.find(route => route.pathname === '/').id
+  for (const locale of ['ms', 'ta']) {
+    const html = await readPage(locale === 'ms' ? '/' : '/?lang=ta', 'Pilot homepage')
+    verifyArchiveMarkup(html, homeId, 'Pilot homepage')
+    verifyHomeHtml(html, result, locale, origin)
   }
-  const archiveHtml = renderedHtml((await boundedBody(activity, 8 * 1024 * 1024, 'Pilot activity archive')).toString('utf8'))
-  const sourceIds = new Set([...archiveHtml.matchAll(/\bdata-source-id="([^"]+)"/gu)].map(match => decodeEntities(match[1])))
-  check(sourceIds.has(result.archiveProbe.id) && visibleCopy(archiveHtml).includes(normalizeCopy(result.archiveProbe.text)),
-    'Pilot activity page did not render the approved archive paragraph.')
-  for (const pathname of result.routes) {
-    if (pathname !== '/' && pathname !== '/aktiviti') await expectStatus(pathname, 'Canonical archive route', [200])
+  for (const [index, { pathname, id }] of result.routes.entries()) {
+    if (pathname === '/') continue
+    const label = 'Canonical archive page ' + (index + 1)
+    const html = await readPage(pathname, label)
+    verifyArchiveMarkup(html, id, label)
+    if (pathname === '/aktiviti') {
+      const sourceIds = new Set([...html.matchAll(/\bdata-source-id="([^"]+)"/gu)].map(match => decodeEntities(match[1])))
+      check(sourceIds.has(result.archiveProbe.id) && visibleCopy(html).includes(normalizeCopy(result.archiveProbe.text)),
+        'Pilot activity page did not render the approved archive paragraph.')
+    }
   }
   const legacy = await expectStatus('/utama', 'Legacy homepage alias', [308])
   check(legacy && new URL(legacy, origin).href === origin + '/', 'Legacy homepage alias did not redirect to the canonical homepage.')
@@ -371,7 +397,7 @@ export async function verifyPilot(env, result, fetcher = fetch) {
   for (const [path, label] of probes.private) {
     await expectStatus(path, label, [401, 403, 404])
   }
-  return { buildId: marker.buildId, pilotRoutes: result.routes.length, privacyProbes: probes.staff.length + probes.private.length }
+  return { buildId: marker.buildId, pilotRoutes: result.routes.length, boundaryProbes: boundary.length, privacyProbes: probes.staff.length + probes.private.length }
 }
 
 async function main() {

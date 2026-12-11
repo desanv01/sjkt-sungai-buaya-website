@@ -28,15 +28,15 @@ Set these additional server-side values for the checker. Obtain the fixture iden
 | 'SCHOOL_RELEASE_DRAFT_PROBE_ID' | Known synthetic unpublished homepage draft ID |
 | 'SCHOOL_RELEASE_PRIVATE_MEDIA_PROBE_ID' | Known synthetic private media record ID for the draft |
 | 'SCHOOL_RELEASE_PRIVATE_FILE_PROBE_PATH' | Exact relative Payload file path from that private media record, including the generated query when present |
-| 'SCHOOL_RELEASE_PREVIEW_BASIC' | Optional gateway Basic authorization header, supplied by the operator's secret manager |
+| 'SCHOOL_RELEASE_PREVIEW_BASIC' | Required gateway Basic authorization header, supplied by the operator's secret manager |
 
-For an ingress that uses a different authentication scheme, run against the school's HTTPS verification origin inside the protected boundary. The loopback editor on port 3374 stays in local mode. An ingress denial alone cannot verify staff isolation. The preflight requires public pages and the login page to load while the anonymous CMS route probes remain denied. Redirects are not followed.
+The hosted check supports an HTTP Basic gateway on the actual HTTPS preview origin. It first sends requests without cookies or authorization and requires a 401 Basic challenge for the homepage, activity archive, a mounted image and the staff entry. It then uses the approved gateway credential on the same origin and checks the expected app and content without a CMS staff session. An alternate gateway needs its own separate verification of the same protected origin from signed-out and approved sessions. An internal endpoint behind the gate cannot stand in for that proof. Keep either gate's credentials in the secret manager. The checker omits target URLs, credential values, response bodies and account records from its output. Redirects are checked without following them. The loopback editor on port 3374 stays in local mode.
 
 ```powershell
 node ops/release/production-preflight.mjs pilot
 ```
 
-The pilot check verifies the actual build marker bytes, Malay and Tamil homepage copy and the approved WebPs in order, a mounted activity paragraph, the 21 canonical routes, and the homepage alias. It also checks the unlisted asset, disabled first-owner route, anonymous staff redirects and the known draft and private media paths. Record the result with the candidate build and approval digest. Only a passing 'pilot-verified' result satisfies this content and access gate. Follow the separate staff sign-in, provider protection, migration and rollback acceptance checks before approval.
+The pilot check verifies the actual build marker bytes, Malay and Tamil homepage copy and the approved WebPs in order, a mounted activity paragraph, the expected rendered archive identifier on each of the 21 canonical routes, and the homepage alias. It also checks the unlisted asset, disabled first-owner route, anonymous staff redirects and the known draft and private media paths. Record the result with the candidate build and approval digest. Only a passing 'pilot-verified' result satisfies this content and access gate. Follow the separate staff sign-in, provider protection, migration and rollback acceptance checks before approval.
 
 ```powershell
 node --test ops/release/production-preflight.test.mjs
