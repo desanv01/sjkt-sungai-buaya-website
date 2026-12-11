@@ -5,6 +5,7 @@ import { NoticeRows } from "../../../components/public/PublicHome";
 import { Words } from "../../../components/public/PublicChrome";
 import { PublishedArchive } from "../../../components/public/PublishedArchive";
 import { readPublishedArchive, type ArchivePage } from "../../../lib/public/published-archive";
+import { readPublishedArtwork } from "../../../lib/public/published-artwork";
 import { PublicPage } from "../../../components/public/PublicPage";
 import { SchoolImage } from "../../../components/public/SchoolImage";
 import { formatActivityDate, labels, localizedHref, type Locale, type PublicHomeData } from "../../../lib/public/content";
@@ -41,10 +42,11 @@ function PageList({ items, locale }: { items: IndexedPage[]; locale: Locale }) {
   );
 }
 
-function SearchResults({ query, locale, archive, home }: {
+async function SearchResults({ query, locale, archive, home }: {
   query: string; locale: Locale; archive: ArchivePage[]; home: PublicHomeData;
 }) {
-  const results = searchPublicPages(query, archive, home);
+  const artwork = query ? await readPublishedArtwork() : new Map();
+  const results = searchPublicPages(query, archive, home, artwork);
   return (
     <>
       <form className="school-inner-search" action="/carian" role="search" aria-label={locale === "ta" ? "தளத் தேடல்" : "Carian laman"}>

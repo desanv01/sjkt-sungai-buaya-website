@@ -29,6 +29,24 @@ await Promise.all([
 const archiveTitle = 'Synthetic Eco Archive'
 const archiveBody = 'Teks contoh untuk ujian penerbitan'
 const imageUrl = '/school-media/archive/' + imageName
+const fixtureImage = { src: imageUrl, width: 16, height: 12, variants: [] }
+const artworkPath = join(fixture, 'bound-public-projection.json')
+const artworkKey = (id) => 'artwork-' + createHash('sha256').update('school-artwork-placement:v1\0' + id).digest('hex')
+const alternativeKey = (id) => createHash('sha256').update(id).digest('hex') + ':' + imageUrl
+const searchablePassage = 'Synthetic orchid compass'
+await Promise.all([
+  writeFile(artworkPath, JSON.stringify({ schemaVersion: 1, transcripts: [
+    { placementKey: artworkKey('ci-described-photo'), src: imageUrl, partial: true,
+      passages: [{ lang: 'ms', role: 'text', text: searchablePassage }, { lang: 'ta', role: 'heading', text: 'மாதிரி உரை' }] },
+    { placementKey: artworkKey('ci-photo'), src: '/school-media/archive/' + unpublishedName, partial: false,
+      passages: [{ lang: 'ms', role: 'text', text: 'Mismatched fixture lamp' }] },
+  ] })),
+  writeFile(join(fixture, 'image-alternatives.json'), JSON.stringify({ version: 1, alternatives: {
+    [alternativeKey('ci-photo')]: 'Overridden fixture replacement',
+    [alternativeKey('ci-described-photo')]: 'Synthetic square with teal surface',
+    [alternativeKey('ci-background')]: 'Decorative fixture alternative',
+  } })),
+])
 await writeFile(join(fixture, 'published-site.json'), JSON.stringify({
   version: 1,
   media: { [imageName]: image.length },
@@ -38,8 +56,9 @@ await writeFile(join(fixture, 'published-site.json'), JSON.stringify({
       id: 'ci-section', position: 1, anchors: [],
       items: [
         { id: 'ci-text', kind: 'text', order: 1, text: archiveBody, lang: 'ms', tag: 'p' },
-        { id: 'ci-photo', kind: 'inline', order: 2, position: 1, alt: 'Imej ujian sintetik',
-          image: { src: imageUrl, width: 16, height: 12, variants: [] } },
+        { id: 'ci-photo', kind: 'inline', order: 2, position: 1, alt: 'Imej ujian sintetik', image: fixtureImage },
+        { id: 'ci-described-photo', kind: 'inline', order: 3, position: 2, image: fixtureImage },
+        { id: 'ci-background', kind: 'background', order: 4, position: 1, image: fixtureImage },
       ],
     }],
   }],
@@ -61,6 +80,7 @@ const server = spawn(process.execPath, [
     SCHOOL_CMS_ENABLED: 'false',
     SCHOOL_TEACHER_PREVIEW_DEV: '0',
     SCHOOL_PUBLISHED_ARCHIVE_DIR: fixture,
+    SCHOOL_PUBLISHED_ARTWORK_FILE: artworkPath,
   },
   stdio: ['ignore', 'inherit', 'inherit'],
   windowsHide: true,
@@ -134,10 +154,26 @@ try {
   const markup = await archive.text()
   assert.match(markup, new RegExp(archiveTitle))
   assert.match(markup, new RegExp(archiveBody))
+  assert.match(markup, /<img[^>]+alt="Imej ujian sintetik"/, 'source alt takes precedence')
+  assert.match(markup, /<a(?=[^>]*aria-label="Synthetic square with teal surface")(?=[^>]*lang="ms")[^>]*>/)
+  assert.match(markup, /<img(?=[^>]*alt="Synthetic square with teal surface")(?=[^>]*lang="ms")[^>]*>/)
+  assert.match(markup, /<figure class="school-source-image school-source-background"[^>]+><img[^>]+alt=""/)
+  assert.match(markup, /<details class="school-artwork-transcript"/)
+  assert.match(markup, /<h3 lang="ta"[^>]*>மாதிரி உரை<\/h3>/)
+  assert.doesNotMatch(markup, /Mismatched fixture lamp|Overridden fixture replacement|Decorative fixture alternative/)
 
   const search = await request('/carian?q=Synthetic%20Eco%20Archive')
   assert.equal(search.status, 200, 'public search')
   assert.match(await search.text(), new RegExp(archiveTitle))
+
+  const artworkSearch = await request('/carian?q=orchid%20compass')
+  assert.equal(artworkSearch.status, 200)
+  const artworkResults = await artworkSearch.text()
+  assert.match(artworkResults, /<p class="school-search-count">1 hasil carian<\/p>/)
+  assert.match(artworkResults, new RegExp(archiveTitle))
+  const mismatchedSearch = await request('/carian?q=mismatched%20fixture%20lamp')
+  assert.equal(mismatchedSearch.status, 200)
+  assert.doesNotMatch(await mismatchedSearch.text(), /<p class="school-search-count">/)
 
   const eligible = await request(imageUrl)
   assert.equal(eligible.status, 200, 'allowlisted archive image')
@@ -181,7 +217,17 @@ try {
     }
   }
 
-  console.log('Production smoke passed: fallback and mounted homepage, Tamil, archive, search, media allowlist and missing routes.' + (publicOnly ? '' : ' Anonymous staff and CMS gates passed.'))
+  const replacementArchive = join(fixture, 'replacement-archive.json')
+  await writeFile(replacementArchive, JSON.stringify({ version: 1, media: {}, pages: [] }))
+  await rename(replacementArchive, join(fixture, 'published-site.json'))
+  const retiredSearch = await request('/carian?q=orchid%20compass')
+  assert.equal(retiredSearch.status, 200)
+  assert.doesNotMatch(await retiredSearch.text(), /<p class="school-search-count">/)
+  const retiredArchive = await request('/ekosistem')
+  assert.equal(retiredArchive.status, 200)
+  assert.doesNotMatch(await retiredArchive.text(), /Synthetic orchid compass/)
+
+  console.log('Production smoke passed: artwork, image descriptions, fallback and mounted homepage, Tamil, archive, search, media allowlist and missing routes.' + (publicOnly ? '' : ' Anonymous staff and CMS gates passed.'))
 } finally {
   if (server.exitCode === null && server.signalCode === null) server.kill()
   await exited
