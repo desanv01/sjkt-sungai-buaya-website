@@ -17,6 +17,7 @@
     "payload": "node ./node_modules/payload/bin.js"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "3.1189.0",
     "@payloadcms/db-postgres": "3.96.0",
     "@payloadcms/email-nodemailer": "3.96.0",
     "@payloadcms/next": "3.96.0",

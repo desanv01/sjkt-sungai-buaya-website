@@ -1,3 +1,4 @@
+import type { AuthorBlock } from "../../cms/author-projection";
 import type { Locale, Localized, PublicHomeData, PublicNavigationItem } from "../../domain/public";
 import type { ArchivePage } from "./published-archive";
 import type { PublicEvent } from "../../domain/event";
@@ -11,6 +12,7 @@ export type ReleasedContent = {
   date?: string;
   parentPathname?: string;
   sections: Localized[];
+  authorBlocks?: AuthorBlock[];
   event?: PublicEvent;
   profile?: PublicProfile;
   archive?: ArchivePage;
@@ -81,6 +83,7 @@ export function releaseText(content: ReleasedContent) {
   return [
     ...content.sections.flatMap(({ ms, ta }) => [ms, ta]),
     ...archiveParts,
+    ...(content.authorBlocks?.flatMap(({ photos }) => photos.map(({ alt }) => alt)) ?? []),
     event?.summary?.ms, event?.summary?.ta, event?.venue?.ms, event?.venue?.ta, historicalYear,
     ...profileSearchText(content.profile),
     home?.schoolName.ms, home?.schoolName.ta,

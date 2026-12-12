@@ -1,3 +1,5 @@
+import type { AuthorBlock } from "../../cms/author-projection";
+import { AuthoredSections } from "./AuthoredSections";
 import "./portal-inner.css";
 import Link from "next/link";
 import type { ReactNode } from "react";
@@ -26,11 +28,12 @@ type PublicContentPageProps = {
   date?: string;
   event?: PublicEvent;
   sections?: Localized[];
+  authorBlocks?: AuthorBlock[];
   archive?: ArchivePage;
 };
 
 export function PublicContentPage({
-  children, locale, schoolName, title, pathname, parent, navigation, customNavigation, siteLinks, motto, query, date, event, sections, archive,
+  children, locale, schoolName, title, pathname, parent, navigation, customNavigation, siteLinks, motto, query, date, event, sections, authorBlocks, archive,
 }: PublicContentPageProps) {
   return (
     <PublicPage locale={locale} schoolName={schoolName} pathname={pathname} query={query} navigation={navigation} customNavigation={customNavigation} siteLinks={siteLinks} motto={motto}>
@@ -55,9 +58,10 @@ export function PublicContentPage({
           <div className="school-inner-copy">
             {event ? <CalendarEventDetails event={event} locale={locale} />
               : date && !archive?.date && <time className="school-post-date" dateTime={date}>{formatActivityDate(date, locale)}</time>}
-            {sections?.map((section, position) => <p key={position}><Words value={section} locale={locale} /></p>)}
+            {!authorBlocks?.length && sections?.map((section, position) => <p key={position}><Words value={section} locale={locale} /></p>)}
           </div>
         ) : null}
+        {authorBlocks?.length ? <AuthoredSections blocks={authorBlocks} locale={locale} /> : null}
         {archive && <PublishedArchive page={archive} locale={locale} />}
         {children}
       </div>

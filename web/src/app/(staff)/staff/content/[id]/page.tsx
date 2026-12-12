@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { APIError, createLocalReq } from 'payload'
 import { CONTENT, relationshipId } from '@/cms/access'
+import { canEditAuthorDraft } from '@/cms/author-draft'
 import { managedSchoolPath, schoolDraftPreviewPath } from '@/cms/fields'
 import { SCHEDULES } from '@/cms/scheduling/collection'
 import { requireStaff } from '@/cms/session'
@@ -62,6 +63,8 @@ export default async function EditorialPage({
             <p>{savedStatus}</p>
           </div>
           <nav aria-label="Pilihan suntingan">
+            {canEditAuthorDraft(doc.kind) && <a href={`/staff/author?id=${id}`}>Sunting halaman dan gambar</a>}
+            <a href={`/staff/media/${id}`}>Media persendirian</a>
             <a href={`/admin/collections/${CONTENT}/${id}`}>Penyunting penuh</a>
             {schoolDraftPreviewPath(doc) && <a href={`/staff/preview/${id}`}>Pratonton</a>}
             {canSchedule && <a href={'/staff/schedule/' + id}>Jadual penerbitan</a>}

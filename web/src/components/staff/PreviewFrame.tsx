@@ -2,7 +2,9 @@
 
 import { useState } from 'react'
 
-export function PreviewFrame({ src, title = 'Pratonton laman utama sekolah' }: { src: string; title?: string }) {
+export function PreviewFrame({ src, title = 'Pratonton laman utama sekolah', revision }: {
+  src: string; title?: string; revision?: number
+}) {
   const [phone, setPhone] = useState(false)
   const [tamil, setTamil] = useState(false)
   const [reload, setReload] = useState(0)
@@ -24,7 +26,7 @@ export function PreviewFrame({ src, title = 'Pratonton laman utama sekolah' }: {
       </div>
       <div className="staff-canvas">
         <iframe
-          key={reload}
+          key={`${revision ?? ''}:${reload}`}
           className="staff-frame"
           data-phone={phone}
           referrerPolicy="same-origin"

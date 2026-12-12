@@ -40,7 +40,11 @@ export async function readWorkflowRecord(req: PayloadRequest, id: number) {
   const snapshot = latest.version as typeof latest.version & {
     name: string
     kind: string
+    pathname?: string
+    date?: string
+    sections?: { id?: string; text?: Partial<Localized>; photos?: unknown[] }[]
     archiveSourceId?: string
+    archiveEdits?: { id?: string; sourceKey: string; label: string; value?: string }[]
     title?: Partial<Localized>
     _status?: 'draft' | 'published'
     review?: 'working' | 'requested'
@@ -75,7 +79,10 @@ function needsPublisher(action: WorkflowAction) {
   return action === 'publish' || action === 'unpublish' || action === 'restore'
 }
 
-export async function runEditorialWorkflow(req: PayloadRequest, id: number, input: unknown) {
+export async function runEditorialWorkflow(
+  req: PayloadRequest, id: number, input: unknown,
+  draftPatch?: (doc: Awaited<ReturnType<typeof readWorkflowRecord>>['doc']) => Promise<Record<string, unknown>>,
+) {
   const staff = staffScope(req.user)
   if (!staff) throw new Forbidden()
   const { action, expectedRevision, restoreVersion, patch } = getCommand(input)
@@ -87,7 +94,7 @@ export async function runEditorialWorkflow(req: PayloadRequest, id: number, inpu
   req.transactionID = transactionID
   try {
     await lockEditorialRecord(req, id)
-    const { revisionId } = await readWorkflowRecord(req, id)
+    const { doc, revisionId } = await readWorkflowRecord(req, id)
     if (Number(revisionId) !== expectedRevision) {
       throw new APIError('This record changed. Reload the saved revision before submitting again.', 409)
     }
@@ -105,6 +112,7 @@ export async function runEditorialWorkflow(req: PayloadRequest, id: number, inpu
         collection: CONTENT, id, req, overrideAccess: false, depth: 0, draft, overrideLock: false,
         data: {
           ...patch,
+          ...(action === 'save' && draftPatch ? await draftPatch(doc) : {}),
           _status: action === 'publish' ? 'published' : 'draft',
           review: action === 'request-review' ? 'requested' : 'working',
         },

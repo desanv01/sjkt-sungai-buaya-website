@@ -1,0 +1,9 @@
+.school-authored-section { margin-block: 1.25rem 2rem; }
+.school-authored-gallery {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(13rem, 100%), 1fr));
+  gap: 1rem;
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+}

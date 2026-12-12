@@ -22,7 +22,7 @@ export default async function SiteLinksDocument({ searchParams }: { searchParams
   const release = releasedContent(routes, '/')
   const data = homeWithSiteLinks(routes, release?.home ?? mounted.home, draft, baseline?.pages)
   const archive = release ? release.archive ?? null : baseline?.pages.find(({ pathname }) => pathname === '/') ?? null
-  return <PublicHome data={data} motto={mounted.motto} locale={locale} archive={archive}
+  return <PublicHome data={data} motto={mounted.motto} locale={locale} archive={archive} authorBlocks={release?.authorBlocks}
     stories={portalStories(effectiveArchive(routes, baseline?.pages ?? []), routes, locale)}
     featuredHref={availableHref(routes, data.activity.href) ?? null} siteLinks={availableSiteLinks(routes)} />
 }

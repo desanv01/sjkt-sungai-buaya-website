@@ -259,10 +259,22 @@ try {
     data: {
       ...draftData,
       pathname: '/',
-      sections: [{ text: { ms: 'Synthetic public section' }, photos: [media.id] }],
-      home: { ...draftData.home, banner: media.id, activity: { photos: [media.id] } },
+      sections: [{ text: { ms: 'Synthetic public section' } }],
     },
   }), 'Owner reserves canonical homepage')
+  const ownerForFile = await payload.login({ collection: STAFF, data: { email: 'owner@example.invalid', password: pw } })
+  const releasePhoto = await payload.create({
+    collection: MEDIA, data: { alt: 'Synthetic homepage image', record: release.id },
+    user: ownerForFile.user, overrideAccess: false,
+    file: { data: png, name: fixture + '-release.png', mimetype: 'image/png', size: png.length },
+  })
+  uploaded.push(releasePhoto.id)
+  await ok(await request(collectionPath + '/' + release.id + '?draft=true', {
+    token: ownerToken, method: 'PATCH', data: {
+      sections: [{ text: { ms: 'Synthetic public section' }, photos: [releasePhoto.id] }],
+      home: { ...draftData.home, banner: releasePhoto.id, activity: { photos: [releasePhoto.id] } },
+    },
+  }), 'Owner places an image uploaded to the canonical homepage')
   await grant([release.id])
   await ok(await request(`/api/${STAFF}/${contributor.doc.id}`, {
     token: ownerToken, method: 'PATCH', data: { assignedRecords: [release.id] },
@@ -291,15 +303,20 @@ try {
     await submit(publisherToken, 'publish', await getRevision(publisherToken)), 'Publisher publishes saved revision',
   )
   const released = await readPublishedSchoolContent(payload, '/')
+  const releasedImage = {
+    src: '/school-media/authored/' + releasePhoto.id, alt: releasePhoto.alt, width: 1, height: 1,
+  }
   assert.deepEqual(released, {
     pathname: '/', kind: 'home', title: { ms: winningTitle, ta: undefined }, date: undefined,
     sections: [{ ms: 'Synthetic public section', ta: undefined }],
+    authorBlocks: [{ text: { ms: 'Synthetic public section', ta: undefined }, photos: [releasedImage] }],
   })
   const fallbackSrc = '/school-media/archive/' + 'b'.repeat(64) + '.webp'
   const syntheticHome = { ...publicSample, banner: { ...publicSample.banner, src: fallbackSrc } }
   const publishedHome = (await readSchoolPublicSnapshot(payload, 'ta', syntheticHome)).routes.get('/')?.home
   assert.equal(publishedHome.locale, 'ta')
-  assert.equal(publishedHome.banner.src, fallbackSrc)
+  assert.deepEqual(publishedHome.banner, releasedImage)
+  assert.deepEqual(publishedHome.activity.photos, [releasedImage])
   const photoFallback = { ...syntheticHome, activity: { ...syntheticHome.activity, photos: [syntheticHome.banner] } }
   const emptyPhotos = projectHomeFields({ home: { activity: { photos: [] } } }, 'ms', undefined, photoFallback)
   assert.deepEqual(emptyPhotos.activity.photos, photoFallback.activity.photos, 'An untouched imported relationship inherits mounted photos')
@@ -330,7 +347,8 @@ try {
     token: ownerToken,
   }), 'Owner reads workflow audit')
   assert.deepEqual(audit.docs.map(({ action, actorId }) => [action, actorId]), [
-    ['create', owner.user.id], ['save', contributor.doc.id], ['request-review', contributor.doc.id],
+    ['create', owner.user.id], ['save', owner.user.id], ['save', contributor.doc.id],
+    ['request-review', contributor.doc.id],
     ['publish', publisher.doc.id], ['save', publisher.doc.id], ['unpublish', publisher.doc.id],
     ['restore', publisher.doc.id],
   ])
