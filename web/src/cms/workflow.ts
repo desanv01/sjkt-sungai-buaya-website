@@ -1,3 +1,4 @@
+import { restoreVersionOperation } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, Forbidden, NotFound, type Endpoint, type PayloadRequest } from 'payload'
 import type { Localized } from '../domain/public'
@@ -110,7 +111,12 @@ export async function runEditorialWorkflow(
         collection: CONTENT, id: String(restoreVersion), req, overrideAccess: false, depth: 0,
       })
       if (relationshipId(version.parent) !== id) throw new NotFound()
-      await req.payload.restoreVersion({ collection: CONTENT, id: String(restoreVersion), req, overrideAccess: false, draft: true })
+      // Payload 3.96's local wrapper drops the draft argument. The exported operation preserves it.
+      const restored = await restoreVersionOperation({
+        collection: req.payload.collections[CONTENT], id: String(restoreVersion),
+        req, overrideAccess: false, draft: true, depth: 0,
+      })
+      if (restored._status !== 'draft') throw new APIError('A private restore is required.', 409)
     } else {
       const draft = action === 'save' || action === 'request-review'
       await req.payload.update({
