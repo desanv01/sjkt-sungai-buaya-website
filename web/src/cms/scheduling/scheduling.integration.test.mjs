@@ -28,11 +28,41 @@ try {
   base.pathname = '/' + fixture
   process.env.NODE_ENV = 'development'
 
+  let blockQueuedRelease = false
+  let failWithdrawal = false
+
   async function start(extra, push = false) {
+    const collections = cmsSchema.collections.filter(({ slug }) => slug !== SCHEDULES).map((collection) => {
+      if (collection.slug !== CONTENT) return collection
+      return {
+        ...collection,
+        custom: {
+          ...collection.custom,
+          schoolPublicationIssue(doc) {
+            if (doc.name === 'invalid-at-queue' || (blockQueuedRelease && doc.name === 'invalid-at-release')) {
+              return 'The saved content cannot be published.'
+            }
+            return collection.custom?.schoolPublicationIssue?.(doc)
+          },
+        },
+        hooks: {
+          ...collection.hooks,
+          beforeChange: [
+            ...(collection.hooks?.beforeChange ?? []),
+            ({ data, originalDoc }) => {
+              if (failWithdrawal && originalDoc?.name === 'retry-withdrawal' && data._status === 'draft') {
+                throw new Error('Synthetic withdrawal failure')
+              }
+              return data
+            },
+          ],
+        },
+      }
+    })
     const config = buildConfig({
       secret: randomUUID(),
       admin: { user: STAFF },
-      collections: [...cmsSchema.collections.filter(({ slug }) => slug !== SCHEDULES), PublicationSchedules],
+      collections: [...collections, PublicationSchedules],
       db: postgresAdapter({ pool: { connectionString: base.href }, push }),
       editor: lexicalEditor(),
       graphQL: { disable: true },
@@ -82,6 +112,13 @@ try {
     ])) }
   }
 
+  const invalidAtQueue = await notice('invalid-at-queue')
+  const invalidAtRelease = await notice('invalid-at-release')
+  await assert.rejects(command(invalidAtQueue), { status: 400, message: 'The saved content cannot be published.' })
+  assert.equal(await readLatestSchedule(payload, invalidAtQueue.id), undefined)
+  await command(invalidAtRelease)
+  blockQueuedRelease = true
+
   const first = await notice('lunar-day')
   const cancelled = await notice('cancelled-draft')
   const stale = await notice('stale-draft')
@@ -126,6 +163,8 @@ try {
   for (const record of [cancelled, stale, revoked, missed]) assert.equal(snapshot.routes.has(record.pathname), false)
   assert.equal((await readLatestSchedule(payload, cancelled.id)).state, 'cancelled')
   assert.equal((await readLatestSchedule(payload, stale.id)).state, 'superseded')
+  assert.equal((await readLatestSchedule(payload, invalidAtRelease.id)).state, 'ineligible')
+  assert.equal(snapshot.routes.has(invalidAtRelease.pathname), false)
   assert.equal((await readLatestSchedule(payload, revoked.id)).state, 'ineligible')
   assert.equal((await readLatestSchedule(payload, missed.id)).state, 'pending')
   assert.equal(searchPublicPages('lunar-day', [], snapshot.routes).length, 1)
@@ -159,6 +198,29 @@ try {
   const repeatRevision = (await index()).revision
   await runDuePublicationSchedules(payload, tick + 240_001)
   assert.equal((await index()).revision, repeatRevision)
+  const retryWithdrawal = await notice('retry-withdrawal')
+  const expireAfterFailure = await notice('expiry-after-failure')
+  await payload.update({ collection: CONTENT, id: retryWithdrawal.id, user: actor, draft: false,
+    data: { _status: 'published' } })
+  const retryStart = '2033-12-03T00:10'
+  const retryEnd = '2033-12-03T00:11'
+  await command(retryWithdrawal, actor, { action: 'unpublish', dueAt: retryEnd })
+  await command(expireAfterFailure, actor, { dueAt: retryStart, expiresAt: retryEnd })
+  await runDuePublicationSchedules(payload, Date.parse(parseSchoolLocalMinute(retryStart)))
+  failWithdrawal = true
+  await assert.rejects(
+    runDuePublicationSchedules(payload, Date.parse(parseSchoolLocalMinute(retryEnd))),
+    (error) => error instanceof AggregateError && error.errors.some((failure) =>
+      failure.cause?.message === 'Synthetic withdrawal failure'),
+  )
+  assert.equal((await readLatestSchedule(payload, retryWithdrawal.id)).state, 'pending')
+  assert.equal((await readLatestSchedule(payload, expireAfterFailure.id)).state, 'expired')
+  assert.equal((await index()).routes.get(expireAfterFailure.pathname)?.state, 'withdrawn')
+  failWithdrawal = false
+  await runDuePublicationSchedules(payload, Date.parse(parseSchoolLocalMinute(retryEnd)))
+  assert.equal((await readLatestSchedule(payload, retryWithdrawal.id)).state, 'applied')
+  assert.equal((await index()).routes.get(retryWithdrawal.pathname)?.state, 'withdrawn')
+
   console.log('Scheduling integration passed: boundaries, cancellation, superseded draft, revocation, expiry, independent runtime, repeat, concurrency, audit, search, and navigation')
 } catch (error) {
   process.exitCode = 1

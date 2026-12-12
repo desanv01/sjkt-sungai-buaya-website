@@ -21,7 +21,7 @@ const stateLabels = {
   expired: 'Penerbitan ditarik balik secara automatik',
   cancelled: 'Jadual dibatalkan',
   superseded: 'Jadual digantikan atau versi berubah',
-  ineligible: 'Akses penerbit berubah',
+  ineligible: 'Akses penerbit atau kandungan tidak layak',
   missed: 'Tempoh tamat sebelum tindakan sempat dijalankan',
 }
 

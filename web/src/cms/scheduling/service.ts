@@ -69,6 +69,14 @@ async function scopedRevision(req: PayloadRequest, recordId: number) {
   return { ...await readWorkflowRecord(req, recordId), staff }
 }
 
+function publicationIssue(payload: Payload, doc: Awaited<ReturnType<typeof readWorkflowRecord>>['doc']) {
+  if (!('pathname' in doc && managedSchoolPath(doc.pathname))) return 'Kandungan ini memerlukan laluan awam sebelum dijadualkan.'
+  const validate = payload.collections[CONTENT].config.custom?.schoolPublicationIssue
+  // Content types can share their publish validation with the scheduler.
+  const issue: unknown = typeof validate === 'function' ? validate(doc) : undefined
+  return typeof issue === 'string' && issue ? issue : undefined
+}
+
 export async function changeSchedule(
   payload: Payload,
   user: PayloadRequest['user'],
@@ -106,8 +114,9 @@ export async function changeSchedule(
     if (relationshipId(revisionId) !== relationshipId(data.expectedRevision)) {
       throw new APIError('Versi simpanan telah berubah. Semak draf sebelum menjadualkan semula.', 409)
     }
-    if (data.action === 'publish' && !('pathname' in doc && managedSchoolPath(doc.pathname))) {
-      throw new APIError('Kandungan ini memerlukan laluan awam sebelum dijadualkan.', 400)
+    if (data.action === 'publish') {
+      const issue = publicationIssue(payload, doc)
+      if (issue) throw new APIError(issue, 400)
     }
     const dueAt = parseSchoolLocalMinute(data.dueAt)
     const wantsExpiry = data.expiresAt !== undefined && data.expiresAt !== ''
@@ -158,9 +167,13 @@ async function settle(payload: Payload, candidate: Schedule, cutoff: string) {
     req.user = await loadActor(req, schedule.actorId)
     if (!expiry) {
       try {
-        const { revisionId } = await scopedRevision(req, schedule.recordId)
+        const { doc, revisionId } = await scopedRevision(req, schedule.recordId)
         if (publishing && relationshipId(revisionId) !== schedule.revisionId) {
           await updateSchedule(req, schedule.id, { state: 'superseded' })
+          return
+        }
+        if (publishing && publicationIssue(payload, doc)) {
+          await updateSchedule(req, schedule.id, { state: 'ineligible' })
           return
         }
       } catch (error) {
@@ -202,10 +215,19 @@ export async function runDuePublicationSchedules(payload: Payload, now = Date.no
   const cutoff = new Date(now).toISOString()
   const { docs } = await payload.find({
     collection: SCHEDULES, overrideAccess: true, depth: 0, pagination: false,
-    sort: 'dueAt',
+    sort: ['dueAt', 'id'],
     where: { and: [{ state: { in: activeStates } }, { dueAt: { less_than_equal: cutoff } }] },
   })
+  const failures: Error[] = []
   for (const candidate of docs as Schedule[]) {
-    await settle(payload, candidate, cutoff)
+    try {
+      await settle(payload, candidate, cutoff)
+    } catch (error) {
+      // Each failed transaction rolls back. Keep it due while settling the rest.
+      failures.push(new Error('Schedule ' + candidate.id + ' failed to settle.', { cause: error }))
+    }
+  }
+  if (failures.length) {
+    throw new AggregateError(failures, failures.map(({ message }) => message).join(' '))
   }
 }
