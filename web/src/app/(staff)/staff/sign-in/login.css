@@ -10,3 +10,5 @@ body:has(.studio-login){margin:0}
 .studio-login button {background:#164ea4;color:white;font-weight:600;border:none;cursor:pointer}
 .studio-login small {color:#57657a}
 .studio-login [role=alert] {color:#99262c}
+
+.studio-login summary {cursor:pointer;color:#164ea4;padding:8px 0 16px}

@@ -1,3 +1,7 @@
+import { headers } from 'next/headers'
+import { getPayload } from 'payload'
+import { staffScope } from '@/cms/access'
+import { isStaffGoogleEnabled } from '@/cms/google-auth-config'
 import { generatePageMetadata, RootPage } from '@payloadcms/next/views'
 import { notFound, redirect } from 'next/navigation'
 import { canRegisterFirstUserLocally } from '@/cms-settings'
@@ -26,6 +30,15 @@ export default async function AdminPage({ params, searchParams }: AdminPageProps
   }
 
   const { default: config } = await import('@payload-config')
-  if (segments?.length === 1 && segments[0] === 'forgot') redirect('/staff/recovery')
+  if (segments?.[0] === 'login') redirect('/staff/sign-in')
+  if (isStaffGoogleEnabled() && segments?.[0] === 'create-first-user') notFound()
+  if (!isStaffGoogleEnabled() && segments?.[0] === 'forgot') redirect('/staff/recovery')
+  if (segments?.[0] !== 'create-first-user') {
+    const payload = await getPayload({ config })
+    const { user } = await payload.auth({ headers: await headers() })
+    const staff = staffScope(user)
+    if (!staff) redirect('/staff/sign-in')
+    if (staff.role !== 'owner') notFound()
+  }
   return RootPage({ config, params, searchParams, importMap })
 }

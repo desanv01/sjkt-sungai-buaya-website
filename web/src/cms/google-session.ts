@@ -1,0 +1,57 @@
+import type { AuthStrategy, Payload } from 'payload'
+import { STAFF, staffScope } from './access'
+import { hashToken, randomToken, validToken } from './google-oidc'
+
+export const staffGoogleCookie = '__Host-vasu-staff-session'
+export const staffGoogleBrowser = '__Host-vasu-staff-browser'
+export const staffGoogleConfirm = '__Host-vasu-staff-confirm'
+export const staffCookieOptions = { httpOnly: true, sameSite: 'lax', secure: true, path: '/' } as const
+export const staffSessionLifetime = 4 * 60 * 60
+
+export function identityDb(payload: Payload) {
+  return payload.db.pool
+}
+
+export function cookieToken(headers: Headers, name: string) {
+  const candidates = headers.get('cookie')?.split(';').map((part) => part.trim())
+    .filter((part) => part.startsWith(name + '=')) ?? []
+  const value = candidates.length === 1 ? candidates[0].slice(name.length + 1) : undefined
+  return validToken(value) ? value : null
+}
+
+export const googleStaffStrategy: AuthStrategy = {
+  name: 'school-google-session',
+  authenticate: async ({ headers, payload }) => {
+    const token = cookieToken(headers, staffGoogleCookie)
+    if (!token) return { user: null }
+    const db = identityDb(payload)
+    const hash = hashToken(token)
+    const { rows: [session] } = await db.query<{ staff_id: number }>(
+      `SELECT staff_id FROM school_google_staff_session
+       WHERE token_hash = $1 AND created_at > now() - interval '4 hours'
+         AND touched_at > now() - interval '30 minutes'`, [hash],
+    )
+    if (!session) return { user: null }
+    const { docs: [staff] } = await payload.find({
+      collection: STAFF, overrideAccess: true, depth: 0, limit: 1, showHiddenFields: false,
+      where: { and: [{ id: { equals: session.staff_id } }, { active: { equals: true } }] },
+    })
+    const user = staff && { ...staff, collection: STAFF, _strategy: 'school-google-session' }
+    if (!user || !staffScope(user)) return { user: null }
+    await db.query(
+      `UPDATE school_google_staff_session SET touched_at = now()
+       WHERE token_hash = $1 AND touched_at <= now() - interval '5 minutes'`, [hash],
+    )
+    return { user }
+  },
+}
+
+export async function revokeGoogleSession(payload: Payload, headers: Headers) {
+  const token = cookieToken(headers, staffGoogleCookie)
+  if (token) await identityDb(payload).query('DELETE FROM school_google_staff_session WHERE token_hash = $1', [hashToken(token)])
+}
+
+export function newSessionCredentials() {
+  const value = randomToken()
+  return { value, hash: hashToken(value) }
+}

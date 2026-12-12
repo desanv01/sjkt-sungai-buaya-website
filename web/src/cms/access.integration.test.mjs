@@ -255,6 +255,12 @@ try {
   await grant([])
   denied(await request(`${docPath}?draft=true`, { token: publisherToken }), 'Revoked publisher draft')
   denied(await request(directPath, { token: publisherToken }), 'Revoked publisher private file')
+  await ok(await request(`/api/${STAFF}/${contributor.doc.id}`, {
+    token: ownerToken, method: 'PATCH', data: { assignedRecords: [] },
+  }), 'Owner removes original creator grant')
+  denied(await request(docPath + '?draft=true', { token: contributorToken }), 'Historical author draft')
+  denied(await request(collectionPath + '/versions/' + original.id, { token: contributorToken }), 'Historical author version')
+  denied(await request(directPath, { token: contributorToken }), 'Historical author file')
   const ownerFile = await request(directPath, { token: ownerToken })
   assert.equal(ownerFile.status, 200)
   await ownerFile.arrayBuffer()
@@ -344,7 +350,9 @@ try {
   assert.equal(durableHomeWithdrawal.totalDocs, 1, 'Workflow unpublish stores a durable canonical withdrawal')
   await ok(await submit(publisherToken, 'restore', unpublished.revisionId, {
     restoreVersion: publishedRevision,
-  }), 'Publisher rolls back to the released revision')
+  }), 'Publisher restores the released revision into a private draft')
+  assert.equal(await readPublishedSchoolContent(payload, '/'), undefined)
+  await ok(await submit(publisherToken, 'publish', await getRevision(publisherToken)), 'Explicitly publish restored draft')
   assert.equal((await readPublishedSchoolContent(payload, '/')).title.ms, winningTitle)
 
   denied(await request(`/api/${AUDIT}`, { token: contributorToken }), 'Contributor cannot read audit records')
@@ -355,7 +363,7 @@ try {
     ['create', owner.user.id], ['save', owner.user.id], ['save', contributor.doc.id],
     ['request-review', contributor.doc.id],
     ['publish', publisher.doc.id], ['save', publisher.doc.id], ['unpublish', publisher.doc.id],
-    ['restore', publisher.doc.id],
+    ['restore', publisher.doc.id], ['publish', publisher.doc.id],
   ])
   denied(await request(`/api/${AUDIT}/${audit.docs[0].id}`, {
     token: ownerToken, method: 'PATCH', data: { action: 'publish' },
@@ -478,6 +486,11 @@ try {
     token: ownerToken, method: 'POST',
     data: { action: 'restore', expectedRevision: await getArchiveRevision(), restoreVersion: publishedArchiveRevision },
   }), 'Restore released archive version')
+  assert.deepEqual((await readSchoolPublicSnapshot(payload, 'ms')).routes.get(newPath), { state: 'withdrawn' })
+  await ok(await request(archivePath + '/workflow', {
+    token: ownerToken, method: 'POST',
+    data: { action: 'publish', expectedRevision: await getArchiveRevision() },
+  }), 'Explicitly publish restored archive')
   const restored = await readSchoolPublicSnapshot(payload, 'ms')
   assert.ok(restored.revision > withdrawn.revision)
   assert.equal(restored.routes.get(newPath)?.archive?.title, 'Renamed archive headline')

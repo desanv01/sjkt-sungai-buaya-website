@@ -7,13 +7,18 @@ import { workflowAuditAction } from './audit'
 const actions = ['save', 'request-review', 'publish', 'unpublish', 'restore'] as const
 type WorkflowAction = typeof actions[number]
 
-async function lock(req: PayloadRequest, namespace: number, id: number) {
+export async function editorialTransaction(req: PayloadRequest) {
   const connection = req.payload.db as typeof req.payload.db & {
     sessions: Record<string, { db: { execute: (statement: ReturnType<typeof sql>) => Promise<unknown> } }>
   }
   const key = await req.transactionID
   const transaction = key != null ? connection.sessions?.[key]?.db : undefined
   if (!transaction) throw new APIError('The editorial transaction could not start.', 503)
+  return transaction
+}
+
+async function lock(req: PayloadRequest, namespace: number, id: number) {
+  const transaction = await editorialTransaction(req)
   await transaction.execute(sql`select pg_advisory_xact_lock(${namespace}::integer, ${id}::integer)`)
 }
 
@@ -105,7 +110,7 @@ export async function runEditorialWorkflow(
         collection: CONTENT, id: String(restoreVersion), req, overrideAccess: false, depth: 0,
       })
       if (relationshipId(version.parent) !== id) throw new NotFound()
-      await req.payload.restoreVersion({ collection: CONTENT, id: String(restoreVersion), req, overrideAccess: false })
+      await req.payload.restoreVersion({ collection: CONTENT, id: String(restoreVersion), req, overrideAccess: false, draft: true })
     } else {
       const draft = action === 'save' || action === 'request-review'
       await req.payload.update({

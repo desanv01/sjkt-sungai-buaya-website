@@ -11,6 +11,7 @@ import * as migration_20261212_114000_section_layout from './20261212_114000_sec
 import * as migration_20261212_120000_pending_staff_uploads from './20261212_120000_pending_staff_uploads';
 import * as migration_20261212_140000_staff_google_identity from './20261212_140000_staff_google_identity';
 import * as migration_20261212_160000_visit_counter from './20261212_160000_visit_counter';
+import * as migration_20261212_170000_staff_revocation from './20261212_170000_staff_revocation';
 
 export const migrations = [
   {
@@ -77,5 +78,10 @@ export const migrations = [
     up: migration_20261212_160000_visit_counter.up,
     down: migration_20261212_160000_visit_counter.down,
     name: '20261212_160000_visit_counter',
+  },
+  {
+    up: migration_20261212_170000_staff_revocation.up,
+    down: migration_20261212_170000_staff_revocation.down,
+    name: '20261212_170000_staff_revocation',
   },
 ];
