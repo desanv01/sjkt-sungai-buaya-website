@@ -8,10 +8,15 @@ export const dynamic = 'force-dynamic'
 
 export default async function PreviewPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params
-  const { draft } = await requireSchoolDraft(id)
+  const { draft, pathname } = await requireSchoolDraft(id)
+  const title = draft.kind === 'home' ? 'Pratonton laman utama'
+    : draft.kind === 'profile' ? 'Pratonton profil'
+    : draft.kind === 'event' ? 'Pratonton acara'
+    : pathname === '/kalendar' ? 'Pratonton takwim'
+    : 'Pratonton halaman arkib'
   return (
     <div className="staff-workspace">
-      <StaffHeader title={draft.kind === 'home' ? 'Pratonton laman utama' : draft.kind === 'profile' ? 'Pratonton profil' : 'Pratonton halaman arkib'} />
+      <StaffHeader title={title} />
       <main className="staff-preview">
         <div className="staff-preview-heading">
           <div>

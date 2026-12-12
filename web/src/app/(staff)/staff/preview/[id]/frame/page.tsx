@@ -7,12 +7,15 @@ import { requireSchoolDraft } from '@/cms/session'
 import { Words } from '@/components/public/PublicChrome'
 import { PublicContentPage } from '@/components/public/PublicContentPage'
 import { PublicHome } from '@/components/public/PublicHome'
+import { SchoolCalendar } from '@/components/public/SchoolCalendar'
+import { visibleCalendarEntries } from '@/lib/public/calendar'
+import { readCalendarRequestTime } from '@/lib/public/calendar-clock'
 import { StaffProfileDetails } from '@/components/public/StaffProfiles'
 import { releasedProfileUpdates } from '@/domain/profile'
 import { defaultPublicNavigation, labels } from '@/lib/public/content'
 import { readPublishedArchive } from '@/lib/public/published-archive'
 import { readReleaseIndex } from '@/lib/public/read-release-index'
-import { availableHome, availableHref, contentLocale, contentTitle, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
+import { availableHome, availableHref, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
 import { publicBreadcrumb, sourceLink } from '@/lib/public/routes'
 
 export const dynamic = 'force-dynamic'
@@ -48,7 +51,7 @@ export default async function PreviewDocument({
   }
 
   const entry = projectPublicContent(draft, pathname)
-  if (!entry || (!draftArchive && entry.kind !== 'profile')) notFound()
+  if (!entry || (!draftArchive && entry.kind !== 'profile' && entry.kind !== 'event' && pathname !== '/kalendar')) notFound()
   const profile = entry.profile && {
     ...entry.profile,
     updates: releasedProfileUpdates(draft.profile, (await readSchoolPublicSnapshot(payload, locale, mounted.home)).releasedUpdatesById),
@@ -56,20 +59,25 @@ export default async function PreviewDocument({
 
   const home = availableHome(releases, releasedHome?.home ?? mounted.home, defaultPublicNavigation)
   const publishedArchive = effectiveArchive(releases, baseline?.pages ?? [])
-  const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive?.parentPathname ?? (entry.kind === 'profile' ? '/direktori' : undefined))
+  const kindParent = entry.kind === 'event' ? '/kalendar' : entry.kind === 'profile' ? '/direktori' : undefined
+  const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive?.parentPathname ?? kindParent)
+  const calendarNow = pathname === '/kalendar' ? await readCalendarRequestTime() : undefined
   return (
     <PublicContentPage
       locale={locale}
       schoolName={home.schoolName}
       motto={mounted.motto}
       navigation={home.navigation}
+      siteLinks={availableSiteLinks(releases)}
       pathname={pathname}
       title={contentTitle({ ...entry, archive: draftArchive })}
       date={draftArchive?.date ?? entry.date}
+      event={entry.event}
       sections={entry.sections}
       archive={draftArchive}
       parent={parent}
     >
+      {calendarNow !== undefined && <SchoolCalendar entries={visibleCalendarEntries(releases, baseline?.pages ?? [])} locale={locale} now={calendarNow} />}
       {profile && <StaffProfileDetails profile={profile} locale={locale} />}
       {draftArchive && (
         <a className="school-inline-link" href={sourceLink(pathname.slice(1))}>

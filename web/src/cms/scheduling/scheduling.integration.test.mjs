@@ -112,6 +112,19 @@ try {
     ])) }
   }
 
+  const invalidEvent = await payload.create({
+    collection: CONTENT, user: actor, draft: true,
+    data: {
+      kind: 'event', name: 'Invalid event timing', title: { ms: 'Masa acara tidak sah' },
+      pathname: '/kalendar/invalid-schedule-fixture',
+      event: { timing: 'timed', startsLocal: '2033-12-03 12:00', endsLocal: '2033-12-03 11:00' },
+    },
+  })
+  await assert.rejects(command(invalidEvent), {
+    status: 400, message: 'Tetapkan laluan acara dan semak tarikh atau masa sebelum menerbitkan.',
+  })
+  assert.equal(await readLatestSchedule(payload, invalidEvent.id), undefined)
+
   const invalidAtQueue = await notice('invalid-at-queue')
   const invalidAtRelease = await notice('invalid-at-release')
   await assert.rejects(command(invalidAtQueue), { status: 400, message: 'The saved content cannot be published.' })

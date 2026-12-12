@@ -118,8 +118,8 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
     : fallbackTitle;
   if (!title) notFound();
 
-  const parent = publicBreadcrumb(states, archive, pathname,
-    release?.parentPathname ?? migrated?.parentPathname ?? (release?.kind === "profile" ? "/direktori" : undefined));
+  const kindParent = release?.kind === "event" ? "/kalendar" : release?.kind === "profile" ? "/direktori" : undefined;
+  const parent = publicBreadcrumb(states, archive, pathname, release?.parentPathname ?? migrated?.parentPathname ?? kindParent);
   const directoryProfiles = pathname === "/direktori" ? orderListedProfiles(
     [...states.values()].flatMap((entry) => entry.state === "published" ? [entry.content] : []),
   ) : [];
@@ -152,6 +152,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
       navigation={navigation}
       siteLinks={availableSiteLinks(states)}
       date={release?.date}
+      event={release?.event}
       sections={release?.sections}
       archive={migrated}
     >

@@ -141,6 +141,14 @@ async function verifyNormalSite(homepage) {
   assert.equal(mountedNotices.status, 200, 'notices with mounted release')
   assert.match(await mountedNotices.text(), /Synthetic Approved Notice/)
 
+  const calendar = await request('/kalendar')
+  assert.equal(calendar.status, 200, 'request-time calendar')
+  assert.ok(calendar.headers.get('cache-control')?.split(',').some((directive) => directive.trim() === 'no-store'),
+    'the calendar must refresh its time on each request')
+  const calendarMarkup = await calendar.text()
+  assert.match(calendarMarkup, /Akan datang atau sedang berlangsung/)
+  assert.match(calendarMarkup, /Acara dan aktiviti terdahulu/)
+
   const archive = await request('/ekosistem')
   assert.equal(archive.status, 200, 'published archive')
   const markup = await archive.text()
