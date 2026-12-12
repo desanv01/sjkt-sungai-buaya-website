@@ -283,7 +283,8 @@ try {
     token: ownerToken,
   }), 'Owner reads workflow audit')
   assert.deepEqual(audit.docs.map(({ action, actorId }) => [action, actorId]), [
-    ['create', owner.user.id], ['save', contributor.doc.id], ['request-review', contributor.doc.id],
+    ['create', owner.user.id], ['save', owner.user.id], ['save', contributor.doc.id],
+    ['request-review', contributor.doc.id],
     ['publish', publisher.doc.id], ['save', publisher.doc.id], ['unpublish', publisher.doc.id],
     ['restore', publisher.doc.id],
   ])
