@@ -104,6 +104,9 @@ jobs:
       - name: Exercise staff invitations and recovery with canonical SMTP
         run: node --env-file=.school-local/ci-cms.env --import ./web/node_modules/tsx/dist/loader.mjs web/src/cms/staff-recovery.integration.test.mjs
 
+      - name: Exercise record-scoped authoring projections
+        run: node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/cms/authoring.test.mjs
+
       - name: Exercise release-aware public routing
         run: node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/lib/public/release-routing.test.mjs web/src/lib/public/public-metadata.test.mjs
 

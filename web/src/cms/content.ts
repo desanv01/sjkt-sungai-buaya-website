@@ -3,6 +3,7 @@ import {
   CONTENT, MEDIA, STAFF, canCreateDraft, ownerOnly, protectContentOperation,
   readContent, readVersions, relationshipId, staffScope,
 } from './access'
+import { privateMediaImages } from './media'
 import { archiveFields, protectArchiveLayout } from './archive-fields'
 import { auditEditorialChange, workflowAuditAction } from './audit'
 import { calendarDay, localized, managedSchoolPath, pagePath, schoolDraftPreviewPath } from './fields'
@@ -147,7 +148,8 @@ export const SchoolContent: CollectionConfig = {
       ...pagePath('pathname', 'Laluan awam'),
       unique: true,
       access: {
-        create: ({ req }) => staffScope(req.user)?.role === 'owner',
+        create: ({ req, data }) => staffScope(req.user)?.role === 'owner' ||
+          (typeof req.context.schoolAuthorDraftPath === 'string' && req.context.schoolAuthorDraftPath === data?.pathname),
         update: ({ req }) => staffScope(req.user)?.role === 'owner',
       },
     },
@@ -160,7 +162,7 @@ export const SchoolContent: CollectionConfig = {
       name: 'sections', type: 'array', label: 'Bahagian halaman',
       fields: [
         localized('text', 'Teks', true, true),
-        { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, hasMany: true },
+        { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, filterOptions: privateMediaImages, hasMany: true },
       ],
     },
     {
@@ -170,7 +172,7 @@ export const SchoolContent: CollectionConfig = {
         localized('schoolName', 'Nama sekolah'),
         localized('greeting', 'Ucapan selamat datang', true),
         localized('seasonalGreeting', 'Ucapan perayaan', true),
-        { name: 'banner', type: 'upload', label: 'Sepanduk', relationTo: MEDIA },
+        { name: 'banner', type: 'upload', label: 'Sepanduk', relationTo: MEDIA, filterOptions: privateMediaImages },
         {
           name: 'notices', type: 'array', label: 'Pengumuman', maxRows: 25,
           fields: [
@@ -191,7 +193,7 @@ export const SchoolContent: CollectionConfig = {
             localized('description', 'Penerangan', true),
             calendarDay('date', 'Tarikh'),
             pagePath('href', 'Pautan'),
-            { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, hasMany: true },
+            { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, filterOptions: privateMediaImages, hasMany: true },
             {
               name: 'hideMountedPhotos', type: 'checkbox', defaultValue: false,
               label: 'Sembunyikan gambar aktiviti lalai',

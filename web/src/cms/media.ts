@@ -1,17 +1,26 @@
-import { Forbidden, type CollectionConfig } from 'payload'
+import { Forbidden, type CollectionConfig, type Where } from 'payload'
 import { CONTENT, MEDIA, ownerOnly, readMedia, relationshipId, staffScope } from './access'
+import { authorPhotoName, schoolImageTypes } from './author-photo'
+import { privateDocumentName } from './private-document'
 import { canPerformEditorialAction } from '../domain/publication'
+
+export const privateMediaImages: Where = {
+  mimeType: { in: schoolImageTypes },
+}
 
 export const PrivateMedia: CollectionConfig = {
   slug: MEDIA,
   labels: { singular: 'Media persendirian', plural: 'Media persendirian' },
   upload: {
     disableLocalStorage: true,
-    mimeTypes: ['image/jpeg', 'image/png', 'image/webp'],
+    mimeTypes: [...schoolImageTypes, 'application/pdf'],
     modifyResponseHeaders: ({ headers }) => {
       headers.set('Cache-Control', 'private, no-store')
       headers.set('Vary', 'Cookie, Authorization')
       headers.set('X-Content-Type-Options', 'nosniff')
+      if (headers.get('Content-Type') === 'application/pdf') {
+        headers.set('Content-Disposition', 'attachment')
+      }
       return headers
     },
   },
@@ -23,7 +32,21 @@ export const PrivateMedia: CollectionConfig = {
   },
   hooks: {
     beforeChange: [async ({ data, operation, originalDoc, req }) => {
-      if (operation === 'update') return { ...data, record: originalDoc.record }
+      const originalFilename = operation === 'update' ? originalDoc.filename : undefined
+      const filename = data.filename ?? originalFilename
+      const mimeType = data.mimeType ?? (operation === 'update' ? originalDoc.mimeType : undefined)
+      const document = privateDocumentName(filename)
+
+      // The storage adapter writes its metadata inside the request that created the media.
+      if (authorPhotoName(filename) && req.context.schoolAuthorPhoto !== filename) throw new Forbidden()
+      if ((document || mimeType === 'application/pdf') &&
+          (!document || mimeType !== 'application/pdf' ||
+            req.context.schoolPrivateDocument !== filename)) throw new Forbidden()
+      if (operation === 'update') {
+        if ((authorPhotoName(originalFilename) || privateDocumentName(originalFilename)) &&
+            (originalFilename !== filename || req.context.skipCloudStorage !== true)) throw new Forbidden()
+        return { ...data, record: originalDoc.record }
+      }
       const record = relationshipId(data.record)
       if (record === undefined) throw new Forbidden()
       const staff = staffScope(req.user)

@@ -7,9 +7,10 @@ import { projectEvent } from './event-projection'
 import { projectPublicProfile, releasedProfileUpdates, type PublicProfile } from '../domain/profile'
 import type { ArchivePage } from '../lib/public/published-archive'
 import { CONTENT } from './access'
+import { authorBlockProjection, type AuthorBlock } from './author-projection'
 import { projectReleasedArchive } from './archive-projection'
 import { managedSchoolPath } from './fields'
-import { projectHomeFields } from './home-preview'
+import { homeProjectionSelection, projectHomeRelease } from './home-preview'
 import { readSchoolPublicRevision } from './release-revision'
 export { readSchoolPublicRevision } from './release-revision'
 import { WITHDRAWALS } from './withdrawals'
@@ -22,6 +23,7 @@ export type SchoolPublicContent = {
   title: Localized
   date?: string
   sections: Localized[]
+  authorBlocks?: AuthorBlock[]
   event?: PublicEvent
   profile?: PublicProfile
 }
@@ -80,10 +82,11 @@ export const readSchoolPublicSnapshot = cache(async (
       collection: CONTENT, req, overrideAccess: true, draft: false, depth: 0, pagination: false,
       where: { and: [{ pathname: { exists: true } }, { _status: { equals: 'published' } }] },
       select: {
-        id: true, pathname: true, kind: true, title: true, date: true, sections: true, home: true, event: true, profile: true,
+        id: true, pathname: true, kind: true, title: true, date: true, sections: { text: true, photos: true }, home: homeProjectionSelection, event: true, profile: true,
         archiveSourceId: true, archiveSource: true, archiveEdits: true,
       },
     })
+    const projectBlocks = await authorBlockProjection(payload, released, 'published', req)
     const routes = new Map<string, SchoolPublicRoute>()
     const releasedUpdatesById = new Map<string, SchoolPublicContent>()
     const profiles: Array<{ profile: PublicProfile; fields: unknown }> = []
@@ -100,10 +103,12 @@ export const readSchoolPublicSnapshot = cache(async (
         routes.set(pathname, { state: 'withdrawn' })
         continue
       }
+      const blocks = projectBlocks(doc)
+      if (blocks.length) entry.authorBlocks = blocks
       const projectedEntry = archive && entry.kind !== 'home'
         ? { ...entry, title: { ...entry.title, ms: archive.title }, date: archive.date ?? entry.date }
         : entry
-      const home = pathname === '/' && entry.kind === 'home' ? projectHomeFields(doc, locale, undefined, baseline) : undefined
+      const home = pathname === '/' && entry.kind === 'home' ? await projectHomeRelease(payload, req, doc, locale, baseline) : undefined
       routes.set(pathname, { state: 'published', entry: projectedEntry, home, archive })
       if (projectedEntry.kind === 'notice' || projectedEntry.kind === 'activity') {
         releasedUpdatesById.set(String(doc.id), projectedEntry)

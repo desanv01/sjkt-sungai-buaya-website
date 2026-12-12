@@ -21,7 +21,8 @@ export function schoolDraftPreviewPath(doc: Record<string, unknown>): string | u
   if (doc.kind === 'home') return '/'
   const pathname = managedSchoolPath(doc.pathname)
   if (!pathname || pathname === '/') return
-  if (doc.kind === 'profile' || doc.kind === 'event' || pathname === '/kalendar' || doc.archiveSourceId) return pathname
+  if (doc.kind === 'profile' || doc.kind === 'event' || doc.kind === 'notice' || doc.kind === 'activity' ||
+      doc.kind === 'page' || doc.archiveSourceId) return pathname
 }
 
 const validatePath: TextFieldValidation = (value) =>

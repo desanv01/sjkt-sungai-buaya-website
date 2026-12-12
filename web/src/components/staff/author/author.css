@@ -1,0 +1,99 @@
+.author-main {
+  display: grid;
+  grid-template-columns: minmax(12rem, 0.65fr) minmax(22rem, 1.45fr) minmax(22rem, 1.6fr);
+  align-items: start;
+  gap: 1rem;
+  max-width: 105rem;
+  margin-inline: auto;
+  padding: 1.25rem clamp(0.75rem, 2vw, 2rem);
+}
+.author-panel {
+  min-width: 0;
+  padding: 1rem;
+  background: white;
+  border: 1px solid var(--staff-border);
+  border-radius: 0.65rem;
+  overflow-wrap: anywhere;
+}
+.author-panel h2 { margin: 0 0 0.75rem; font-size: 1.3rem; }
+.author-new-links, .author-links, .author-order { display: flex; align-items: center; flex-wrap: wrap; gap: 0.5rem; }
+.author-new-links a, .author-links a, .author-tree a { display: inline-flex; align-items: center; min-height: 44px; }
+.author-new-links { border-bottom: 1px solid var(--staff-border); margin-bottom: 1rem; padding-bottom: 0.75rem; }
+.author-tree ul { list-style: none; padding-inline-start: 0; margin: 0; }
+.author-tree li > ul { margin-inline-start: 0.7rem; padding-inline-start: 0.4rem; border-inline-start: 1px solid var(--staff-border); }
+.author-tree a { padding-inline: 0.4rem; width: 100%; box-sizing: border-box; }
+.author-tree a[aria-current="page"] { background: #eaf5f2; border-radius: 5px; }
+.author-form { display: grid; gap: 0.75rem; }
+.author-form h3, .author-form h4, .author-form p { margin-block: 0.3rem; }
+.author-form label { display: grid; gap: 0.25rem; margin-block: 0.65rem; font-weight: 600; }
+.author-form :where(input, textarea) { display: block; width: 100%; box-sizing: border-box; }
+.author-form :where(input, textarea, button) {
+  border: 1px solid var(--staff-border);
+  border-radius: 5px;
+  background: white;
+  color: var(--staff-ink);
+  font: inherit;
+  padding: 0.4rem 0.6rem;
+  min-height: 44px;
+}
+.author-form textarea { min-height: 5.5rem; resize: vertical; }
+.author-form button { justify-self: start; cursor: pointer; }
+.author-form button:hover:not(:disabled):not([aria-disabled="true"]) { border-color: var(--staff-accent); }
+.author-form button:disabled, .author-form button[aria-disabled="true"] { cursor: default; background: #eef1f1; color: #495d62; }
+.author-form .author-primary:not(:disabled) { color: white; background: var(--staff-accent); font-weight: 650; }
+.author-form fieldset { min-width: 0; margin: 0; border: 1px solid var(--staff-border); border-radius: 8px; padding: 0.7rem; }
+.author-form legend { font-weight: 700; }
+.author-archive summary { cursor: pointer; padding-block: 0.65rem; font-weight: 650; }
+.author-blocks { display: grid; gap: 0.8rem; margin: 0; padding: 0; list-style: none; }
+.author-gallery { border-top: 1px solid var(--staff-border); margin-top: 0.8rem; padding-top: 0.5rem; }
+.author-gallery ol { padding-inline-start: 0; list-style: none; }
+.author-gallery li { padding: 0.5rem 0; border-bottom: 1px solid var(--staff-border); }
+.author-gallery .author-order { margin-top: 0.25rem; }
+.author-unsaved { color: #675117; font-weight: 650; }
+.author-error { border-inline-start: 3px solid #8f2929; background: #fff1ee; color: #782424; padding: 0.5rem; }
+.author-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+.author-preview .staff-frame { box-sizing: border-box; height: 36rem; }
+@media (max-width: 72rem) {
+  .author-main { grid-template-columns: minmax(12rem, 0.63fr) minmax(0, 1.6fr); }
+  .author-preview { grid-column: 2; }
+}
+@media (max-width: 44rem) {
+  .author-main { grid-template-columns: minmax(0, 1fr); }
+  .author-preview { grid-column: auto; }
+  .author-tree > ul { max-block-size: 14rem; overflow: auto; padding-inline-end: 0.35rem; }
+}
+
+
+.author-main .author-panel {
+  padding: clamp(1rem, 2vw, 1.5rem);
+  border-color: #dce4e8;
+  border-radius: 0.85rem;
+  box-shadow: 0 4px 16px #12243d0d;
+}
+
+.author-main .author-panel > [role="status"] {
+  width: fit-content;
+  margin-block: 0 1rem;
+  border-radius: 1rem;
+  padding: 0.25rem 0.75rem;
+  color: var(--staff-accent);
+  background: #e2f2ed;
+  font-weight: 650;
+}
+
+.author-main .author-form :where(input, textarea) {
+  background: #f9fbfb;
+}
+
+.author-main .author-form [lang="ta"] {
+  line-height: 1.75;
+}
+
+.author-main .author-links + .author-form {
+  margin-top: 0.7rem;
+}
+
+.author-main .author-tree a[aria-current="page"] {
+  border-inline-start: 3px solid var(--staff-accent);
+  padding-inline-start: 0.55rem;
+}

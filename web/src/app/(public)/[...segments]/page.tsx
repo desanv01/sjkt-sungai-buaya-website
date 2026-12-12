@@ -154,6 +154,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
       date={release?.date}
       event={release?.event}
       sections={release?.sections}
+      authorBlocks={release?.authorBlocks}
       archive={migrated}
     >
         {kind === "search" && <SearchResults query={query} locale={locale} archive={archive} states={states} home={home} />}

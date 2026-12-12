@@ -1,3 +1,5 @@
+import type { AuthorBlock } from "../../cms/author-projection";
+import { AuthoredSections } from "./AuthoredSections";
 import Link from "next/link";
 import { defaultPublicSiteLinks, formatActivityDate, labels, localizedHref, type Locale, type PublicHomeData, type PublicNotice, type PublicSiteLinks } from "../../lib/public/content";
 import { PublicPage } from "./PublicPage";
@@ -22,8 +24,8 @@ export function NoticeRows({ notices, locale }: { notices: PublicNotice[]; local
 }
 
 export async function PublicHome({
-  data, motto, locale = data.locale, archive: suppliedArchive, featuredHref = data.activity.href, siteLinks = defaultPublicSiteLinks,
-}: { data: PublicHomeData; motto?: string; locale?: Locale; archive?: ArchivePage | null; featuredHref?: string | null; siteLinks?: PublicSiteLinks }) {
+  data, motto, locale = data.locale, archive: suppliedArchive, featuredHref = data.activity.href, siteLinks = defaultPublicSiteLinks, authorBlocks,
+}: { data: PublicHomeData; motto?: string; locale?: Locale; archive?: ArchivePage | null; featuredHref?: string | null; siteLinks?: PublicSiteLinks; authorBlocks?: AuthorBlock[] }) {
   const archive = suppliedArchive === undefined
     ? (await readPublishedArchive())?.pages.find(({ pathname }) => pathname === "/")
     : suppliedArchive;
@@ -98,6 +100,7 @@ export async function PublicHome({
           </div>
         </div>
       </section>
+      {authorBlocks?.length ? <div className="school-wrap"><AuthoredSections blocks={authorBlocks} locale={locale} /></div> : null}
       {archive && (
         <section className="school-wrap school-source-home" id="arkib-sekolah" aria-labelledby="school-source-home-heading">
           <h2 id="school-source-home-heading"><Words value={archiveTitle} locale={locale} /></h2>
