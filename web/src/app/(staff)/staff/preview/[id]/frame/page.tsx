@@ -2,11 +2,13 @@ import { readPublishedHome } from '@/lib/public/published-home'
 import { notFound } from 'next/navigation'
 import { projectReleasedArchive } from '@/cms/archive-projection'
 import { projectHomeDraft } from '@/cms/home-preview'
-import { projectPublicContent } from '@/cms/published'
+import { projectPublicContent, readSchoolPublicSnapshot } from '@/cms/published'
 import { requireSchoolDraft } from '@/cms/session'
 import { Words } from '@/components/public/PublicChrome'
 import { PublicContentPage } from '@/components/public/PublicContentPage'
 import { PublicHome } from '@/components/public/PublicHome'
+import { StaffProfileDetails } from '@/components/public/StaffProfiles'
+import { releasedProfileUpdates } from '@/domain/profile'
 import { defaultPublicNavigation, labels } from '@/lib/public/content'
 import { readPublishedArchive } from '@/lib/public/published-archive'
 import { readReleaseIndex } from '@/lib/public/read-release-index'
@@ -46,11 +48,15 @@ export default async function PreviewDocument({
   }
 
   const entry = projectPublicContent(draft, pathname)
-  if (!entry || !draftArchive) notFound()
+  if (!entry || (!draftArchive && entry.kind !== 'profile')) notFound()
+  const profile = entry.profile && {
+    ...entry.profile,
+    updates: releasedProfileUpdates(draft.profile, (await readSchoolPublicSnapshot(payload, locale, mounted.home)).releasedUpdatesById),
+  }
 
   const home = availableHome(releases, releasedHome?.home ?? mounted.home, defaultPublicNavigation)
   const publishedArchive = effectiveArchive(releases, baseline?.pages ?? [])
-  const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive.parentPathname)
+  const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive?.parentPathname ?? (entry.kind === 'profile' ? '/direktori' : undefined))
   return (
     <PublicContentPage
       locale={locale}
@@ -59,14 +65,17 @@ export default async function PreviewDocument({
       navigation={home.navigation}
       pathname={pathname}
       title={contentTitle({ ...entry, archive: draftArchive })}
-      date={draftArchive.date ?? entry.date}
+      date={draftArchive?.date ?? entry.date}
       sections={entry.sections}
       archive={draftArchive}
       parent={parent}
     >
-      <a className="school-inline-link" href={sourceLink(pathname.slice(1))}>
-        <Words value={labels.original} locale={locale} /><span aria-hidden="true">↗</span>
-      </a>
+      {profile && <StaffProfileDetails profile={profile} locale={locale} />}
+      {draftArchive && (
+        <a className="school-inline-link" href={sourceLink(pathname.slice(1))}>
+          <Words value={labels.original} locale={locale} /><span aria-hidden="true">↗</span>
+        </a>
+      )}
     </PublicContentPage>
   )
 }
