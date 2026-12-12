@@ -113,6 +113,13 @@ export const SchoolContent: CollectionConfig = {
       }
       const staff = staffScope(req.user)
       if (staff?.role === 'contributor' && data._status !== 'draft') throw new Forbidden()
+      // The admin form also submits the previous checkbox value on a row deletion.
+      // Preserve the deletion until an editor explicitly re-enables inherited notices.
+      if (staff && operation === 'update' && !req.context.isRestoringVersion &&
+          (data.kind ?? originalDoc?.kind) === 'home' && originalDoc?.archiveSourceId &&
+          originalDoc.home?.notices?.length && Array.isArray(data.home?.notices) && !data.home.notices.length) {
+        data.home.hideMountedNotices = true
+      }
       const activity = data.home?.activity
       const previousActivity = originalDoc?.home?.activity
       if (staff && operation === 'update' && (data.kind ?? originalDoc?.kind) === 'home' &&
@@ -182,6 +189,11 @@ export const SchoolContent: CollectionConfig = {
         localized('greeting', 'Ucapan selamat datang', true),
         localized('seasonalGreeting', 'Ucapan perayaan', true),
         { name: 'banner', type: 'upload', label: 'Sepanduk', relationTo: MEDIA, filterOptions: privateMediaImages },
+        {
+          name: 'hideMountedNotices', type: 'checkbox', defaultValue: false,
+          label: 'Sembunyikan pengumuman lalai',
+          admin: { description: 'Jika senarai kosong, nyahpilih untuk memaparkan semula pengumuman asal laman utama yang diimport.' },
+        },
         {
           name: 'notices', type: 'array', label: 'Pengumuman', maxRows: 25,
           fields: [
