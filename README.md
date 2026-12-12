@@ -15,7 +15,7 @@
 
 ## Explore the public site
 
-**Utama** brings together notices, school shortcuts and activities. **Sekolah** covers school history, the school environment and public contact information. **Aktiviti**, **Panitia** and **PIBG** lead to an archive of reports and ordered photo galleries. Search and navigation cover the mounted archive, including searchable artwork text where transcripts are available. **Tema** switches between navy and teal and school green and gold.
+**Utama** brings together notices, school shortcuts and activities. **Sekolah** covers school history, the school environment and public contact information. **Aktiviti**, **Panitia** and **PIBG** lead to an archive of reports and ordered photo galleries. Search and navigation cover the mounted archive, including searchable artwork text where transcripts are available. **Tema** starts with Johor Blue and also offers Navy and Teal and Green and Gold.
 
 ## Staff publishing
 
