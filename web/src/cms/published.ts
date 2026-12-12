@@ -4,6 +4,7 @@ import type { Locale, Localized, PublicHomeData } from '../domain/public'
 import { isCalendarDay } from '../domain/publication'
 import { eventCalendarDay, type PublicEvent } from '../domain/event'
 import { projectEvent } from './event-projection'
+import { projectPublicProfile, releasedProfileUpdates, type PublicProfile } from '../domain/profile'
 import type { ArchivePage } from '../lib/public/published-archive'
 import { CONTENT } from './access'
 import { projectReleasedArchive } from './archive-projection'
@@ -22,6 +23,7 @@ export type SchoolPublicContent = {
   date?: string
   sections: Localized[]
   event?: PublicEvent
+  profile?: PublicProfile
 }
 
 export type SchoolPublicRoute =
@@ -49,6 +51,7 @@ export function projectPublicContent(doc: Record<string, unknown>, pathname: str
     kind,
     title,
     ...(event ? { event } : {}),
+    ...(kind === 'profile' ? { profile: projectPublicProfile(doc.profile) } : {}),
     date: kind === 'event'
       ? (event && eventCalendarDay(event.timing))
       : typeof doc.date === 'string' && isCalendarDay(doc.date) ? doc.date : undefined,
@@ -61,7 +64,7 @@ export function projectPublicContent(doc: Record<string, unknown>, pathname: str
 
 export const readSchoolPublicSnapshot = cache(async (
   payload: Payload, locale: Locale, baseline?: PublicHomeData,
-): Promise<{ revision: number; routes: SchoolPublicRoutes }> => {
+): Promise<{ revision: number; routes: SchoolPublicRoutes; releasedUpdatesById: ReadonlyMap<string, SchoolPublicContent> }> => {
   const db = payload.db
   const transactionID = await db.beginTransaction({ isolationLevel: 'repeatable read', accessMode: 'read only' })
   if (transactionID == null) throw new Error('The public route snapshot could not start.')
@@ -77,11 +80,13 @@ export const readSchoolPublicSnapshot = cache(async (
       collection: CONTENT, req, overrideAccess: true, draft: false, depth: 0, pagination: false,
       where: { and: [{ pathname: { exists: true } }, { _status: { equals: 'published' } }] },
       select: {
-        pathname: true, kind: true, title: true, date: true, sections: true, home: true, event: true,
+        id: true, pathname: true, kind: true, title: true, date: true, sections: true, home: true, event: true, profile: true,
         archiveSourceId: true, archiveSource: true, archiveEdits: true,
       },
     })
     const routes = new Map<string, SchoolPublicRoute>()
+    const releasedUpdatesById = new Map<string, SchoolPublicContent>()
+    const profiles: Array<{ profile: PublicProfile; fields: unknown }> = []
     for (const { pathname: value } of withdrawals) {
       const pathname = managedSchoolPath(value)
       if (pathname) routes.set(pathname, { state: 'withdrawn' })
@@ -100,9 +105,14 @@ export const readSchoolPublicSnapshot = cache(async (
         : entry
       const home = pathname === '/' && entry.kind === 'home' ? projectHomeFields(doc, locale, undefined, baseline) : undefined
       routes.set(pathname, { state: 'published', entry: projectedEntry, home, archive })
+      if (projectedEntry.kind === 'notice' || projectedEntry.kind === 'activity') {
+        releasedUpdatesById.set(String(doc.id), projectedEntry)
+      }
+      if (projectedEntry.profile) profiles.push({ profile: projectedEntry.profile, fields: doc.profile })
     }
+    for (const { profile, fields } of profiles) profile.updates = releasedProfileUpdates(fields, releasedUpdatesById)
     await db.commitTransaction(transactionID)
-    return { revision, routes }
+    return { revision, routes, releasedUpdatesById }
   } catch (error) {
     await db.rollbackTransaction(transactionID)
     throw error

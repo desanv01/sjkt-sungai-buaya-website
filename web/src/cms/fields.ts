@@ -17,6 +17,17 @@ export function managedSchoolPath(value: unknown): string | undefined {
   return normalized
 }
 
+export function schoolDraftPreviewPath(doc: {
+  kind?: unknown
+  pathname?: unknown
+  archiveSourceId?: unknown
+}): string | undefined {
+  if (doc.kind === 'home') return '/'
+  const pathname = managedSchoolPath(doc.pathname)
+  if (!pathname || pathname === '/') return
+  if (doc.kind === 'profile' || doc.kind === 'event' || pathname === '/kalendar' || doc.archiveSourceId) return pathname
+}
+
 const validatePath: TextFieldValidation = (value) =>
   !value || isSchoolPath(value) ? true : 'Gunakan laluan laman web seperti /berita.'
 

@@ -195,7 +195,7 @@ async function verifyNormalSite(homepage) {
   }
 
   if (!publicOnly) {
-    for (const path of ['/staff', '/staff/preview/1', '/staff/preview/1/frame', '/admin', '/admin/create-first-user']) {
+    for (const path of ['/staff', '/staff/recovery', '/staff/preview/1', '/staff/preview/1/frame', '/admin', '/admin/create-first-user']) {
       const response = await request(path)
       const html = await response.text()
       if (response.status !== 404) {
@@ -210,6 +210,7 @@ async function verifyNormalSite(homepage) {
       ['GET', '/api/school-content?draft=true'],
       ['GET', '/api/private-media'],
       ['POST', '/api/school-staff/first-register'],
+      ['POST', '/api/school-staff/forgot-password'],
     ]) {
       const response = await request(path, { method })
       assert.equal(response.status, 404, path)

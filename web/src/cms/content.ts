@@ -5,11 +5,12 @@ import {
 } from './access'
 import { archiveFields, protectArchiveLayout } from './archive-fields'
 import { auditEditorialChange, workflowAuditAction } from './audit'
-import { calendarDay, localized, managedSchoolPath, pagePath } from './fields'
+import { calendarDay, localized, managedSchoolPath, pagePath, schoolDraftPreviewPath } from './fields'
 import { currentPublicPath, recordPublicationTransition, withdrawDeletedPublication } from './withdrawals'
 import { editorialEndpoints, lockEditorialRecord } from './workflow'
 import { eventField } from './event-fields'
 import { projectEvent } from './event-projection'
+import { profileField } from './profile-fields'
 
 export const SchoolContent: CollectionConfig = {
   slug: CONTENT,
@@ -19,7 +20,7 @@ export const SchoolContent: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'kind', 'review', '_status', 'updatedAt'],
-    preview: (doc) => doc.kind === 'home' || doc.archiveSourceId || (doc.kind === 'event' && doc.pathname) ? `/staff/preview/${doc.id}` : null,
+    preview: (doc) => schoolDraftPreviewPath(doc) ? `/staff/preview/${doc.id}` : null,
   },
   versions: { drafts: { validate: true }, maxPerDoc: 50 },
   lockDocuments: { duration: 300 },
@@ -138,6 +139,7 @@ export const SchoolContent: CollectionConfig = {
     ...archiveFields,
     localized('title', 'Tajuk', false, true),
     eventField,
+    profileField,
     {
       name: 'sections', type: 'array', label: 'Bahagian halaman',
       fields: [

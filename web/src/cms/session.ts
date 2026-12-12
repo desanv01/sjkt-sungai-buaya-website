@@ -3,7 +3,7 @@ import { notFound, redirect } from 'next/navigation'
 import { getPayload } from 'payload'
 import { isCmsConfigured } from '../cms-settings'
 import { CONTENT, relationshipId, staffScope } from './access'
-import { managedSchoolPath } from './fields'
+import { schoolDraftPreviewPath } from './fields'
 
 export async function requireStaff() {
   if (!isCmsConfigured()) notFound()
@@ -31,7 +31,7 @@ export async function requireSchoolDraft(rawId: string) {
   })
   const draft = docs[0]
   if (!draft) notFound()
-  const pathname = draft.kind === 'home' ? '/' : managedSchoolPath(draft.pathname)
-  if (!pathname || (draft.kind !== 'home' && draft.kind !== 'event' && pathname !== '/kalendar' && !draft.archiveSourceId)) notFound()
+  const pathname = schoolDraftPreviewPath(draft)
+  if (!pathname) notFound()
   return { ...session, draft, pathname }
 }

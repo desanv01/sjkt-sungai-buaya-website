@@ -3,6 +3,7 @@ import test from "node:test";
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { projectEvent } from "../../cms/event-projection.ts";
+import { schoolDraftPreviewPath } from "../../cms/fields.ts";
 import { CalendarEventDetails } from "../../components/public/CalendarEventDetails.tsx";
 import { eventCalendarDay, groupCalendarEntries, localEventInstant, schoolCalendarDay } from "../../domain/event.ts";
 import { visibleCalendarEntries } from "./calendar.ts";
@@ -11,6 +12,17 @@ const entry = (href, event) => ({ href, title: { ms: "Acara ujian" }, event });
 const timed = projectEvent({
   timing: "timed", startsLocal: "2026-12-11 23:45", endsLocal: "2026-12-12 00:30",
   venue: { ta: "சோதனை அரங்கம்" },
+});
+
+test("staff previews accept calendar and profile drafts but exclude unlinked or reserved paths", () => {
+  assert.equal(schoolDraftPreviewPath({ kind: "event", pathname: "/kalendar/acara-ujian/" }), "/kalendar/acara-ujian");
+  assert.equal(schoolDraftPreviewPath({ kind: "profile", pathname: "/direktori/profil-ujian" }), "/direktori/profil-ujian");
+  assert.equal(schoolDraftPreviewPath({ kind: "page", pathname: "/kalendar" }), "/kalendar");
+  assert.equal(schoolDraftPreviewPath({ kind: "page", pathname: "/aktiviti/arkib-ujian", archiveSourceId: "test" }), "/aktiviti/arkib-ujian");
+  assert.equal(schoolDraftPreviewPath({ kind: "home" }), "/");
+  assert.equal(schoolDraftPreviewPath({ kind: "event", pathname: "/api/test" }), undefined);
+  assert.equal(schoolDraftPreviewPath({ kind: "profile" }), undefined);
+  assert.equal(schoolDraftPreviewPath({ kind: "page", pathname: "/aktiviti/contoh" }), undefined);
 });
 
 test("local times retain the Malaysian midnight boundary when stored as UTC", () => {
