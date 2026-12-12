@@ -8,6 +8,7 @@ import { auditEditorialChange, workflowAuditAction } from './audit'
 import { calendarDay, localized, managedSchoolPath, pagePath } from './fields'
 import { currentPublicPath, recordPublicationTransition, withdrawDeletedPublication } from './withdrawals'
 import { editorialEndpoints, lockEditorialRecord } from './workflow'
+import { profileField } from './profile-fields'
 
 export const SchoolContent: CollectionConfig = {
   slug: CONTENT,
@@ -17,7 +18,7 @@ export const SchoolContent: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'kind', 'review', '_status', 'updatedAt'],
-    preview: (doc) => doc.kind === 'home' || doc.archiveSourceId ? `/staff/preview/${doc.id}` : null,
+    preview: (doc) => doc.kind === 'home' || doc.kind === 'profile' || doc.archiveSourceId ? `/staff/preview/${doc.id}` : null,
   },
   versions: { drafts: { validate: true }, maxPerDoc: 50 },
   lockDocuments: { duration: 300 },
@@ -121,6 +122,7 @@ export const SchoolContent: CollectionConfig = {
     calendarDay('date', 'Tarikh'),
     ...archiveFields,
     localized('title', 'Tajuk', false, true),
+    profileField,
     {
       name: 'sections', type: 'array', label: 'Bahagian halaman',
       fields: [

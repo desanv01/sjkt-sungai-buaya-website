@@ -1,4 +1,6 @@
 import { REST_DELETE, REST_GET, REST_OPTIONS, REST_PATCH, REST_POST, REST_PUT } from '@payloadcms/next/routes'
+import { getPayload } from 'payload'
+import { STAFF } from '@/cms/access'
 import { canRegisterFirstUserLocally } from '@/cms-settings'
 import { canServeSchoolCms } from '../../school-schema'
 
@@ -16,6 +18,11 @@ function withCms(factory: typeof REST_GET) {
     }
 
     const { default: config } = await import('@payload-config')
+    if (request.method === 'POST' && slug.length === 2 && slug[0] === STAFF && slug[1].toLowerCase() === 'forgot-password') {
+      const { requestStaffRecovery } = await import('@/cms/staff-recovery')
+      const payload = await getPayload({ config })
+      return requestStaffRecovery(payload, request)
+    }
     return factory(config)(request, context)
   }
 }

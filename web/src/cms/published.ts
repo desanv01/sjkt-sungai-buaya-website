@@ -2,6 +2,7 @@ import { cache } from 'react'
 import { createLocalReq, type Payload } from 'payload'
 import type { Locale, Localized, PublicHomeData } from '../domain/public'
 import { isCalendarDay } from '../domain/publication'
+import { projectPublicProfile, releasedProfileUpdates, type PublicProfile } from '../domain/profile'
 import type { ArchivePage } from '../lib/public/published-archive'
 import { CONTENT } from './access'
 import { projectReleasedArchive } from './archive-projection'
@@ -19,6 +20,7 @@ export type SchoolPublicContent = {
   title: Localized
   date?: string
   sections: Localized[]
+  profile?: PublicProfile
 }
 
 export type SchoolPublicRoute =
@@ -44,6 +46,7 @@ export function projectPublicContent(doc: Record<string, unknown>, pathname: str
     pathname,
     kind,
     title,
+    ...(kind === 'profile' ? { profile: projectPublicProfile(doc.profile) } : {}),
     date: typeof doc.date === 'string' && isCalendarDay(doc.date) ? doc.date : undefined,
     sections: Array.isArray(doc.sections) ? doc.sections.flatMap((section) => {
       const body = text(section?.text)
@@ -59,7 +62,7 @@ export async function readSchoolPublicRevision(payload: Payload) {
 
 export const readSchoolPublicSnapshot = cache(async (
   payload: Payload, locale: Locale, baseline?: PublicHomeData,
-): Promise<{ revision: number; routes: SchoolPublicRoutes }> => {
+): Promise<{ revision: number; routes: SchoolPublicRoutes; releasedUpdatesById: ReadonlyMap<string, SchoolPublicContent> }> => {
   await runDuePublicationSchedules(payload)
   const db = payload.db
   const transactionID = await db.beginTransaction({ isolationLevel: 'repeatable read', accessMode: 'read only' })
@@ -76,11 +79,13 @@ export const readSchoolPublicSnapshot = cache(async (
       collection: CONTENT, req, overrideAccess: true, draft: false, depth: 0, pagination: false,
       where: { and: [{ pathname: { exists: true } }, { _status: { equals: 'published' } }] },
       select: {
-        pathname: true, kind: true, title: true, date: true, sections: true, home: true,
+        id: true, pathname: true, kind: true, title: true, date: true, sections: true, home: true, profile: true,
         archiveSourceId: true, archiveSource: true, archiveEdits: true,
       },
     })
     const routes = new Map<string, SchoolPublicRoute>()
+    const releasedUpdatesById = new Map<string, SchoolPublicContent>()
+    const profiles: Array<{ profile: PublicProfile; fields: unknown }> = []
     for (const { pathname: value } of withdrawals) {
       const pathname = managedSchoolPath(value)
       if (pathname) routes.set(pathname, { state: 'withdrawn' })
@@ -99,9 +104,14 @@ export const readSchoolPublicSnapshot = cache(async (
         : entry
       const home = pathname === '/' && entry.kind === 'home' ? projectHomeFields(doc, locale, undefined, baseline) : undefined
       routes.set(pathname, { state: 'published', entry: projectedEntry, home, archive })
+      if (projectedEntry.kind === 'notice' || projectedEntry.kind === 'activity') {
+        releasedUpdatesById.set(String(doc.id), projectedEntry)
+      }
+      if (projectedEntry.profile) profiles.push({ profile: projectedEntry.profile, fields: doc.profile })
     }
+    for (const { profile, fields } of profiles) profile.updates = releasedProfileUpdates(fields, releasedUpdatesById)
     await db.commitTransaction(transactionID)
-    return { revision, routes }
+    return { revision, routes, releasedUpdatesById }
   } catch (error) {
     await db.rollbackTransaction(transactionID)
     throw error
