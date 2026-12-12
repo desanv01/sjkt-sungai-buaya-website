@@ -85,6 +85,14 @@ try {
 
     assert.deepEqual((await publishedHome(mounted)).activity.photos, mounted.activity.photos)
     assert.deepEqual((await publishedHome(noMountedPhotos)).activity.photos, [])
+    assert.deepEqual((await publishedHome(mounted)).notices, mounted.notices)
+    const custom = { title: { ms: 'Synthetic notice' }, year: 2026 }
+    await updateHome({ home: { notices: [custom] }, _status: 'published' })
+    assert.deepEqual((await publishedHome(mounted)).notices.map(row => row.title.ms), [custom.title.ms])
+    await updateHome({ home: { notices: [], hideMountedNotices: false }, _status: 'published' })
+    assert.deepEqual((await publishedHome(mounted)).notices, [])
+    await updateHome({ home: { hideMountedNotices: false }, _status: 'published' })
+    assert.deepEqual((await publishedHome(mounted)).notices, mounted.notices)
     await updateHome({ home: { greeting: { ms: 'Ucapan guru' }, activity: { photos: [], hideMountedPhotos: true } },
       _status: 'draft' }, true)
     assert.deepEqual((await publishedHome(mounted)).activity.photos, mounted.activity.photos)
