@@ -114,8 +114,13 @@ try {
   }
   const liveSiteLinks = async () => (await readSchoolPublicSnapshot(payload, 'ms')).siteLinks
   const ownerSession = (await payload.auth({
-    headers: new Headers({ Cookie: `vasu-school-token=${ownerToken}` }),
+    headers: new Headers({
+      Cookie: `vasu-school-token=${ownerToken}`,
+      Origin: origin.origin,
+      'Sec-Fetch-Site': 'same-origin',
+    }),
   })).user
+  assert.equal(ownerSession?.role, 'owner', 'Owner preview uses an authenticated staff session')
   const ownerWrite = (data, draft = false) => request(`${siteLinksPath}?draft=${draft}`, {
     token: ownerToken, method: 'POST', data,
   })
