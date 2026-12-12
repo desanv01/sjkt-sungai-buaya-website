@@ -107,3 +107,12 @@ body:has(.studio) { margin:0; overflow:hidden }
  .st-artboard {min-height:0}
  .st-alert {display:block;bottom:70px}
 }
+
+.st-review-tabs {display:none}
+@media(max-width:800px){
+  .st-review-tabs {display:flex;gap:8px;align-self:center}
+  .st-review-tabs button {border-radius:18px;padding:9px 16px}
+  .st-review-tabs [aria-pressed=true] {background:#134d9c;color:white}
+  .st-review .st-current .st-artboard:nth-child(2),
+  .st-review .st-stage:not(.st-current) .st-artboard:last-child {display:none}
+}

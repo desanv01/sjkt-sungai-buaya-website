@@ -36,7 +36,8 @@ export function bindCanvas(doc: Document, draft: CanvasDraft, lang: Lang,
   })
   const heading = doc.querySelector<HTMLElement>('.school-inner-banner h1')
   if (heading?.innerText.trim() === textAt(draft,{type:'title',index:0},lang).trim()) bind(heading, { type:'title', index:0 })
-  doc.querySelectorAll<HTMLElement>('.school-authored-section > [data-copy]').forEach((el,index) => {
+  doc.querySelectorAll<HTMLElement>('.school-authored-section').forEach((section,index) => {
+    const el = section.querySelector<HTMLElement>(':scope > [data-copy]')
     if (draft.sections[index]) bind(el,{type:'section',index})
   })
   doc.querySelectorAll<HTMLElement>('.school-notices li[id]').forEach((item,index) => {

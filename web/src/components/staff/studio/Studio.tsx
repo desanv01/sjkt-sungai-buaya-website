@@ -27,6 +27,7 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
   const [panel,setPanel] = useState<Panel>('Sisip')
   const [selection,setSelection] = useState<Point>()
   const [mode,setMode] = useState<'edit'|'preview'|'review'>('edit')
+  const [showCurrent,setShowCurrent] = useState(false)
   const [width,setWidth] = useState(0)
   const [theme,setTheme] = useState('')
   const [filter,setFilter] = useState('')
@@ -81,7 +82,7 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
       if(p.type==='archive' && d.archive[p.index]) d.archive[p.index].value=value
       if(p.type==='section' && d.sections[p.index]) d.sections[p.index].text[language]=value
       if(p.type==='notice' && d.notices[p.index]) d.notices[p.index].title[language]=value
-    },false,true)
+    },p.type==='section' && ['list','fold'].includes(live.current.sections[p.index]?.layout ?? ''),true)
   }
   const refresh = () => {
     scroll.current = frame.current?.contentWindow?.scrollY ?? 0
@@ -129,7 +130,7 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
   async function changeMode(next:typeof mode){
     if(!await save())return
     scroll.current=frame.current?.contentWindow?.scrollY??0
-    setMode(next);setDrawer(false);setWidth(0)
+    setShowCurrent(false);setMode(next);setDrawer(false);setWidth(0)
   }
   async function run(action:string, version?:number, data?:unknown) {
     if(!await save())return
@@ -238,7 +239,11 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
     {(error||message)&&<div className={'st-alert '+(error?'danger':'')} role="alert">{error||message}
       {error && <><button onClick={()=>void save()}>Cuba lagi</button><a href={currentLocation(initial.id)} target="_blank" rel="noreferrer">Buka versi tersimpan</a></>}
       <Tool icon="close" label="Tutup" onClick={()=>{setMessage('');if(!pending)setError('')}}/></div>}
-    <div className="st-stage">
+    <div className={'st-stage'+(showCurrent?' st-current':'')}>
+      {mode==='review'&&<div className="st-review-tabs">
+        <button aria-pressed={!showCurrent} onClick={()=>setShowCurrent(false)}>Draf</button>
+        <button aria-pressed={showCurrent} onClick={()=>setShowCurrent(true)}>Versi semasa</button>
+      </div>}
       <div className="st-artboard">
         {editing&&<div className="st-ruler"/>}
         {mode==='review'&&<b>Draf · {draft.name}</b>}

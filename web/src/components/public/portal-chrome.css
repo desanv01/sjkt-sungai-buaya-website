@@ -182,3 +182,6 @@
 @media (prefers-reduced-motion:reduce) {
   .school-ui .portal-drawer[open] { animation:none; }
 }
+
+.school-ui .portal-footer .visit-counter {display:inline-flex;gap:.6em;align-items:baseline;line-height:1.65;min-width:13em}
+.school-ui .portal-footer .visit-counter-total {font-variant-numeric:tabular-nums;font-weight:800}

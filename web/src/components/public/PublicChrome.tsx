@@ -1,5 +1,6 @@
 "use client";
 
+import VisitCounter from "./VisitCounter";
 import Image from "next/image";
 import Link from "next/link";
 import { useEffect, useId, useRef, useSyncExternalStore, type ReactNode } from "react";
@@ -211,6 +212,7 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
             {contactPath && <Link href={href(contactPath)}>{labels.contact[locale]}</Link>}
           </div>
           {motto && <p lang="ta">{motto}</p>}
+          {process.env.NEXT_PUBLIC_SCHOOL_VISITS === "true" && <VisitCounter locale={locale} />}
           <p>© 2026 {schoolName.ms}. {t("Hak cipta terpelihara.", "அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.")}</p>
           {process.env.NEXT_PUBLIC_SCHOOL_ARTWORK === "true" && <Image src="/school-campus.png" alt="" width={544} height={115} unoptimized />}
         </div>

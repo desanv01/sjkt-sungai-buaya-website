@@ -11,7 +11,7 @@ export async function requireStaff() {
   const payload = await getPayload({ config })
   const { user } = await payload.auth({ headers: await headers() })
   const staff = staffScope(user)
-  if (!user || !staff) redirect('/admin/login')
+  if (!user || !staff) redirect('/staff/sign-in')
   return { payload, user, staff }
 }
 
