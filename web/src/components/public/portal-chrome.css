@@ -1,14 +1,14 @@
-.school-ui[data-theme] {
+.school-ui[lang][data-theme] {
   --bar:#22326e; --ink:#15124a; --head:#282768; --link:#105fec; --mist:#f6f8fb; --accent:#126bf3; --badge:#fff;
   --rule:#e2e6eb; --shadow:0 5px 17px #00000010;
   --brand:var(--bar); --brand-deep:var(--head); --highlight:var(--accent);
   --wash:var(--mist); --paper:white; --panel:white; --focus:var(--link); --light-ink:white; --muted:#526179;
   --portal-edge:max(40px, (100% - 1360px) / 2);
 }
-.school-ui[data-theme="navy"] {
+.school-ui[lang][data-theme="navy"] {
   --bar:#0a354e; --ink:#092e43; --head:#103853; --link:#00766e; --mist:#f0f7f7; --accent:#00877d;
 }
-.school-ui[data-theme="green"] {
+.school-ui[lang][data-theme="green"] {
   --bar:#0b4936; --ink:#103e30; --head:#154932; --link:#895a00; --mist:#f7f8f1; --accent:#efb93c; --badge:#202c1f;
 }
 .school-ui :is(.school-post-date,.school-breadcrumb,.school-list a,.school-news-copy time) { color:var(--link); }
@@ -171,7 +171,7 @@
   .school-ui .portal-logo b { font-size:9.8px; }
   .school-ui .portal-logo img { width:48px; }
 }
-.school-ui[data-access~=contrast] {
+.school-ui[lang][data-access~=contrast] {
   --ink:#000; --head:#000; --bar:#000; --link:#002996; --accent:#002996; --badge:white;
   --mist:#fff; --muted:#111; --rule:#333;
 }

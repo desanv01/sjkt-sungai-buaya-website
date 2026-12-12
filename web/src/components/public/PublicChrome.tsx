@@ -77,6 +77,15 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
   const id = useId();
   const alternate = query ? pathname + "?q=" + encodeURIComponent(query) : pathname;
   const t = (ms: string, ta: string) => locale === "ta" ? ta : ms;
+  function destination(items: PublicNavigationItem[], id: string, fallback: string): string | undefined {
+    for (const item of items) {
+      if (item.id === id || item.href === fallback) return item.href;
+      const nested = destination(item.children, id, fallback);
+      if (nested) return nested;
+    }
+  }
+  const contactPath = destination(navigation, "contact", "/direktori");
+  const associationPath = destination(navigation, "pibg", "/pibg");
   const href = (path: string) => localizedHref(path, locale);
 
   useEffect(() => {
@@ -151,9 +160,9 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
   const accessTitle = t("Kebolehcapaian", "அணுகல்தன்மை");
   const tools = <div className="portal-tools">
     <button type="button" aria-label={mapTitle} onClick={() => sitemap.current?.showModal()}><PortalIcon name="tree" size={20} /></button>
-    <Link href={href("/direktori")} onClick={dismiss} aria-label={t("Telefon Sekolah", "பள்ளித் தொலைபேசி")}><PortalIcon name="tel" size={20} /></Link>
+    {contactPath && <Link href={href(contactPath)} onClick={dismiss} aria-label={t("Telefon Sekolah", "பள்ளித் தொலைபேசி")}><PortalIcon name="tel" size={20} /></Link>}
     <button type="button" aria-label={faqTitle} onClick={() => faq.current?.showModal()}><PortalIcon name="chat" size={20} /></button>
-    <Link href={href("/direktori")} onClick={dismiss} aria-label={t("E-mel dan Hubungi Kami", "மின்னஞ்சல் மற்றும் தொடர்பு")}><PortalIcon name="mail" size={20} /></Link>
+    {contactPath && <Link href={href(contactPath)} onClick={dismiss} aria-label={t("E-mel dan Hubungi Kami", "மின்னஞ்சல் மற்றும் தொடர்பு")}><PortalIcon name="mail" size={20} /></Link>}
   </div>;
   const close = <form method="dialog"><button type="submit" aria-label={t("Tutup", "மூடு")}><PortalIcon name="close" /></button></form>;
   const address = process.env.NEXT_PUBLIC_SCHOOL_ADDRESS;
@@ -191,7 +200,7 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
             <button type="button" onClick={() => sitemap.current?.showModal()}>{mapTitle}</button>
             <button type="button" onClick={() => settings.current?.showModal()}>{privacy}</button>
             {siteLinks.activities && <Link href={href(siteLinks.activities)}>{t("Arkib", "பதிவுகள்")}</Link>}
-            <Link href={href("/direktori")}>{labels.contact[locale]}</Link>
+            {contactPath && <Link href={href(contactPath)}>{labels.contact[locale]}</Link>}
           </div>
           {motto && <p lang="ta">{motto}</p>}
           <p>© 2026 {schoolName.ms}. {t("Hak cipta terpelihara.", "அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.")}</p>
@@ -200,13 +209,13 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
         <div className="portal-resources">
           {siteLinks.calendar && <Link href={href(siteLinks.calendar)}>{t("Takwim Persekolahan", "பள்ளி நாட்காட்டி")}</Link>}
           {siteLinks.activities && <Link href={href(siteLinks.activities)}>{labels.archive[locale]}</Link>}
-          <Link href={href("/pibg")}>{t("PIBG", "பெ.ஆ.ச.")}</Link>
+          {associationPath && <Link href={href(associationPath)}>{t("PIBG", "பெ.ஆ.ச.")}</Link>}
           <Link href="/staff" prefetch={false}>{t("Portal Guru", "ஆசிரியர் தளம்")}</Link>
         </div>
         <div>
           <strong lang="ms">{schoolName.ms}</strong>
           {address && <p lang="ms"><PortalIcon name="pin" size={17} />{address}</p>}
-          <Link href={href("/direktori")}><PortalIcon name="tel" size={17} />{t("Direktori Sekolah", "பள்ளித் தொடர்பு")}</Link>
+          {contactPath && <Link href={href(contactPath)}><PortalIcon name="tel" size={17} />{t("Direktori Sekolah", "பள்ளித் தொடர்பு")}</Link>}
           <button type="button" onClick={() => root.current?.scrollIntoView({ block: "start" })}>
             {t("Kembali ke Atas", "மேலே செல்க")} <span aria-hidden="true">⌃</span>
           </button>
@@ -238,7 +247,7 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
         {close}<h2>{privacy}</h2>
         <p>{t("Pelayar anda menyimpan pilihan tema dan kebolehcapaian pada peranti ini. Pertanyaan carian dimasukkan dalam alamat halaman hasil carian.",
           "வண்ணத் தோற்றம் மற்றும் அணுகல்தன்மைத் தேர்வுகளை உங்களின் உலாவி இந்தச் சாதனத்தில் சேமிக்கிறது. தேடல் சொற்கள் முடிவுப் பக்கத்தின் முகவரியில் சேர்க்கப்படும்.")}</p>
-        <Link href={href("/direktori")} onClick={dismiss}>{labels.contact[locale]}</Link>
+        {contactPath && <Link href={href(contactPath)} onClick={dismiss}>{labels.contact[locale]}</Link>}
       </dialog>
     </div>
   );
