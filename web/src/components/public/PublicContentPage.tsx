@@ -3,6 +3,9 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatActivityDate, labels, localizedHref, type Locale, type Localized, type PublicSiteLinks } from "../../lib/public/content";
 import type { PublicNavigationItem } from "../../domain/public";
+import type { PublicEvent } from "../../domain/event";
+import { CalendarEventDetails } from "./CalendarEventDetails";
+import "./calendar.css";
 import type { ArchivePage } from "../../lib/public/published-archive";
 import { PublishedArchive } from "./PublishedArchive";
 import { PublicPage } from "./PublicPage";
@@ -20,12 +23,13 @@ type PublicContentPageProps = {
   motto?: string;
   query?: string;
   date?: string;
+  event?: PublicEvent;
   sections?: Localized[];
   archive?: ArchivePage;
 };
 
 export function PublicContentPage({
-  children, locale, schoolName, title, pathname, parent, navigation, siteLinks, motto, query, date, sections, archive,
+  children, locale, schoolName, title, pathname, parent, navigation, siteLinks, motto, query, date, event, sections, archive,
 }: PublicContentPageProps) {
   return (
     <PublicPage locale={locale} schoolName={schoolName} pathname={pathname} query={query} navigation={navigation} siteLinks={siteLinks} motto={motto}>
@@ -46,9 +50,10 @@ export function PublicContentPage({
         </div>
       </header>
       <div className="school-wrap school-inner-content">
-        {((date && !archive?.date) || sections?.length) ? (
+        {(event || (date && !archive?.date) || sections?.length) ? (
           <div className="school-inner-copy">
-            {date && !archive?.date && <time className="school-post-date" dateTime={date}>{formatActivityDate(date, locale)}</time>}
+            {event ? <CalendarEventDetails event={event} locale={locale} />
+              : date && !archive?.date && <time className="school-post-date" dateTime={date}>{formatActivityDate(date, locale)}</time>}
             {sections?.map((section, position) => <p key={position}><Words value={section} locale={locale} /></p>)}
           </div>
         ) : null}

@@ -17,6 +17,13 @@ export function managedSchoolPath(value: unknown): string | undefined {
   return normalized
 }
 
+export function schoolDraftPreviewPath(doc: Record<string, unknown>): string | undefined {
+  if (doc.kind === 'home') return '/'
+  const pathname = managedSchoolPath(doc.pathname)
+  if (!pathname || pathname === '/') return
+  if (doc.kind === 'profile' || doc.kind === 'event' || pathname === '/kalendar' || doc.archiveSourceId) return pathname
+}
+
 const validatePath: TextFieldValidation = (value) =>
   !value || isSchoolPath(value) ? true : 'Gunakan laluan laman web seperti /berita.'
 
@@ -40,6 +47,6 @@ export function pagePath(name: string, label: string): TextField {
   return { name, label, type: 'text', validate: validatePath, maxLength: 240 }
 }
 
-export function calendarDay(name: string, label: string): Field {
+export function calendarDay(name: string, label: string): TextField {
   return { name, label, type: 'text', validate: validateDay, maxLength: 10 }
 }

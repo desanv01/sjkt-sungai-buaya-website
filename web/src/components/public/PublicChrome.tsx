@@ -193,7 +193,7 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
             {siteLinks.activities && <Link href={href(siteLinks.activities)}>{t("Arkib", "பதிவுகள்")}</Link>}
             <Link href={href("/direktori")}>{labels.contact[locale]}</Link>
           </div>
-          {motto && <p lang="ms">{motto}</p>}
+          {motto && <p lang="ta">{motto}</p>}
           <p>© 2026 {schoolName.ms}. {t("Hak cipta terpelihara.", "அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.")}</p>
           {process.env.NEXT_PUBLIC_SCHOOL_ARTWORK === "true" && <Image src="/school-campus.png" alt="" width={544} height={115} unoptimized />}
         </div>
