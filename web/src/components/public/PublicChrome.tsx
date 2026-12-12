@@ -88,6 +88,14 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
   const associationPath = destination(navigation, "pibg", "/pibg");
   const href = (path: string) => localizedHref(path, locale);
 
+  // The shared App Router layout survives in-place language switches.
+  useEffect(() => {
+    const html = document.documentElement;
+    const previous = html.lang;
+    html.lang = locale;
+    return () => { html.lang = previous; };
+  }, [locale]);
+
   useEffect(() => {
     const shell = root.current;
     function outside(event: Event) {
