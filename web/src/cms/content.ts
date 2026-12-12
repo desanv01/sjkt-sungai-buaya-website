@@ -42,7 +42,14 @@ export const SchoolContent: CollectionConfig = {
         if (create.data?.kind === 'event') req.context.schoolReleaseWrite = !create.draft
       }
       if (operation === 'update') {
-        const update = args as { id?: unknown; data?: { _status?: string }; draft?: boolean }
+        const update = args as {
+          id?: unknown
+          data?: { _status?: string; home?: { activity?: { photos?: unknown; hideMountedPhotos?: unknown } } }
+          draft?: boolean
+        }
+        const activity = update.data?.home?.activity
+        req.context.schoolClearingHomeActivityPhotos = Array.isArray(activity?.photos) && activity.photos.length === 0 &&
+          typeof activity.hideMountedPhotos !== 'boolean'
         const id = relationshipId(update.id)
         if (id === undefined && !overrideAccess) throw new Forbidden()
         if (id !== undefined) {
@@ -56,6 +63,7 @@ export const SchoolContent: CollectionConfig = {
         }
       }
       if (operation === 'restoreVersion') {
+        req.context.schoolClearingHomeActivityPhotos = false
         req.context.schoolReleaseWrite = (args as { draft?: boolean }).draft !== true
         const versionId = relationshipId((args as { id?: unknown }).id)
         if (versionId === undefined) throw new Forbidden()
@@ -95,6 +103,14 @@ export const SchoolContent: CollectionConfig = {
       }
       const staff = staffScope(req.user)
       if (staff?.role === 'contributor' && data._status !== 'draft') throw new Forbidden()
+      const activity = data.home?.activity
+      const previousActivity = originalDoc?.home?.activity
+      if (staff && operation === 'update' && (data.kind ?? originalDoc?.kind) === 'home' &&
+          req.context.schoolClearingHomeActivityPhotos === true &&
+          Array.isArray(previousActivity?.photos) && previousActivity.photos.length > 0 &&
+          Array.isArray(activity?.photos) && activity.photos.length === 0) {
+        activity.hideMountedPhotos = true
+      }
       if (operation === 'update') data.author = originalDoc.author
       else if (staff) data.author = staff.id
       return data
@@ -176,6 +192,11 @@ export const SchoolContent: CollectionConfig = {
             calendarDay('date', 'Tarikh'),
             pagePath('href', 'Pautan'),
             { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, hasMany: true },
+            {
+              name: 'hideMountedPhotos', type: 'checkbox', defaultValue: false,
+              label: 'Sembunyikan gambar aktiviti lalai',
+              admin: { description: 'Apabila tiada gambar pilihan yang boleh dipaparkan, kosongkan galeri laman utama.' },
+            },
           ],
         },
       ],

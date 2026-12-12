@@ -17,11 +17,7 @@ export function managedSchoolPath(value: unknown): string | undefined {
   return normalized
 }
 
-export function schoolDraftPreviewPath(doc: {
-  kind?: unknown
-  pathname?: unknown
-  archiveSourceId?: unknown
-}): string | undefined {
+export function schoolDraftPreviewPath(doc: Record<string, unknown>): string | undefined {
   if (doc.kind === 'home') return '/'
   const pathname = managedSchoolPath(doc.pathname)
   if (!pathname || pathname === '/') return
