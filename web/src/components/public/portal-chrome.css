@@ -1,0 +1,184 @@
+.school-ui[data-theme] {
+  --bar:#22326e; --ink:#15124a; --head:#282768; --link:#105fec; --mist:#f6f8fb; --accent:#126bf3; --badge:#fff;
+  --rule:#e2e6eb; --shadow:0 5px 17px #00000010;
+  --brand:var(--bar); --brand-deep:var(--head); --highlight:var(--accent);
+  --wash:var(--mist); --paper:white; --panel:white; --focus:var(--link); --light-ink:white; --muted:#526179;
+  --portal-edge:max(40px, (100% - 1360px) / 2);
+}
+.school-ui[data-theme="navy"] {
+  --bar:#0a354e; --ink:#092e43; --head:#103853; --link:#00766e; --mist:#f0f7f7; --accent:#00877d;
+}
+.school-ui[data-theme="green"] {
+  --bar:#0b4936; --ink:#103e30; --head:#154932; --link:#895a00; --mist:#f7f8f1; --accent:#efb93c; --badge:#202c1f;
+}
+.school-ui :is(.school-post-date,.school-breadcrumb,.school-list a,.school-news-copy time) { color:var(--link); }
+.school-ui .school-button { background:var(--link); border-color:var(--link); color:white; }
+
+.school-ui :is(.portal-bar,.portal-mast,.portal-dialog,.portal-footer) { font-size:15px; line-height:1.5; }
+.school-ui :is(.portal-bar,.portal-mast,.portal-dialog,.portal-footer) :where(button,input) {
+  background:none; border:0; padding:0; margin:0; color:inherit; font:inherit; text-align:start;
+}
+.school-ui :is(.portal-bar,.portal-mast,.portal-dialog,.portal-footer) a { text-decoration:none; }
+.school-ui :is(.portal-bar,.portal-footer) :focus-visible { outline-color:white; }
+.school-ui :is(.portal-bar,.portal-mast,.portal-dialog,.portal-footer) svg { flex:none; }
+.school-ui :is(.portal-bar,.portal-mast,.portal-tools,.portal-prefs,.portal-search,.portal-logo,.portal-legal),
+.school-ui .portal-menu summary, .school-ui .portal-tools > *, .school-ui .portal-search button,
+.school-ui :is(.portal-mast,.portal-dialog) nav :is(summary,a) {
+  display:flex; align-items:center;
+}
+.school-ui .portal-menu summary { list-style:none; }
+.school-ui .portal-menu summary::-webkit-details-marker { display:none; }
+.school-ui .portal-menu[open] > summary > svg:last-child { transform:rotate(180deg); }
+.school-ui :is(.portal-bar,.portal-mast,.portal-footer) { padding-inline:var(--portal-edge); }
+.school-ui .portal-bar { position:relative; z-index:6; min-height:52px; color:white; background:var(--bar); gap:20px; }
+.school-ui .portal-tools { margin-right:auto; }
+.school-ui .portal-tools > * { min-width:44px; min-height:44px; justify-content:center; }
+.school-ui .portal-bar .portal-tools > * { min-height:32px; min-width:0; padding-right:15px; margin-right:14px; }
+.school-ui .portal-bar .portal-tools > :not(:last-child) { border-right:1px solid #ffffff35; }
+.school-ui .portal-prefs { gap:20px; font-size:13px; font-weight:600; }
+.school-ui .portal-prefs details { position:relative; }
+.school-ui .portal-prefs summary { gap:7px; min-height:36px; }
+.school-ui .portal-prefs details > div {
+  position:absolute; right:0; width:max-content; min-width:150px; max-width:100vw;
+  padding:5px; background:white; color:var(--ink); box-shadow:var(--shadow); border-radius:7px; border:1px solid var(--rule);
+}
+.school-ui .portal-prefs :is(button,a), .school-ui .portal-dialog > button {
+  display:flex; width:100%; min-height:40px; padding:8px 12px; font-size:14px; align-items:center; gap:10px;
+}
+.school-ui .portal-prefs :is(button,a):is(:hover,[aria-pressed=true],[aria-current]),
+.school-ui .portal-dialog > button:is(:hover,[aria-pressed=true]) { background:var(--mist); color:var(--link); }
+.school-ui .portal-prefs button::before { content:""; flex:none; width:17px; height:17px; border-radius:50%; background:linear-gradient(120deg,#22326e 55%,#126bf3 55%); }
+.school-ui .portal-prefs [data-palette=navy]::before { background:linear-gradient(120deg,#0a354e 55%,#00877d 55%); }
+.school-ui .portal-prefs [data-palette=green]::before { background:linear-gradient(120deg,#0b4936 55%,#efb93c 55%); }
+.school-ui :is(.portal-prefs,.portal-dialog) button[aria-pressed=true]::after { content:"✓"; margin-left:auto; }
+.school-ui .portal-search { background:#ffffff1c; border-radius:22px; width:240px; padding-right:15px; font-size:14px; }
+.school-ui .portal-search button { justify-content:center; width:44px; height:32px; flex:none; }
+.school-ui .portal-search input { width:100%; min-width:0; min-height:32px; }
+.school-ui .portal-search input::placeholder { color:inherit; opacity:.9; }
+
+.school-ui .portal-mast {
+  min-height:105px; justify-content:space-between; position:relative; z-index:5;
+  box-shadow:0 2px 4px #12153648; background:white; gap:20px;
+}
+.school-ui .portal-logo { gap:15px; flex:none; color:#131423; font-size:13px; }
+.school-ui .portal-logo img { width:82px; height:77px; object-fit:contain; }
+.school-ui .portal-logo strong { display:block; font-weight:800; font-size:20px; letter-spacing:-.35px; line-height:1.38; text-transform:uppercase; }
+.school-ui .portal-logo b { display:block; color:var(--head); font-size:14px; line-height:1.6; }
+.school-ui :is(.portal-mast,.portal-dialog) nav ul { list-style:none; padding:0; }
+.school-ui .portal-mast nav > ul { display:flex; flex-wrap:wrap; justify-content:flex-end; gap:0 24px; }
+.school-ui :is(.portal-mast,.portal-dialog) nav :is(summary,a) { min-height:44px; gap:9px; font-weight:800; }
+.school-ui :is(.portal-mast,.portal-dialog) nav :is(a:hover,[aria-current],[data-active],summary:hover,details[open] > summary) { color:var(--link); }
+.school-ui .portal-mast nav > ul > li > details > ul {
+  position:absolute; top:calc(100% - 32px); right:var(--portal-edge);
+  display:grid; grid-template-columns:repeat(4,minmax(110px,170px)); gap:7px 25px; max-width:90%;
+  padding:26px 32px; color:#475371; background:white; box-shadow:0 6px 24px #15124a24;
+}
+.school-ui :is(.portal-mast,.portal-dialog) nav ul ul :is(a,summary) { font-size:14px; min-height:34px; font-weight:500; }
+.school-ui .portal-mast .portal-hamb { display:none; }
+.school-ui .portal-mast .portal-access {
+  position:fixed; left:0; bottom:max(32px,env(safe-area-inset-bottom)); width:44px; height:44px; display:grid; place-items:center;
+  color:white; background:var(--head); border-radius:0 6px 6px 0; box-shadow:0 1px 6px #0004;
+}
+.school-ui .portal-dialog {
+  width:min(480px,95%); max-width:100%; max-height:92dvh; padding:28px; border:none; border-radius:14px;
+  color:var(--ink); background:white; overscroll-behavior:contain; box-shadow:var(--shadow);
+}
+.school-ui .portal-dialog::backdrop { background:#13142355; }
+.school-ui .portal-dialog h2 { color:var(--head); line-height:1.5; font-size:20px; margin-bottom:20px; }
+.school-ui .portal-dialog h3 { margin-block:18px 5px; font-size:16px; }
+.school-ui .portal-dialog > p { margin-bottom:14px; }
+.school-ui .portal-dialog p a, .school-ui .portal-dialog > a { text-decoration:underline; }
+.school-ui .portal-dialog form[method=dialog] button { display:grid; place-items:center; width:44px; height:44px; margin:-12px -12px 0 auto; }
+.school-ui .portal-drawer {
+  position:fixed; inset:0 0 0 auto; margin:0; width:min(300px,100%); height:100%; max-height:100%; border-radius:0; padding:24px 25px;
+}
+.school-ui .portal-drawer nav > ul > li > :is(a,details > summary) { text-transform:uppercase; font-size:16px; gap:12px; }
+.school-ui .portal-dialog nav summary svg:last-child { margin-left:auto; }
+.school-ui .portal-dialog nav ul ul { padding-left:30px; color:#48536c; }
+.school-ui .portal-drawer .portal-search { margin:14px 0; width:100%; min-height:44px; background:var(--mist); }
+.school-ui .portal-drawer .portal-prefs { align-items:flex-start; gap:8px; flex-wrap:wrap; }
+.school-ui .portal-drawer .portal-prefs details > div { position:static; max-width:100%; }
+.school-ui .portal-drawer .portal-tools { border-top:1px solid var(--rule); margin-top:12px; padding-top:8px; }
+.school-ui .portal-drawer[open] { animation:portal-drawer-in .24s ease-out; }
+@keyframes portal-drawer-in { from { transform:translateX(100%); } }
+
+.school-ui .portal-footer {
+  background:var(--bar); color:white; padding-block:40px; display:grid;
+  grid-template-columns:2fr 1fr 1fr; font-size:14px; line-height:1.6;
+}
+.school-ui .portal-footer > div { min-width:0; padding-right:40px; }
+.school-ui .portal-footer > div + div { border-left:1px solid #ffffff45; padding-left:40px; }
+.school-ui .portal-footer > div:last-child { padding-right:0; }
+.school-ui .portal-footer p { margin-block:14px; }
+.school-ui .portal-footer img { width:85%; height:115px; object-fit:cover; object-position:bottom left; filter:invert(1); mix-blend-mode:screen; opacity:.67; }
+.school-ui .portal-legal { flex-wrap:wrap; gap:10px 0; font-weight:800; }
+.school-ui .portal-legal > * + * { padding-left:15px; margin-left:15px; border-left:1px solid #ffffff45; }
+.school-ui .portal-resources a { display:block; padding:12px 0; }
+.school-ui .portal-resources a + a { border-top:1px solid #ffffff45; }
+.school-ui .portal-footer > div:last-child :is(a,p,button) { display:flex; gap:12px; align-items:baseline; margin-top:14px; }
+.school-ui .portal-footer :is(a,button):hover { text-decoration:underline; }
+.school-ui .portal-footer > div:last-child svg { align-self:flex-start; margin-top:3px; }
+
+.school-ui:lang(ta) .portal-mast nav > ul { gap:0 16px; }
+.school-ui:lang(ta) .portal-mast nav :is(summary,a) { font-size:14px; gap:6px; }
+@container school (width < 1366px) {
+  .school-ui:lang(ta) .portal-mast nav :is(summary,a) { font-size:13px; gap:4px; }
+  .school-ui:lang(ta) .portal-mast nav > ul { gap:0 12px; }
+  .school-ui .portal-mast nav > ul { gap:0 13px; }
+  .school-ui .portal-mast nav :is(summary,a) { gap:5px; font-size:14px; }
+  .school-ui .portal-mast nav svg { width:16px; }
+  .school-ui:lang(ta) .portal-mast nav svg:first-child { display:none; }
+}
+@container school (1100px <= width < 1200px) {
+  .school-ui:lang(ta) .portal-logo { gap:8px; }
+  .school-ui:lang(ta) .portal-logo img { width:64px; }
+  .school-ui:lang(ta) .portal-logo strong { font-size:17px; }
+  .school-ui:lang(ta) .portal-logo b { font-size:12px; }
+  .school-ui:lang(ta) .portal-mast nav > ul { gap:0 10px; }
+}
+@container school (width < 1100px) {
+  .school-ui .portal-bar, .school-ui .portal-mast nav { display:none; }
+  .school-ui .portal-mast { position:sticky; top:0; min-height:75px; gap:4px; }
+  .school-ui .portal-logo { font-size:10px; gap:9px; flex:1; min-width:0; }
+  .school-ui .portal-logo img { width:56px; height:53px; }
+  .school-ui .portal-logo strong { font-size:15px; }
+  .school-ui .portal-logo b { font-size:10.5px; }
+  .school-ui .portal-mast .portal-hamb, .school-ui .portal-mast .portal-access {
+    position:static; display:grid; flex:none; place-items:center; width:44px; height:44px;
+    border-radius:50%; color:var(--head); box-shadow:none;
+  }
+  .school-ui .portal-mast .portal-access { background:var(--mist); }
+  .school-ui .portal-mast .portal-access svg { width:24px; }
+  .school-ui main, .school-ui main :focus-visible { scroll-margin-top:88px; }
+}
+@container school (width < 960px) {
+  .school-ui .portal-mast { padding-inline:30px; }
+  .school-ui .portal-footer { display:block; padding:30px; }
+  .school-ui .portal-footer > div, .school-ui .portal-footer > div + div { padding:0; border:0; }
+  .school-ui .portal-footer > div + div { margin-top:22px; }
+  .school-ui .portal-footer img { max-width:520px; }
+}
+@container school (width < 640px) {
+  .school-ui .portal-mast { padding-inline:15px; }
+  .school-ui .portal-footer { padding-inline:24px; }
+  .school-ui .portal-footer img { width:100%; height:70px; }
+  .school-ui .portal-legal { font-size:12px; }
+  .school-ui .portal-legal > * + * { padding-left:8px; margin-left:8px; }
+}
+@container school (width < 380px) {
+  .school-ui .portal-logo { gap:6px; }
+  .school-ui .portal-logo strong { font-size:14px; }
+  .school-ui .portal-logo b { font-size:9.8px; }
+  .school-ui .portal-logo img { width:48px; }
+}
+.school-ui[data-access~=contrast] {
+  --ink:#000; --head:#000; --bar:#000; --link:#002996; --accent:#002996; --badge:white;
+  --mist:#fff; --muted:#111; --rule:#333;
+}
+.school-ui[data-access~=large] :is(main,.portal-dialog,.portal-footer) { zoom:1.2; }
+.school-ui[data-access~=quiet] *, .school-ui[data-access~=quiet] *::before, .school-ui[data-access~=quiet] *::after {
+  animation:none !important; transition:none !important; scroll-behavior:auto !important;
+}
+@media (prefers-reduced-motion:reduce) {
+  .school-ui .portal-drawer[open] { animation:none; }
+}

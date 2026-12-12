@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { NoticeRows } from "../../../components/public/PublicHome";
 import { Words } from "../../../components/public/PublicChrome";
+import { SchoolAlbums } from "../../../components/public/SchoolAlbums";
 import { PublicContentPage } from "../../../components/public/PublicContentPage";
 import { StaffProfileDetails, StaffProfileDirectory } from "../../../components/public/StaffProfiles";
 import { orderListedProfiles } from "../../../domain/profile";
@@ -19,7 +20,7 @@ import { indexActivity, archiveIndex, ecosystemLinks, findPublicPage, publicBrea
 
 type RouteProps = {
   params: Promise<{ segments: string[] }>;
-  searchParams: Promise<{ lang?: string | string[]; q?: string | string[]; tahun?: string | string[] }>;
+  searchParams: Promise<{ lang?: string | string[]; q?: string | string[]; tahun?: string | string[]; album?: string | string[] }>;
 };
 
 export async function generateMetadata({ params, searchParams }: RouteProps): Promise<Metadata> {
@@ -155,6 +156,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
       sections={release?.sections}
       archive={migrated}
     >
+        {kind === "gallery" && <SchoolAlbums pages={archive} locale={locale} album={typeof filters.album === "string" ? filters.album : ""} query={query} year={typeof filters.tahun === "string" ? filters.tahun : ""} />}
         {kind === "search" && <SearchResults query={query} locale={locale} archive={archive} states={states} home={home} />}
         {kind === "notices" && (
           <>

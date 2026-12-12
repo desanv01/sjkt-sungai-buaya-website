@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
+import { portalStories } from "../../lib/public/albums";
 import { PublicHome } from "../../components/public/PublicHome";
 import { defaultPublicNavigation } from "../../lib/public/content";
 import { readPublishedHome } from "../../lib/public/published-home";
 import { readPublishedArchive } from "../../lib/public/published-archive";
-import { availableHref, availableHome, availableSiteLinks, contentLocale, effectiveHome, releasedContent } from "../../lib/public/release-routing";
+import { availableHref, availableHome, availableSiteLinks, contentLocale, effectiveArchive, effectiveHome, releasedContent } from "../../lib/public/release-routing";
 import { readReleaseIndex } from "../../lib/public/read-release-index";
 import { nonIndexable, publicIndexingOrigin, publicPageMetadata } from "../../lib/public/public-metadata";
 
@@ -32,5 +33,5 @@ export default async function HomePage({ searchParams }: HomeProps) {
   const data = availableHome(states, home, defaultPublicNavigation);
   const archive = release ? release.archive ?? null : baseline?.pages.find(({ pathname }) => pathname === "/") ?? null;
   const featuredHref = availableHref(states, data.activity.href) ?? null;
-  return <PublicHome data={data} motto={mounted.motto} locale={locale} archive={archive} featuredHref={featuredHref} siteLinks={availableSiteLinks(states)} />;
+  return <PublicHome stories={portalStories(effectiveArchive(states, baseline?.pages ?? []), states, locale)} data={data} motto={mounted.motto} locale={locale} archive={archive} featuredHref={featuredHref} siteLinks={availableSiteLinks(states)} />;
 }

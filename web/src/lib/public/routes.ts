@@ -24,6 +24,7 @@ export const ecosystemLinks = [
 ];
 
 export const sectionPages = {
+  galeri: { title: labels.gallery, kind: "gallery" },
   sejarah: { title: labels.history, kind: "history" },
   "e-perkhidmatan": { title: labels.services, kind: "services" },
   kalendar: { title: labels.calendar, kind: "notices" },

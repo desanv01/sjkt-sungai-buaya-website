@@ -90,7 +90,7 @@ export function contentLocale(lang: string | string[] | undefined): Locale {
   return lang === "ta" ? "ta" : "ms";
 }
 
-const reservedSchoolPrefixes = new Set(["carian", "utama", "takwim", "hubungi", "admin", "staff", "api", "school-media"]);
+const reservedSchoolPrefixes = new Set(["carian", "galeri", "utama", "takwim", "hubungi", "admin", "staff", "api", "school-media"]);
 
 export function isPublicContentPath(pathname: string) {
   return /^\/(?:[a-z0-9]+(?:-[a-z0-9]+)*(?:\/[a-z0-9]+(?:-[a-z0-9]+)*)*)?$/u.test(pathname)

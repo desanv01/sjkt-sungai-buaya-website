@@ -7,7 +7,7 @@ export function isSchoolPath(value: unknown): value is string {
 }
 
 const managedPrefixes = new Set([
-  'carian', 'utama', 'takwim', 'hubungi', 'admin', 'staff', 'api', 'school-media',
+  'carian', 'galeri', 'utama', 'takwim', 'hubungi', 'admin', 'staff', 'api', 'school-media',
 ])
 
 export function managedSchoolPath(value: unknown): string | undefined {

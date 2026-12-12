@@ -6,6 +6,7 @@ import { projectPublicContent, readSchoolPublicSnapshot } from '@/cms/published'
 import { requireSchoolDraft } from '@/cms/session'
 import { Words } from '@/components/public/PublicChrome'
 import { PublicContentPage } from '@/components/public/PublicContentPage'
+import { portalStories } from '@/lib/public/albums'
 import { PublicHome } from '@/components/public/PublicHome'
 import { StaffProfileDetails } from '@/components/public/StaffProfiles'
 import { releasedProfileUpdates } from '@/domain/profile'
@@ -38,6 +39,7 @@ export default async function PreviewDocument({
     const archive = draftArchive ?? releasedHome?.archive ?? baseline?.pages.find((page) => page.pathname === '/') ?? null
     return (
       <PublicHome
+        stories={portalStories(effectiveArchive(releases, baseline?.pages ?? []), releases, locale)}
         data={data}
         motto={mounted.motto}
         locale={locale}
