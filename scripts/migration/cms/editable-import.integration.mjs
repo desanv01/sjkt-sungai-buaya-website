@@ -283,7 +283,9 @@ try {
   })
   await ok(await command('unpublish', publisherToken), 'Withdraw release')
   assert.deepEqual((await routes()).get(activityPath), { state: 'withdrawn' })
-  await ok(await command('restore', publisherToken, { restoreVersion: release.id }), 'Restore release')
+  await ok(await command('restore', publisherToken, { restoreVersion: release.id }), 'Restore release as draft')
+  assert.deepEqual((await routes()).get(activityPath), { state: 'withdrawn' })
+  await ok(await command('publish', publisherToken), 'Publish reviewed restoration')
   assert.deepEqual((await routes()).get(activityPath), published)
   console.log('Synthetic CMS passed mounted homepage inheritance and removal, guarded adoption, transaction rollback, replay, caption publication, staff block and photo order, source conflict, withdrawal, and restore.')
 } finally {

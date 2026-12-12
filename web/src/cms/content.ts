@@ -1,3 +1,4 @@
+import { sql } from '@payloadcms/db-postgres'
 import { APIError, Forbidden, type CollectionConfig } from 'payload'
 import {
   CONTENT, MEDIA, STAFF, canCreateDraft, ownerOnly, protectContentOperation,
@@ -8,7 +9,7 @@ import { archiveFields, protectArchiveLayout } from './archive-fields'
 import { auditEditorialChange, workflowAuditAction } from './audit'
 import { calendarDay, localized, managedSchoolPath, pagePath, schoolDraftPreviewPath } from './fields'
 import { currentPublicPath, recordPublicationTransition, withdrawDeletedPublication } from './withdrawals'
-import { editorialEndpoints, lockEditorialRecord } from './workflow'
+import { editorialEndpoints, editorialTransaction, lockEditorialRecord } from './workflow'
 import { eventField } from './event-fields'
 import { projectEvent } from './event-projection'
 import { profileField } from './profile-fields'
@@ -88,7 +89,18 @@ export const SchoolContent: CollectionConfig = {
       }
       return args
     }],
-    afterChange: [recordPublicationTransition, auditEditorialChange],
+    afterChange: [async ({ doc, operation, req }) => {
+      const creator = staffScope(req.user)
+      if (operation !== 'create' || !creator || creator.role === 'owner') return doc
+      const transaction = await editorialTransaction(req)
+      await transaction.execute(sql`
+        INSERT INTO school_staff_rels ("order", parent_id, path, school_content_id)
+        SELECT coalesce(max("order"), 0) + 1, ${creator.id}, 'assignedRecords', ${doc.id}
+        FROM school_staff_rels
+        WHERE parent_id = ${creator.id} AND path = 'assignedRecords'
+      `)
+      return doc
+    }, recordPublicationTransition, auditEditorialChange],
     beforeDelete: [async ({ id: rawId, req }) => {
       const id = relationshipId(rawId)
       if (id !== undefined) await lockEditorialRecord(req, id)
@@ -178,6 +190,8 @@ export const SchoolContent: CollectionConfig = {
       name: 'sections', type: 'array', label: 'Bahagian halaman',
       fields: [
         localized('text', 'Teks', true, true),
+        { name: 'layout', type: 'text', maxLength: 20 },
+        { name: 'destination', type: 'text', maxLength: 512 },
         { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, filterOptions: privateMediaImages, hasMany: true },
       ],
     },

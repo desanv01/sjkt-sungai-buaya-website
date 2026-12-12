@@ -7,6 +7,11 @@ import * as migration_20261211_083000_school_calendar from './20261211_083000_sc
 import * as migration_20261211_090000_home_activity_photo_inheritance from './20261211_090000_home_activity_photo_inheritance';
 import * as migration_20261212_100000_home_notice_inheritance from './20261212_100000_home_notice_inheritance';
 import * as migration_20261212_110000_owner_site_links from './20261212_110000_owner_site_links';
+import * as migration_20261212_114000_section_layout from './20261212_114000_section_layout';
+import * as migration_20261212_120000_pending_staff_uploads from './20261212_120000_pending_staff_uploads';
+import * as migration_20261212_140000_staff_google_identity from './20261212_140000_staff_google_identity';
+import * as migration_20261212_160000_visit_counter from './20261212_160000_visit_counter';
+import * as migration_20261212_170000_staff_revocation from './20261212_170000_staff_revocation';
 
 export const migrations = [
   {
@@ -53,5 +58,30 @@ export const migrations = [
     up: migration_20261212_110000_owner_site_links.up,
     down: migration_20261212_110000_owner_site_links.down,
     name: '20261212_110000_owner_site_links',
+  },
+  {
+    up: migration_20261212_114000_section_layout.up,
+    down: migration_20261212_114000_section_layout.down,
+    name: '20261212_114000_section_layout',
+  },
+  {
+    up: migration_20261212_120000_pending_staff_uploads.up,
+    down: migration_20261212_120000_pending_staff_uploads.down,
+    name: '20261212_120000_pending_staff_uploads',
+  },
+  {
+    up: migration_20261212_140000_staff_google_identity.up,
+    down: migration_20261212_140000_staff_google_identity.down,
+    name: '20261212_140000_staff_google_identity',
+  },
+  {
+    up: migration_20261212_160000_visit_counter.up,
+    down: migration_20261212_160000_visit_counter.down,
+    name: '20261212_160000_visit_counter',
+  },
+  {
+    up: migration_20261212_170000_staff_revocation.up,
+    down: migration_20261212_170000_staff_revocation.down,
+    name: '20261212_170000_staff_revocation',
   },
 ];

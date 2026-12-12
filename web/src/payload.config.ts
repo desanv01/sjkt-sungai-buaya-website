@@ -55,6 +55,7 @@ export default buildConfig({
   secret: settings.secret,
   sharp,
   typescript: {
+    autoGenerate: false,
     outputFile: resolve(configDirectory, 'payload-types.ts'),
   },
 })

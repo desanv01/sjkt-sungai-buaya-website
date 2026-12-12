@@ -6,7 +6,7 @@ Publication, withdrawal, the public revision counter and the resulting schedule 
 
 ## Runtime setup
 
-Apply the existing migrations, including 20261211_073000_publication_schedules, before enabling SCHOOL_PUBLICATION_SCHEDULING=true. Set the flag on the always-on Node server and restart it. The runner checks due actions at startup and every five seconds. Persisted schedules remain eligible after a restart. Public snapshots and archive media checks also process due actions before reading release visibility.
+Apply the existing migrations, including 20261211_073000_publication_schedules, before enabling SCHOOL_PUBLICATION_SCHEDULING=true. Set the flag on the always-on Node server and restart it. On an always-on Node server, the runner checks due actions at startup and every five seconds. For Vercel Preview, see the [private pilot maintenance procedure](private-pilot.md). Persisted schedules remain eligible after a restart. Public snapshots and archive media checks also process due actions before reading release visibility.
 
 ## Verification
 

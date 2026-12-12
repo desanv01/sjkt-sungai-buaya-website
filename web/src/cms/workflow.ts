@@ -7,13 +7,18 @@ import { workflowAuditAction } from './audit'
 const actions = ['save', 'request-review', 'publish', 'unpublish', 'restore'] as const
 type WorkflowAction = typeof actions[number]
 
-async function lock(req: PayloadRequest, namespace: number, id: number) {
+export async function editorialTransaction(req: PayloadRequest) {
   const connection = req.payload.db as typeof req.payload.db & {
     sessions: Record<string, { db: { execute: (statement: ReturnType<typeof sql>) => Promise<unknown> } }>
   }
   const key = await req.transactionID
   const transaction = key != null ? connection.sessions?.[key]?.db : undefined
   if (!transaction) throw new APIError('The editorial transaction could not start.', 503)
+  return transaction
+}
+
+async function lock(req: PayloadRequest, namespace: number, id: number) {
+  const transaction = await editorialTransaction(req)
   await transaction.execute(sql`select pg_advisory_xact_lock(${namespace}::integer, ${id}::integer)`)
 }
 
@@ -105,7 +110,30 @@ export async function runEditorialWorkflow(
         collection: CONTENT, id: String(restoreVersion), req, overrideAccess: false, depth: 0,
       })
       if (relationshipId(version.parent) !== id) throw new NotFound()
-      await req.payload.restoreVersion({ collection: CONTENT, id: String(restoreVersion), req, overrideAccess: false })
+      // Restore editable content through an ordinary draft update. The local restore
+      // helper drops the draft flag. A publisher may not replace an owner-managed
+      // path, source attachment, author or grant with an older value.
+      const source = version.version as Record<string, unknown>
+      if (source.kind !== doc.kind) throw new APIError('The page type has changed.', 409)
+      const restoredFields = Object.fromEntries(
+        ['name', 'title', 'date', 'sections', 'home', 'event', 'profile']
+          .filter(field => Object.hasOwn(source, field)).map(field => [field, source[field]]),
+      )
+      if (doc.archiveSourceId && source.archiveSourceId === doc.archiveSourceId) {
+        const values = new Map<string, string>()
+        if (Array.isArray(source.archiveEdits)) {
+          for (const row of source.archiveEdits) if (typeof row?.sourceKey === 'string' && typeof row.value === 'string') {
+            values.set(row.sourceKey, row.value)
+          }
+        }
+        restoredFields.archiveEdits = doc.archiveEdits?.map(row =>
+          row.sourceKey && values.has(row.sourceKey) ? { ...row, value: values.get(row.sourceKey) } : row)
+      }
+      const restored = await req.payload.update({
+        collection: CONTENT, id, req, overrideAccess: false, draft: true, depth: 0, overrideLock: false,
+        data: { ...restoredFields, review: 'working', _status: 'draft' },
+      })
+      if (restored._status !== 'draft') throw new APIError('A private restore is required.', 409)
     } else {
       const draft = action === 'save' || action === 'request-review'
       await req.payload.update({

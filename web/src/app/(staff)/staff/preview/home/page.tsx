@@ -2,6 +2,8 @@ import { notFound, redirect } from 'next/navigation'
 import { CONTENT } from '@/cms/access'
 import { requireStaff } from '@/cms/session'
 
+export const metadata = { title: 'Pratonton halaman utama' }
+
 export const dynamic = 'force-dynamic'
 
 export default async function LatestHomePreview() {

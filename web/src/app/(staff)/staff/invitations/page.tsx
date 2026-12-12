@@ -1,3 +1,5 @@
+import { GoogleInvite } from './GoogleInvite'
+import { isStaffGoogleEnabled } from '@/cms/google-auth-config'
 import Link from 'next/link'
 import { notFound, redirect } from 'next/navigation'
 import { STAFF, relationshipId } from '@/cms/access'
@@ -6,9 +8,12 @@ import { inviteStaff, sendStaffInvitation } from '@/cms/staff-recovery'
 import { StaffHeader } from '@/components/staff/StaffHeader'
 import '@/components/staff/staff.css'
 
+export const metadata = { title: 'Akses guru' }
+
 export const dynamic = 'force-dynamic'
 
 const resultMessages: Record<string, string> = {
+  code: 'Akaun disediakan. Jana kod jemputan untuk penerima di bawah.',
   sent: 'Pautan jemputan telah dihantar.',
   pending: 'Akaun sedang menunggu pengaktifan. E-mel belum dihantar. Cuba hantar semula.',
   invalid: 'Semak nama, e-mel dan peranan kakitangan.',
@@ -47,6 +52,7 @@ async function createInvitation(fields: FormData) {
 async function retryInvitation(fields: FormData) {
   'use server'
   const { payload, user } = await requireOwner()
+  if (isStaffGoogleEnabled()) notFound()
   const id = relationshipId(fields.get('id'))
   if (id === undefined) redirect('/staff/invitations?result=invalid')
 
@@ -65,6 +71,7 @@ export default async function StaffInvitations({
   searchParams: Promise<{ result?: string | string[] }>
 }) {
   const { payload, user } = await requireOwner()
+  const google = isStaffGoogleEnabled()
   const { result } = await searchParams
   const { docs } = await payload.find({
     collection: STAFF,
@@ -90,7 +97,7 @@ export default async function StaffInvitations({
             <option value="contributor">Penyumbang</option>
             <option value="publisher">Penerbit</option>
           </select></label></p>
-          <button type="submit">Hantar jemputan</button>
+          <button type="submit">{google ? 'Sediakan jemputan' : 'Hantar jemputan'}</button>
         </form>
         <h2>Menunggu pengaktifan</h2>
         {docs.length ? (
@@ -98,10 +105,10 @@ export default async function StaffInvitations({
             {docs.map((account) => (
               <li key={account.id}>
                 <span>{typeof account.email === 'string' ? account.email : 'E-mel tidak tersedia'}</span>
-                <form action={retryInvitation}>
+                {google ? <GoogleInvite staffId={Number(account.id)} /> : <form action={retryInvitation}>
                   <input type="hidden" name="id" value={account.id} />
                   <button type="submit">Hantar semula</button>
-                </form>
+                </form>}
               </li>
             ))}
           </ul>

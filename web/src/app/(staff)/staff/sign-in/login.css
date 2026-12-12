@@ -1,0 +1,14 @@
+body:has(.studio-login){margin:0}
+.studio-login { min-height:100dvh;display:grid;place-items:center;background:#eef3fa;color:#1a3052;font:15px/1.55 Arial,sans-serif }
+.studio-login section { width:min(90vw,420px);box-sizing:border-box;background:white;text-align:center;padding:38px 35px;box-shadow:0 8px 50px #102d5310;border:1px solid #dce5ed;border-radius:12px }
+.studio-login h1 {font-size:22px;margin:10px 0 0}
+.studio-login [lang=ta]{margin:0 0 24px;font-size:14px}
+.studio-login h2 { font-size:18px;border-top:1px solid #e2e7ef;padding-top:22px }
+.studio-login label {display:block;text-align:left;font-weight:600;font-size:14px}
+.studio-login input,.studio-login button {box-sizing:border-box;width:100%;padding:12px;margin:6px 0 15px;font:inherit;border-radius:6px;border:1px solid #bcc9db}
+.studio-login input {font-size:16px}
+.studio-login button {background:#164ea4;color:white;font-weight:600;border:none;cursor:pointer}
+.studio-login small {color:#57657a}
+.studio-login [role=alert] {color:#99262c}
+
+.studio-login summary {cursor:pointer;color:#164ea4;padding:8px 0 16px}

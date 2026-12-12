@@ -1,5 +1,6 @@
 import type { Access, CollectionBeforeOperationHook, Where } from 'payload'
 import { Forbidden } from 'payload'
+import { isStaffGoogleEnabled } from './google-auth-config'
 import { canPerformEditorialAction, type StaffScope } from '../domain/publication'
 
 export const STAFF = 'school-staff'
@@ -34,23 +35,26 @@ export function staffScope(user: unknown): Staff | null {
 export const ownerOnly: Access = ({ req }) => staffScope(req.user)?.role === 'owner'
 export const canCreateDraft: Access = ({ req }) => canPerformEditorialAction(staffScope(req.user), 'create-draft')
 
-export function recordScope(staff: Staff | null, recordKey: string, authorKey: string): boolean | Where {
+export function recordScope(staff: Staff | null, recordKey: string): boolean | Where {
   if (!staff) return false
   if (staff.role === 'owner') return true
-  const own: Where = { [authorKey]: { equals: staff.id } }
-  return staff.assignedRecordIds.size === 0 ? own : {
-    or: [own, { [recordKey]: { in: [...staff.assignedRecordIds] } }],
-  }
+  return staff.assignedRecordIds.size === 0 ? false : { [recordKey]: { in: [...staff.assignedRecordIds] } }
 }
 
-export const readContent: Access = ({ req }) => recordScope(staffScope(req.user), 'id', 'author')
-export const readVersions: Access = ({ req }) => recordScope(staffScope(req.user), 'parent', 'version.author')
-export const readMedia: Access = ({ req }) => recordScope(staffScope(req.user), 'record', 'record.author')
+export const readContent: Access = ({ req }) => recordScope(staffScope(req.user), 'id')
+export const readVersions: Access = ({ req }) => recordScope(staffScope(req.user), 'parent')
+export const readMedia: Access = ({ req }) => recordScope(staffScope(req.user), 'record')
 
 // Payload uses the same update access rule for edits, publication, and version restore.
 // Draft intent must be checked before Payload can turn a normal write into a publication.
 export const protectContentOperation: CollectionBeforeOperationHook = ({ args, operation, req, overrideAccess }) => {
   if (overrideAccess) return args
+  if (isStaffGoogleEnabled()) {
+    if (operation === 'create' && typeof req.context.schoolAuthorDraftPath !== 'string') throw new Forbidden()
+    if (operation === 'delete') throw new Forbidden()
+    if ((operation === 'update' || operation === 'restoreVersion') &&
+        typeof req.context.schoolEditorialAction !== 'string') throw new Forbidden()
+  }
   const staff = staffScope(req.user)
   if (operation === 'restoreVersion' && staff?.role === 'contributor') throw new Forbidden()
   if ((operation === 'create' || operation === 'update') && staff?.role === 'contributor') {

@@ -14,6 +14,8 @@ import type { Bilingual, DraftForm, Photo } from '@/components/staff/author/Auth
 import '@/components/staff/staff.css'
 import '@/components/staff/author/author.css'
 
+export const metadata = { title: 'Cipta kandungan' }
+
 export const dynamic = 'force-dynamic'
 
 function bilingual(raw: unknown): Bilingual {
@@ -75,7 +77,7 @@ export default async function AuthorPage({ searchParams }: {
       archive: Array.isArray(doc.archiveEdits) ? doc.archiveEdits.map(
         (row: { label: string; value?: string }) => ({ label: row.label, value: row.value ?? '' }),
       ) : [],
-      canUpload: mayCreate,
+      canUpload: staff.role === 'owner' || staff.assignedRecordIds.has(String(id)),
       canPreview: doc.kind === 'home' || Boolean(doc.pathname),
     }
     status = query.created === '1' ? 'Draf disimpan. Anda boleh menambah gambar di bawah.'

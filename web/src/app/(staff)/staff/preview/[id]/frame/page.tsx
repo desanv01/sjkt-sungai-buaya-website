@@ -1,3 +1,4 @@
+import { Ready } from '@/components/staff/studio/Ready'
 import { createLocalReq } from 'payload'
 import { authorBlockProjection } from '@/cms/author-projection'
 import { readPublishedHome } from '@/lib/public/published-home'
@@ -22,9 +23,16 @@ import { homeWithSiteLinks } from '@/lib/public/site-links'
 import { availableHref, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
 import { publicBreadcrumb, sourceLink } from '@/lib/public/routes'
 
+export const metadata = { title: 'Paparan draf' }
+
 export const dynamic = 'force-dynamic'
 
-export default async function PreviewDocument({
+export default async function PreviewDocument(props: Parameters<typeof PreviewBody>[0]) {
+  const body = await PreviewBody(props)
+  return <>{body}<Ready /></>
+}
+
+async function PreviewBody({
   params, searchParams,
 }: {
   params: Promise<{ id: string }>
@@ -46,6 +54,8 @@ export default async function PreviewDocument({
     const data = homeWithSiteLinks(releases, home, siteLinks, baseline?.pages)
     const archive = draftArchive ?? releasedHome?.archive ?? baseline?.pages.find((page) => page.pathname === '/') ?? null
     return (
+      <>
+      {home.notices.map((notice,index)=><span hidden key={notice.id} data-notice-id={notice.id} data-notice-index={index} />)}
       <PublicHome
         stories={portalStories(effectiveArchive(releases, baseline?.pages ?? []), releases, locale)}
         data={data}
@@ -56,6 +66,7 @@ export default async function PreviewDocument({
         featuredHref={availableHref(releases, data.activity.href) ?? null}
         siteLinks={availableSiteLinks(releases)}
       />
+      </>
     )
   }
 

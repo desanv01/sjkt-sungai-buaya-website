@@ -9,6 +9,8 @@ import { readPublicRelease } from '@/lib/public/read-release-index'
 import { availableHref, availableSiteLinks, contentLocale, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
 import { homeWithSiteLinks } from '@/lib/public/site-links'
 
+export const metadata = { title: 'Pratonton pautan laman' }
+
 export const dynamic = 'force-dynamic'
 
 export default async function SiteLinksDocument({ searchParams }: { searchParams: Promise<{ lang?: string }> }) {

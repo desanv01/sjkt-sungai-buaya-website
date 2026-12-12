@@ -12,6 +12,8 @@ import { StaffHeader } from '@/components/staff/StaffHeader'
 import '@/components/staff/staff.css'
 import { submitSchedule } from './actions'
 
+export const metadata = { title: 'Jadual penerbitan' }
+
 export const dynamic = 'force-dynamic'
 
 const stateLabels = {
