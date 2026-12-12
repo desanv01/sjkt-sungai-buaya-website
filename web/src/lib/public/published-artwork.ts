@@ -1,3 +1,4 @@
+import { archiveOnS3, readProjection } from "./archive-store";
 import { cache } from "react";
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
@@ -20,7 +21,7 @@ export const readPublishedArtwork = cache(async (): Promise<ArtworkIndex> => {
   const schoolRoot = basename(cwd) === "web" ? resolve(cwd, "..") : cwd;
   const path = process.env.SCHOOL_PUBLISHED_ARTWORK_FILE ?? resolve(schoolRoot, ".school-local/artwork-intake/bound-public-projection.json");
   try {
-    const data = JSON.parse(await readFile(path, "utf8"));
+    const data = JSON.parse(archiveOnS3() ? await readProjection("artwork") : await readFile(path, "utf8"));
     if (data.schemaVersion !== 1 || !Array.isArray(data.transcripts)) throw new Error("Invalid approved artwork projection.");
     const index = new Map<string, BoundTranscript>();
     for (const entry of data.transcripts) {
@@ -36,7 +37,7 @@ export const readPublishedArtwork = cache(async (): Promise<ArtworkIndex> => {
     }
     return index;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (archiveOnS3() || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     return new Map();
   }
 });
