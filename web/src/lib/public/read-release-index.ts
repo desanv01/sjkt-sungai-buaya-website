@@ -1,5 +1,6 @@
 import type { Locale, PublicHomeData } from "../../domain/public";
 import { cache } from "react";
+import type { SiteLinkOverrides } from "../../cms/site-links";
 import { readPublishedHome } from "./published-home";
 import { requireCmsSettings, useLocalTeacherPreviewBaseline } from "../../cms-settings";
 import { isPublicContentPath, type ReleaseIndex, type ReleasedRoute } from "./release-routing";
@@ -14,8 +15,8 @@ export const readReleaseSource = cache(async () => {
   ]);
   const payload = await getPayload({ config });
   return {
-    async snapshot(locale: Locale, mounted?: PublicHomeData): Promise<{ revision: number; routes: ReleaseIndex }> {
-      const { revision, routes } = await cms.readSchoolPublicSnapshot(payload, locale, mounted ?? (await readPublishedHome()).home);
+    async snapshot(locale: Locale, mounted?: PublicHomeData): Promise<{ revision: number; routes: ReleaseIndex; siteLinks: SiteLinkOverrides }> {
+      const { revision, routes, siteLinks } = await cms.readSchoolPublicSnapshot(payload, locale, mounted ?? (await readPublishedHome()).home);
       const projected = new Map<string, ReleasedRoute>();
       for (const [pathname, route] of routes) {
         if (!isPublicContentPath(pathname)) continue;
@@ -27,13 +28,17 @@ export const readReleaseSource = cache(async () => {
           projected.set(pathname, { state: "withdrawn", replacementPath });
         }
       }
-      return { revision, routes: projected };
+      return { revision, routes: projected, siteLinks };
     },
     revision: () => cms.readSchoolPublicRevision(payload),
   };
 });
 
-export const readReleaseIndex = cache(async (locale: Locale): Promise<ReleaseIndex> => {
+export const readPublicRelease = cache(async (locale: Locale): Promise<{ routes: ReleaseIndex; siteLinks: SiteLinkOverrides }> => {
   const source = await readReleaseSource();
-  return source ? (await source.snapshot(locale)).routes : new Map();
+  return source ? source.snapshot(locale) : { routes: new Map(), siteLinks: {} };
 });
+
+export async function readReleaseIndex(locale: Locale): Promise<ReleaseIndex> {
+  return (await readPublicRelease(locale)).routes;
+}

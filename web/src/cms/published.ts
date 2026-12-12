@@ -13,6 +13,7 @@ import { projectHomeFields } from './home-preview'
 import { readSchoolPublicRevision } from './release-revision'
 export { readSchoolPublicRevision } from './release-revision'
 import { WITHDRAWALS } from './withdrawals'
+import { readPublishedSiteLinks, type SiteLinkOverrides } from './site-links'
 
 const kinds = ['home', 'page', 'notice', 'activity', 'event', 'profile'] as const
 
@@ -64,7 +65,7 @@ export function projectPublicContent(doc: Record<string, unknown>, pathname: str
 
 export const readSchoolPublicSnapshot = cache(async (
   payload: Payload, locale: Locale, baseline?: PublicHomeData,
-): Promise<{ revision: number; routes: SchoolPublicRoutes; releasedUpdatesById: ReadonlyMap<string, SchoolPublicContent> }> => {
+): Promise<{ revision: number; routes: SchoolPublicRoutes; siteLinks: SiteLinkOverrides; releasedUpdatesById: ReadonlyMap<string, SchoolPublicContent> }> => {
   const db = payload.db
   const transactionID = await db.beginTransaction({ isolationLevel: 'repeatable read', accessMode: 'read only' })
   if (transactionID == null) throw new Error('The public route snapshot could not start.')
@@ -72,6 +73,7 @@ export const readSchoolPublicSnapshot = cache(async (
   try {
     const req = await createLocalReq({ req: { transactionID } }, payload)
     const revision = await readSchoolPublicRevision(payload, req)
+    const siteLinks = await readPublishedSiteLinks(payload, req)
     const { docs: withdrawals } = await payload.find({
       collection: WITHDRAWALS, req, overrideAccess: true, depth: 0, pagination: false,
       select: { pathname: true },
@@ -112,7 +114,7 @@ export const readSchoolPublicSnapshot = cache(async (
     }
     for (const { profile, fields } of profiles) profile.updates = releasedProfileUpdates(fields, releasedUpdatesById)
     await db.commitTransaction(transactionID)
-    return { revision, routes, releasedUpdatesById }
+    return { revision, routes, siteLinks, releasedUpdatesById }
   } catch (error) {
     await db.rollbackTransaction(transactionID)
     throw error

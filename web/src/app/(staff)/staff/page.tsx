@@ -20,6 +20,9 @@ export default async function StaffPage() {
       <main className="staff-main">
         <div className="staff-preview-heading">
           <h2>Kandungan terkini</h2>
+          {staff.role === 'owner' && (
+            <a href="/staff/site-links">Navigasi dan pautan laman</a>
+          )}
           {(staff.mayCreateDrafts || staff.role === 'owner') && (
             <a href={`/admin/collections/${CONTENT}/create`}>Cipta kandungan</a>
           )}

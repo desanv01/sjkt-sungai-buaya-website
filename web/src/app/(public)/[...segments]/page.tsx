@@ -10,11 +10,12 @@ import { orderListedProfiles } from "../../../domain/profile";
 import { readPublishedArchive, type ArchivePage } from "../../../lib/public/published-archive";
 import { readPublishedArtwork } from "../../../lib/public/published-artwork";
 import { readPublishedHome } from "../../../lib/public/published-home";
-import { readReleaseIndex } from "../../../lib/public/read-release-index";
+import { readPublicRelease, readReleaseIndex } from "../../../lib/public/read-release-index";
+import { homeWithSiteLinks } from "../../../lib/public/site-links";
 import { isLegacyPublicAlias, legacyPublicDestination, nonIndexable, publicIndexingOrigin, publicPageMetadata } from "../../../lib/public/public-metadata";
-import { availableHref, availableHome, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent, type ReleaseIndex } from "../../../lib/public/release-routing";
+import { availableHref, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent, type ReleaseIndex } from "../../../lib/public/release-routing";
 import { SchoolImage } from "../../../components/public/SchoolImage";
-import { defaultPublicNavigation, formatActivityDate, localize, labels, localizedHref, type Locale } from "../../../lib/public/content";
+import { formatActivityDate, localize, labels, localizedHref, type Locale } from "../../../lib/public/content";
 import { indexActivity, archiveIndex, ecosystemLinks, findPublicPage, publicBreadcrumb, searchPublicPages, sourceLink, type IndexedPage } from "../../../lib/public/routes";
 
 type RouteProps = {
@@ -94,7 +95,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
   const path = segments.join("/");
   const pathname = "/" + path;
   const locale = contentLocale(filters.lang);
-  const [states, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()]);
+  const [{ routes: states, siteLinks }, baseline, mounted] = await Promise.all([readPublicRelease(locale), readPublishedArchive(), readPublishedHome()]);
   if (isLegacyPublicAlias(pathname)) {
     const destination = legacyPublicDestination(pathname, states, baseline?.pages ?? []);
     if (!destination) notFound();
@@ -124,7 +125,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
     [...states.values()].flatMap((entry) => entry.state === "published" ? [entry.content] : []),
   ) : [];
   const query = typeof filters.q === "string" ? filters.q.trim().slice(0, 120) : "";
-  const home = availableHome(states, releasedContent(states, "/")?.home ?? mounted.home, defaultPublicNavigation);
+  const home = homeWithSiteLinks(states, releasedContent(states, "/")?.home ?? mounted.home, siteLinks, archive);
   const { activity, notices, schoolName, navigation } = home;
   const publishedActivities: IndexedPage[] = [...states.values()].flatMap((entry) =>
     entry.state === "published" && entry.content.kind === "activity"

@@ -5,6 +5,8 @@ import { createLocalReq, getPayload, handleEndpoints } from 'payload'
 import { CONTENT, MEDIA, STAFF } from './access.ts'
 import { projectHomeDraft, projectHomeFields } from './home-preview.ts'
 import { AUDIT } from './audit.ts'
+import { SITE_LINKS, readOwnerSiteLinksDraft } from './site-links.ts'
+import { homeWithSiteLinks } from '../lib/public/site-links.ts'
 import { publicSample } from '../lib/public/content.ts'
 import { adoptArchiveHome } from './archive-fields.ts'
 import { managedSchoolPath } from './fields.ts'
@@ -95,6 +97,68 @@ try {
   }), 'Owner creates a publisher')
   const contributorToken = await login('contributor@example.invalid')
   const publisherToken = await login('publisher@example.invalid')
+
+  const siteLinksPath = `/api/globals/${SITE_LINKS}`
+  const links = {
+    customNavigation: true,
+    customShortcuts: true,
+    navigation: [{
+      label: { ms: 'Menu ujian' },
+      children: [
+        { label: { ms: 'Kalendar ujian', ta: 'நாட்காட்டி' }, href: '/kalendar/' },
+        { label: { ms: 'Draf persendirian' }, href: '/unpublished-fixture' },
+        { label: { ms: 'Halaman ditarik' }, href: '/berita' },
+      ],
+    }],
+    shortcuts: [{ label: { ms: 'Pautan ujian' }, href: '/kalendar' }],
+  }
+  const liveSiteLinks = async () => (await readSchoolPublicSnapshot(payload, 'ms')).siteLinks
+  const ownerSession = (await payload.auth({
+    headers: new Headers({ Cookie: `vasu-school-token=${ownerToken}` }),
+  })).user
+  const ownerWrite = (data, draft = false) => request(`${siteLinksPath}?draft=${draft}`, {
+    token: ownerToken, method: 'POST', data,
+  })
+  assert.deepEqual(await liveSiteLinks(), {})
+  const defaultHome = homeWithSiteLinks(new Map(), publicSample, await liveSiteLinks())
+  assert.deepEqual(defaultHome.shortcuts, publicSample.shortcuts)
+  assert.ok(defaultHome.navigation.length)
+  for (const token of [undefined, contributorToken, publisherToken]) {
+    denied(await request(`${siteLinksPath}?draft=true`, { token }), 'Only the owner reads site-link drafts')
+    denied(await request(`${siteLinksPath}/versions`, { token }), 'Only the owner reads site-link versions')
+    denied(await request(siteLinksPath, { token, method: 'POST', data: links }), 'Only the owner publishes site links')
+  }
+  for (const href of ['/staff/synthetic', '/admin', '/api/private-media/file/test.webp', '/school-media/archive', '//external.invalid']) {
+    const invalid = await ownerWrite({ ...links, shortcuts: [{ label: { ms: 'Pautan ditolak' }, href }] })
+    assert.equal(invalid.status, 400, `Private/nonlocal link ${href} is rejected`)
+  }
+  await ok(await ownerWrite(links, true), 'Owner saves site links privately')
+  assert.deepEqual(await liveSiteLinks(), {})
+  const previewLinks = await readOwnerSiteLinksDraft(payload, ownerSession)
+  const withdrawnRoutes = new Map([['/berita', { state: 'withdrawn' }]])
+  const edited = homeWithSiteLinks(withdrawnRoutes, publicSample, previewLinks)
+  assert.deepEqual(edited.navigation[0].children.map(({ href }) => href), ['/kalendar'])
+  assert.equal(edited.navigation[0].children[0].label.ta, 'நாட்காட்டி')
+  assert.deepEqual(edited.shortcuts, links.shortcuts)
+  const menuText = ({ navigation, shortcuts }) => ({
+    navigation: navigation.map(({ label, href, children }) => ({
+      label, href, children: children.map(({ label, href }) => ({ label, href })),
+    })),
+    shortcuts,
+  })
+  await ok(await ownerWrite({ ...links, _status: 'published' }), 'Owner publishes nested menu and homepage links')
+  const releasedLinks = menuText(homeWithSiteLinks(withdrawnRoutes, publicSample, await liveSiteLinks()))
+  assert.deepEqual(releasedLinks, menuText(edited))
+  const changed = { customNavigation: true, customShortcuts: true, navigation: [], shortcuts: [] }
+  await ok(await ownerWrite(changed, true), 'Owner saves a later private menu change')
+  assert.deepEqual(menuText(homeWithSiteLinks(withdrawnRoutes, publicSample, await liveSiteLinks())), releasedLinks)
+  const emptyPreview = homeWithSiteLinks(withdrawnRoutes, publicSample, await readOwnerSiteLinksDraft(payload, ownerSession))
+  assert.deepEqual(emptyPreview.navigation, [])
+  assert.deepEqual(emptyPreview.shortcuts, [])
+  await ok(await ownerWrite({ ...changed, _status: 'published' }), 'Owner publishes intentionally empty link lists')
+  assert.deepEqual(homeWithSiteLinks(withdrawnRoutes, publicSample, await liveSiteLinks()), emptyPreview)
+  await ok(await ownerWrite({ customNavigation: false, customShortcuts: false, _status: 'published' }), 'Owner restores default site links')
+  assert.deepEqual(homeWithSiteLinks(new Map(), publicSample, await liveSiteLinks()), defaultHome)
 
   const draftData = {
     name: 'Synthetic home', title: { ms: 'Synthetic home' }, kind: 'home',
