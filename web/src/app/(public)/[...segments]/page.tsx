@@ -5,6 +5,8 @@ import { notFound, permanentRedirect, redirect } from "next/navigation";
 import { NoticeRows } from "../../../components/public/PublicHome";
 import { Words } from "../../../components/public/PublicChrome";
 import { PublicContentPage } from "../../../components/public/PublicContentPage";
+import { StaffProfileDetails, StaffProfileDirectory } from "../../../components/public/StaffProfiles";
+import { orderListedProfiles } from "../../../domain/profile";
 import { readPublishedArchive, type ArchivePage } from "../../../lib/public/published-archive";
 import { readPublishedArtwork } from "../../../lib/public/published-artwork";
 import { readPublishedHome } from "../../../lib/public/published-home";
@@ -116,7 +118,11 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
     : fallbackTitle;
   if (!title) notFound();
 
-  const parent = publicBreadcrumb(states, archive, pathname, release?.parentPathname ?? migrated?.parentPathname);
+  const parent = publicBreadcrumb(states, archive, pathname,
+    release?.parentPathname ?? migrated?.parentPathname ?? (release?.kind === "profile" ? "/direktori" : undefined));
+  const directoryProfiles = pathname === "/direktori" ? orderListedProfiles(
+    [...states.values()].flatMap((entry) => entry.state === "published" ? [entry.content] : []),
+  ) : [];
   const query = typeof filters.q === "string" ? filters.q.trim().slice(0, 120) : "";
   const home = availableHome(states, releasedContent(states, "/")?.home ?? mounted.home, defaultPublicNavigation);
   const { activity, notices, schoolName, navigation } = home;
@@ -214,7 +220,9 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
           ? ecosystemIndex.map(({ pathname, title }) => ({ href: pathname, title: { ms: title } }))
           : ecosystemLinks.filter(({ path }) => availableHref(states, "/" + path) === "/" + path)
             .map(({ path, title }) => ({ href: "/" + path, title: { ms: title } }))} locale={locale} />}
-        {kind === "contact" && schoolHome && (
+        {release?.profile ? <StaffProfileDetails profile={release.profile} locale={locale} /> : null}
+        {directoryProfiles.length ? <StaffProfileDirectory profiles={directoryProfiles} locale={locale} /> : null}
+        {pathname === "/direktori" && schoolHome && (
           <Link className="school-inline-link" href={localizedHref("/#warga-sekolah", locale)}>
             {locale === "ta" ? "பள்ளிப் பணியாளர்களும் தொடர்பும்" : "Warga sekolah dan maklumat hubungan"}
           </Link>

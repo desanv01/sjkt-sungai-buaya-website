@@ -53,7 +53,7 @@ jobs:
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run typecheck
 
       - name: Run publication model tests
-        run: node --test web/src/domain/model.test.mjs
+        run: node --test web/src/domain/model.test.mjs web/src/domain/profile.test.mjs
 
       - name: Build production application
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run build

@@ -1,5 +1,6 @@
 import type { Locale, Localized, PublicHomeData, PublicNavigationItem } from "../../domain/public";
 import type { ArchivePage } from "./published-archive";
+import { profileSearchText, type PublicProfile } from "../../domain/profile";
 import { defaultPublicSiteLinks, type PublicSiteLinks } from "./content";
 
 export type ReleasedContent = {
@@ -9,6 +10,7 @@ export type ReleasedContent = {
   date?: string;
   parentPathname?: string;
   sections: Localized[];
+  profile?: PublicProfile;
   archive?: ArchivePage;
   home?: PublicHomeData;
 };
@@ -74,6 +76,7 @@ export function releaseText(content: ReleasedContent) {
   return [
     ...content.sections.flatMap(({ ms, ta }) => [ms, ta]),
     ...archiveParts,
+    ...profileSearchText(content.profile),
     home?.schoolName.ms, home?.schoolName.ta,
     home?.greeting.ms, home?.greeting.ta,
     home?.seasonalGreeting.ms, home?.seasonalGreeting.ta,

@@ -11,7 +11,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
   const { draft } = await requireSchoolDraft(id)
   return (
     <div className="staff-workspace">
-      <StaffHeader title={draft.kind === 'home' ? 'Pratonton laman utama' : 'Pratonton halaman arkib'} />
+      <StaffHeader title={draft.kind === 'home' ? 'Pratonton laman utama' : draft.kind === 'profile' ? 'Pratonton profil' : 'Pratonton halaman arkib'} />
       <main className="staff-preview">
         <div className="staff-preview-heading">
           <div>
