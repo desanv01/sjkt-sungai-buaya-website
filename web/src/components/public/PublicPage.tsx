@@ -13,6 +13,7 @@ type PublicPageProps = {
   query?: string;
   motto?: string;
   navigation?: PublicNavigationItem[];
+  customNavigation?: boolean;
   siteLinks?: PublicSiteLinks;
 };
 
@@ -39,6 +40,6 @@ function portalNavigation(items: PublicNavigationItem[], links: PublicSiteLinks)
   return menu;
 }
 
-export function PublicPage({ navigation = defaultPublicNavigation, siteLinks = defaultPublicSiteLinks, ...props }: PublicPageProps) {
-  return <PublicChrome {...props} navigation={portalNavigation(navigation, siteLinks)} siteLinks={siteLinks} />;
+export function PublicPage({ navigation = defaultPublicNavigation, customNavigation, siteLinks = defaultPublicSiteLinks, ...props }: PublicPageProps) {
+  return <PublicChrome {...props} navigation={customNavigation ? navigation : portalNavigation(navigation, siteLinks)} siteLinks={siteLinks} />;
 }

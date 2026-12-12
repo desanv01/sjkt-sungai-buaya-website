@@ -43,6 +43,7 @@ export default async function CalendarPage({ searchParams }: CalendarProps) {
       locale={locale}
       schoolName={home.schoolName}
       navigation={home.navigation}
+      customNavigation={home.standardNavigation !== undefined}
       pathname={pathname}
       title={release ? contentTitle(release) : labels.calendar}
       siteLinks={availableSiteLinks(index)}

@@ -152,6 +152,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
       parent={parent}
       query={kind === "search" ? query : undefined}
       navigation={navigation}
+      customNavigation={home.standardNavigation !== undefined}
       siteLinks={availableSiteLinks(states)}
       date={release?.date}
       event={release?.event}

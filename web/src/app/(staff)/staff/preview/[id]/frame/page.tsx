@@ -71,6 +71,7 @@ export default async function PreviewDocument({
       schoolName={home.schoolName}
       motto={mounted.motto}
       navigation={home.navigation}
+      customNavigation={home.standardNavigation !== undefined}
       siteLinks={availableSiteLinks(releases)}
       pathname={pathname}
       title={contentTitle({ ...entry, archive: draftArchive })}

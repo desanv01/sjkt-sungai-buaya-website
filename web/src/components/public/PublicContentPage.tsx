@@ -19,6 +19,7 @@ type PublicContentPageProps = {
   pathname: string;
   parent?: { pathname: string; title: Localized };
   navigation?: PublicNavigationItem[];
+  customNavigation?: boolean;
   siteLinks?: PublicSiteLinks;
   motto?: string;
   query?: string;
@@ -29,10 +30,10 @@ type PublicContentPageProps = {
 };
 
 export function PublicContentPage({
-  children, locale, schoolName, title, pathname, parent, navigation, siteLinks, motto, query, date, event, sections, archive,
+  children, locale, schoolName, title, pathname, parent, navigation, customNavigation, siteLinks, motto, query, date, event, sections, archive,
 }: PublicContentPageProps) {
   return (
-    <PublicPage locale={locale} schoolName={schoolName} pathname={pathname} query={query} navigation={navigation} siteLinks={siteLinks} motto={motto}>
+    <PublicPage locale={locale} schoolName={schoolName} pathname={pathname} query={query} navigation={navigation} customNavigation={customNavigation} siteLinks={siteLinks} motto={motto}>
       <header className="school-inner-banner">
         <div className="school-wrap">
           <nav className="school-breadcrumb" aria-label={locale === "ta" ? "நீங்கள் இருக்கும் பக்கம்" : "Jejak halaman"}>

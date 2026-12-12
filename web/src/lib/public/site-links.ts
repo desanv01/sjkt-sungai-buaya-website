@@ -2,12 +2,18 @@ import type { SiteLinkOverrides } from "../../cms/site-links";
 import type { PublicHomeData, PublicNavigationItem } from "../../domain/public";
 import { defaultPublicNavigation } from "./content";
 import type { ArchivePage } from "./published-archive";
-import { availableHome, availableHref, type ReleaseIndex } from "./release-routing";
+import { availableHome, availableHref, availableNavigation, type ReleaseIndex } from "./release-routing";
 import { findPublicPage } from "./routes";
+
+export type SiteLinksHome = PublicHomeData & {
+  // The filtered standard links also identify a replaced menu, including an empty one.
+  standardNavigation?: PublicNavigationItem[];
+  customShortcuts?: true;
+};
 
 export function homeWithSiteLinks(
   routes: ReleaseIndex, home: PublicHomeData, overrides: SiteLinkOverrides, archive: ArchivePage[] = [],
-): PublicHomeData {
+): SiteLinksHome {
   const archivePaths = new Set(archive.map(({ pathname }) => pathname));
   function visibleTarget(path: string) {
     const href = availableHref(routes, path);
@@ -21,7 +27,7 @@ export function homeWithSiteLinks(
       return href || children.length ? [{ ...item, href, children }] : [];
     });
   }
-  return availableHome(routes, {
+  const projected = availableHome(routes, {
     ...home,
     navigation: overrides.navigation ? visibleMenu(overrides.navigation) : home.navigation,
     shortcuts: overrides.shortcuts ? overrides.shortcuts.flatMap((item) => {
@@ -29,4 +35,11 @@ export function homeWithSiteLinks(
       return href ? [{ ...item, href }] : [];
     }) : home.shortcuts,
   }, defaultPublicNavigation);
+  return {
+    ...projected,
+    ...(overrides.navigation !== undefined
+      ? { standardNavigation: availableNavigation(routes, home.navigation ?? defaultPublicNavigation) }
+      : {}),
+    ...(overrides.shortcuts !== undefined ? { customShortcuts: true as const } : {}),
+  };
 }
