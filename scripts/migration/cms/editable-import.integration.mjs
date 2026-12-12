@@ -107,7 +107,9 @@ try {
         file: { data, name: 'home-fixture.png', mimetype: 'image/png', size: data.length },
       })
       await updateHome({ home: { activity: { photos: [photo.id] } }, _status: 'published' })
-      assert.deepEqual((await publishedHome(mounted)).activity.photos, mounted.activity.photos)
+      assert.deepEqual((await publishedHome(mounted)).activity.photos, [{
+        src: '/school-media/authored/' + photo.id, width: 8, height: 8, alt: 'Gambar latihan',
+      }], 'Publishing an explicit, record-owned choice supersedes the inherited photos')
       const removed = await updateHome({ home: { activity: { photos: [] } }, _status: 'published' })
       assert.equal(removed.home.activity.hideMountedPhotos, true)
       await payload.delete({ collection: 'private-media', id: photo.id, user: ownerUser, overrideAccess: false })
