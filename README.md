@@ -15,13 +15,17 @@
 
 ## Explore the public site
 
-**Utama** brings together notices, school shortcuts and activities. **Sekolah** covers school history, the school environment and public contact information. **Aktiviti**, **Panitia** and **PIBG** lead to an archive of reports and ordered photo galleries. Search and navigation cover the mounted archive, including searchable artwork text where transcripts are available. **Tema** switches between navy and teal and school green and gold.
+**Utama** brings together notices, school shortcuts and activities. **Sekolah** covers school history, the school environment and public contact information. **Aktiviti**, **Panitia** and **PIBG** lead to an archive of reports and ordered photo galleries. Search and navigation cover the mounted archive, including searchable artwork text where transcripts are available. **Tema** starts with Johor Blue and also offers Navy and Teal and Green and Gold.
 
 ## Staff publishing
 
 With the CMS configured, staff sign in at `/staff` to edit assigned bilingual drafts, preview the homepage and imported pages, and request review. Authorized publishers can publish, withdraw or restore a saved version. The public application uses Next.js and React, with Payload, PostgreSQL and private S3-compatible storage for editorial data and uploads. [Editorial setup and verification](docs/cms-editorial.md)
 
-A simpler authoring interface, scheduled publishing and a hosted staff pilot are in progress. Follow [staff editing and preview](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/5), [migration](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/6) and [acceptance and recovery](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/7).
+Teachers can prepare bilingual drafts, order gallery photos and preview saved changes. Authorized publishers can schedule publication and withdrawal. Owners can manage navigation and quick links. The protected Vercel staging build uses sample content. A school-data pilot still requires approved hosting and staff signoff. Follow [staff editing and preview](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/5), [migration](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/6) and [acceptance and recovery](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/7).
+
+## Release storage
+
+The [private archive guide](docs/durable-archive.md) covers content checksums, storage permissions and rollback. Keep the deployment isolated from personal projects. The public checkout contains no school photo library, private exports or staff accounts.
 
 ## Run a synthetic local preview
 
