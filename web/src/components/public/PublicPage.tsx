@@ -28,6 +28,7 @@ export function PublicPage({ children, schoolName, locale, pathname, query, navi
           <ul>
             {siteLinks.notices && <li><Link href={localizedHref(siteLinks.notices, locale)}><Words value={labels.notices} locale={locale} /></Link></li>}
             {siteLinks.activities && <li><Link href={localizedHref(siteLinks.activities, locale)}><Words value={labels.archive} locale={locale} /></Link></li>}
+            {siteLinks.calendar && <li><Link href={localizedHref(siteLinks.calendar, locale)}><Words value={labels.calendar} locale={locale} /></Link></li>}
             <li><a href={originalSite + "/utama"}><Words value={labels.original} locale={locale} /></a></li>
           </ul>
         </div>

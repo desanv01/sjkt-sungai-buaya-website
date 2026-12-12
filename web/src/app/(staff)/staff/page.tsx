@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { CONTENT } from '@/cms/access'
+import { schoolDraftPreviewPath } from '@/cms/fields'
 import { requireStaff } from '@/cms/session'
 import { StaffHeader } from '@/components/staff/StaffHeader'
 import '@/components/staff/staff.css'
@@ -34,7 +35,7 @@ export default async function StaffPage() {
                     doc._status === 'published' ? 'Diterbitkan' : 'Draf'}</span>
                 </div>
                 <a href={`/staff/content/${doc.id}`}>Sunting</a>
-                {(doc.kind === 'home' || doc.archiveSourceId) && <a href={`/staff/preview/${doc.id}`}>Pratonton</a>}
+                {schoolDraftPreviewPath(doc) && <a href={`/staff/preview/${doc.id}`}>Pratonton</a>}
               </li>
             ))}
           </ul>

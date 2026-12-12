@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { APIError, createLocalReq } from 'payload'
 import { CONTENT, relationshipId } from '@/cms/access'
+import { schoolDraftPreviewPath } from '@/cms/fields'
 import { requireStaff } from '@/cms/session'
 import { readWorkflowRecord } from '@/cms/workflow'
 import { StaffHeader } from '@/components/staff/StaffHeader'
@@ -59,7 +60,7 @@ export default async function EditorialPage({
           </div>
           <nav aria-label="Pilihan suntingan">
             <a href={`/admin/collections/${CONTENT}/${id}`}>Penyunting penuh</a>
-            {(doc.kind === 'home' || doc.archiveSourceId) && <a href={`/staff/preview/${id}`}>Pratonton</a>}
+            {schoolDraftPreviewPath(doc) && <a href={`/staff/preview/${id}`}>Pratonton</a>}
           </nav>
         </div>
         {result && resultMessages[result] && <p role="status">{resultMessages[result]}</p>}

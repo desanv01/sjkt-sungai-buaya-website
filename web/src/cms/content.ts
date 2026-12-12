@@ -5,9 +5,11 @@ import {
 } from './access'
 import { archiveFields, protectArchiveLayout } from './archive-fields'
 import { auditEditorialChange, workflowAuditAction } from './audit'
-import { calendarDay, localized, managedSchoolPath, pagePath } from './fields'
+import { calendarDay, localized, managedSchoolPath, pagePath, schoolDraftPreviewPath } from './fields'
 import { currentPublicPath, recordPublicationTransition, withdrawDeletedPublication } from './withdrawals'
 import { editorialEndpoints, lockEditorialRecord } from './workflow'
+import { eventField } from './event-fields'
+import { projectEvent } from './event-projection'
 import { profileField } from './profile-fields'
 
 export const SchoolContent: CollectionConfig = {
@@ -18,7 +20,7 @@ export const SchoolContent: CollectionConfig = {
   admin: {
     useAsTitle: 'name',
     defaultColumns: ['name', 'kind', 'review', '_status', 'updatedAt'],
-    preview: (doc) => doc.kind === 'home' || doc.kind === 'profile' || doc.archiveSourceId ? `/staff/preview/${doc.id}` : null,
+    preview: (doc) => schoolDraftPreviewPath(doc) ? `/staff/preview/${doc.id}` : null,
   },
   versions: { drafts: { validate: true }, maxPerDoc: 50 },
   lockDocuments: { duration: 300 },
@@ -35,6 +37,10 @@ export const SchoolContent: CollectionConfig = {
       if (!staffScope(req.user) && !overrideAccess) return args
       if (operation === 'delete' && !overrideAccess &&
           relationshipId((args as { id?: unknown }).id) === undefined) throw new Forbidden()
+      if (operation === 'create') {
+        const create = args as { data?: { kind?: string }; draft?: boolean }
+        if (create.data?.kind === 'event') req.context.schoolReleaseWrite = !create.draft
+      }
       if (operation === 'update') {
         const update = args as {
           id?: unknown
@@ -86,6 +92,15 @@ export const SchoolContent: CollectionConfig = {
         }
         if (data.pathname !== undefined) data.pathname = pathname
       }
+      const releasing = data._status === 'published'
+        || (data._status === undefined && req.context.schoolReleaseWrite === true)
+      if ((data.kind ?? originalDoc?.kind) === 'event' && releasing) {
+        const event = data.event === null ? null : { ...originalDoc?.event, ...data.event }
+        const pathname = managedSchoolPath(candidate)
+        if (!pathname || pathname === '/kalendar' || !projectEvent(event, data.date === undefined ? originalDoc?.date : data.date)) {
+          throw new APIError('Tetapkan laluan acara dan semak tarikh atau masa sebelum menerbitkan.', 400)
+        }
+      }
       const staff = staffScope(req.user)
       if (staff?.role === 'contributor' && data._status !== 'draft') throw new Forbidden()
       const activity = data.home?.activity
@@ -110,6 +125,7 @@ export const SchoolContent: CollectionConfig = {
         { label: 'Halaman', value: 'page' },
         { label: 'Pengumuman', value: 'notice' },
         { label: 'Aktiviti', value: 'activity' },
+        { label: 'Acara kalendar', value: 'event' },
         { label: 'Profil', value: 'profile' },
       ],
     },
@@ -138,6 +154,7 @@ export const SchoolContent: CollectionConfig = {
     calendarDay('date', 'Tarikh'),
     ...archiveFields,
     localized('title', 'Tajuk', false, true),
+    eventField,
     profileField,
     {
       name: 'sections', type: 'array', label: 'Bahagian halaman',

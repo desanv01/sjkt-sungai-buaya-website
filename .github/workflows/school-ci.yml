@@ -107,6 +107,11 @@ jobs:
       - name: Exercise release-aware public routing
         run: node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/lib/public/release-routing.test.mjs web/src/lib/public/public-metadata.test.mjs
 
+      - name: Exercise calendar dates and shared event rendering
+        env:
+          TSX_TSCONFIG_PATH: scripts/ci/calendar-tsconfig.json
+        run: node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/lib/public/calendar.test.mjs
+
       - name: Remove disposable services
         if: always()
         run: |
