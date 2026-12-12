@@ -2,6 +2,7 @@ import "server-only";
 
 import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { archiveOnS3, readProjection } from "./archive-store";
 import { cache } from "react";
 import type { Localized, PublicHomeData, PublicImage, PublicNavigationItem } from "../../domain/public";
 import { publicSample, schoolMotto } from "./content";
@@ -63,9 +64,9 @@ export const readPublishedHome = cache(async (): Promise<PublishedHome> => {
   const path = resolve(archiveDirectory(), "published-home.json");
   let source: string;
   try {
-    source = await readFile(path, "utf8");
+    source = archiveOnS3() ? await readProjection("home") : await readFile(path, "utf8");
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (archiveOnS3() || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     return { home: publicSample, motto: schoolMotto };
   }
 

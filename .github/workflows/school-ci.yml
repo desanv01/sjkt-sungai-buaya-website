@@ -110,7 +110,7 @@ jobs:
       - name: Exercise calendar dates and shared event rendering
         env:
           TSX_TSCONFIG_PATH: scripts/ci/calendar-tsconfig.json
-        run: node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/lib/public/calendar.test.mjs
+        run: node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/lib/public/calendar.test.mjs web/src/lib/public/archive-store.test.mjs
 
       - name: Remove disposable services
         if: always()

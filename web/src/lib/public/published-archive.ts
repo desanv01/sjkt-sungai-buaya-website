@@ -1,3 +1,4 @@
+import { archiveOnS3, readProjection, readDerivative } from "./archive-store";
 import { cache } from "react";
 import { createHash } from "node:crypto";
 import { open, readFile } from "node:fs/promises";
@@ -42,15 +43,28 @@ export function archiveDirectory() {
   return process.env.SCHOOL_PUBLISHED_ARCHIVE_DIR ?? resolve(schoolRoot, ".school-local/migration");
 }
 
+function parseProjection(json: string) {
+  const data = JSON.parse(json) as PublishedArchiveProjection;
+  if (data.version !== 1 || !Array.isArray(data.pages) || typeof data.media !== "object" || data.media === null) {
+    throw new Error("Invalid published school archive projection.");
+  }
+  return data;
+}
+
 let cachedRevision: { key: string; contents: Promise<PublishedArchiveProjection> } | undefined;
 
 export const readPublishedArchive = cache(async (): Promise<PublishedArchiveProjection | null> => {
+  if (archiveOnS3()) {
+    const json = await readProjection("archive");
+    if (cachedRevision?.key !== json) cachedRevision = { key: json, contents: Promise.resolve(parseProjection(json)) };
+    return cachedRevision.contents;
+  }
   const path = resolve(archiveDirectory(), "published-site.json");
   let file;
   try {
     file = await open(path);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (archiveOnS3() || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     return null;
   }
 
@@ -60,13 +74,7 @@ export const readPublishedArchive = cache(async (): Promise<PublishedArchiveProj
     const stats = await file.stat({ bigint: true });
     const key = [path, stats.dev, stats.ino, stats.size, stats.mtimeNs].join(":");
     if (cachedRevision?.key !== key) {
-      const contents = file.readFile("utf8").then((json) => {
-        const data = JSON.parse(json) as PublishedArchiveProjection;
-        if (data.version !== 1 || !Array.isArray(data.pages) || typeof data.media !== "object" || data.media === null) {
-          throw new Error("Invalid published school archive projection.");
-        }
-        return data;
-      });
+      const contents = file.readFile("utf8").then(parseProjection);
       cachedRevision = { key, contents };
     }
     try {
@@ -83,14 +91,14 @@ export const readPublishedArchive = cache(async (): Promise<PublishedArchiveProj
 export async function readPublishedArchiveImage(name: string, length?: number) {
   if (!/^[a-f0-9]{64}\.webp$/u.test(name)) return null;
   try {
-    const bytes = await readFile(resolve(archiveDirectory(), "derivatives", name));
+    const bytes = archiveOnS3() ? await readDerivative(name, length) : await readFile(resolve(archiveDirectory(), "derivatives", name));
     if (length !== undefined && bytes.length !== length) throw new Error("Published school image has the wrong length.");
     if (createHash("sha256").update(bytes).digest("hex") + ".webp" !== name) {
       throw new Error("Published school image has the wrong checksum.");
     }
     return bytes;
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    if (archiveOnS3() || (error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
     return null;
   }
 }
