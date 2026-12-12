@@ -155,6 +155,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
       date={release?.date}
       event={release?.event}
       sections={release?.sections}
+      authorBlocks={release?.authorBlocks}
       archive={migrated}
     >
         {kind === "gallery" && <SchoolAlbums pages={archive} locale={locale} album={typeof filters.album === "string" ? filters.album : ""} query={query} year={typeof filters.tahun === "string" ? filters.tahun : ""} />}

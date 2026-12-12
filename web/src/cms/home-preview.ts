@@ -1,8 +1,9 @@
-import type { Payload, TypedUser } from 'payload'
+import type { Payload, PayloadRequest, TypedUser } from 'payload'
 import type { Localized, Locale, PublicHomeData, PublicImage } from '../domain/public'
 import { isCalendarDay } from '../domain/publication'
 import { publicSample } from '../lib/public/content'
 import { MEDIA, relationshipId } from './access'
+import { schoolImageTypes } from './author-photo'
 import { isSchoolPath } from './fields'
 
 type Row = Record<string, unknown>
@@ -28,9 +29,9 @@ function day(value: unknown): string | undefined {
   return typeof value === 'string' && isCalendarDay(value) ? value : undefined
 }
 
-function privateImage(doc: Row, origin: string): PublicImage | undefined {
-  const { url, alt, width, height } = doc
-  if (typeof url !== 'string' ||
+export function privateImage(doc: Row, origin: string): PublicImage | undefined {
+  const { url, alt, width, height, mimeType } = doc
+  if (!schoolImageTypes.some((type) => type === mimeType) || typeof url !== 'string' ||
       typeof alt !== 'string' || typeof width !== 'number' || typeof height !== 'number' ||
       !Number.isSafeInteger(width) || !Number.isSafeInteger(height) || width < 1 || height < 1) return
   const fileURL = URL.parse(url, origin)
@@ -39,35 +40,71 @@ function privateImage(doc: Row, origin: string): PublicImage | undefined {
   return { src: fileURL.pathname + fileURL.search, alt, width, height }
 }
 
-export async function projectHomeDraft(
-  payload: Payload, user: TypedUser, doc: Row, locale: Locale, baseline = publicSample,
-): Promise<PublicHomeData> {
+export const homeProjectionSelection = {
+  schoolName: true,
+  greeting: true,
+  seasonalGreeting: true,
+  banner: true,
+  notices: true,
+  hideMountedNotices: true,
+  shortcuts: true,
+  activity: { title: true, description: true, href: true, date: true, photos: true, hideMountedPhotos: true },
+} as const
+
+export function homeMediaIds(doc: Row) {
   const home = row(doc.home)
   const activity = row(home.activity)
-  const savedPhotos = Array.isArray(activity.photos) ? activity.photos : undefined
-  const photoIds = savedPhotos?.map(relationshipId) ?? []
-  const ids = [...new Set([relationshipId(home.banner), ...photoIds].filter((id) => id !== undefined))]
-  const images = new Map<string, PublicImage>()
-
-  if (ids.length > 0) {
-    const { docs } = await payload.find({
-      collection: MEDIA,
-      where: { and: [{ id: { in: ids } }, { record: { equals: doc.id } }] },
-      depth: 0,
-      pagination: false,
-      user,
-      overrideAccess: false,
-    })
-    for (const media of docs) {
-      const image = privateImage(media, payload.config.serverURL)
-      if (image) images.set(String(media.id), image)
-    }
-  }
-
-  return projectHomeFields(doc, locale, images, baseline)
+  const photoIds = Array.isArray(activity.photos) ? activity.photos.map(relationshipId) : []
+  return [...new Set([relationshipId(home.banner), ...photoIds].filter((id) => id !== undefined))]
 }
 
-export function projectHomeFields(doc: Row, locale: Locale, images = new Map<string, PublicImage>(), baseline = publicSample): PublicHomeData {
+export function publishedHomeImage(doc: Row, origin: string): PublicImage | undefined {
+  const id = relationshipId(doc.id)
+  const filename = doc.filename
+  if (id === undefined || typeof filename !== 'string' || !filename) return
+  const image = privateImage(doc, origin)
+  if (!image || URL.parse(image.src, origin)?.pathname !== `/api/${MEDIA}/file/${encodeURIComponent(filename)}`) return
+  return { ...image, src: `/school-media/authored/${id}` }
+}
+
+async function homeImages(
+  payload: Payload, doc: Row, context: { user: TypedUser } | { req: PayloadRequest },
+) {
+  const images = new Map<string, PublicImage>()
+  const ids = homeMediaIds(doc)
+  const recordId = relationshipId(doc.id)
+  if (!ids.length || recordId === undefined) return images
+  const release = 'req' in context
+  const { docs } = await payload.find({
+    collection: MEDIA,
+    where: { and: [{ id: { in: ids } }, { record: { equals: recordId } }] },
+    depth: 0,
+    pagination: false,
+    ...context,
+    overrideAccess: release,
+  })
+  for (const file of docs) {
+    const image = release ? publishedHomeImage(file, payload.config.serverURL) : privateImage(file, payload.config.serverURL)
+    if (image) images.set(String(file.id), image)
+  }
+  return images
+}
+
+export async function projectHomeDraft(
+  payload: Payload, user: TypedUser, doc: Row, locale: Locale, baseline?: PublicHomeData,
+): Promise<PublicHomeData> {
+  return projectHomeFields(doc, locale, await homeImages(payload, doc, { user }), baseline)
+}
+
+export async function projectHomeRelease(
+  payload: Payload, req: PayloadRequest, doc: Row, locale: Locale, baseline?: PublicHomeData,
+): Promise<PublicHomeData> {
+  return projectHomeFields(doc, locale, await homeImages(payload, doc, { req }), baseline)
+}
+
+export function projectHomeFields(
+  doc: Row, locale: Locale, images = new Map<string, PublicImage>(), baseline: PublicHomeData = publicSample,
+): PublicHomeData {
   const home = row(doc.home)
   const activity = row(home.activity)
   const savedPhotos = Array.isArray(activity.photos) ? activity.photos : undefined
@@ -75,8 +112,8 @@ export function projectHomeFields(doc: Row, locale: Locale, images = new Map<str
     const image = images.get(String(relationshipId(photo)))
     return image ? [image] : []
   }) ?? []
-  // Payload loads unselected upload relationships as []. Store removal intent separately.
-  const activityPhotos = activity.hideMountedPhotos === true ? [] : baseline.activity.photos
+  // Empty upload arrays are also how Payload represents a first publish with no selected media.
+  const inheritedPhotos = activity.hideMountedPhotos === true ? [] : baseline.activity.photos
   // An untouched imported array and an emptied list both hydrate as [].
   // A saved list always replaces the mount, even when it has only one row.
   const importedHome = doc.kind === 'home' && doc.pathname === '/' && Boolean(text(doc.archiveSourceId))
@@ -110,7 +147,7 @@ export function projectHomeFields(doc: Row, locale: Locale, images = new Map<str
       description: localized(activity.description, baseline.activity.description),
       href: path(activity.href) ?? baseline.activity.href,
       date: day(activity.date) ?? baseline.activity.date,
-      photos: selectedPhotos.length > 0 ? selectedPhotos : activityPhotos,
+      photos: selectedPhotos.length > 0 ? selectedPhotos : inheritedPhotos,
     },
   }
 }

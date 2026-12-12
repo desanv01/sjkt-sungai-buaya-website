@@ -1,3 +1,5 @@
+import { createLocalReq } from 'payload'
+import { authorBlockProjection } from '@/cms/author-projection'
 import { readPublishedHome } from '@/lib/public/published-home'
 import { notFound } from 'next/navigation'
 import { projectReleasedArchive } from '@/cms/archive-projection'
@@ -35,6 +37,8 @@ export default async function PreviewDocument({
 
   const [releases, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()])
   const releasedHome = releasedContent(releases, '/')
+  const req = await createLocalReq({ user }, payload)
+  const blocks = (await authorBlockProjection(payload, [draft], 'draft', req))(draft)
 
   if (draft.kind === 'home') {
     const home = await projectHomeDraft(payload, user, draft, locale, mounted.home)
@@ -47,13 +51,15 @@ export default async function PreviewDocument({
         motto={mounted.motto}
         locale={locale}
         archive={archive}
+        authorBlocks={blocks}
         featuredHref={availableHref(releases, data.activity.href) ?? null}
+        siteLinks={availableSiteLinks(releases)}
       />
     )
   }
 
   const entry = projectPublicContent(draft, pathname)
-  if (!entry || (!draftArchive && entry.kind !== 'profile' && entry.kind !== 'event' && pathname !== '/kalendar')) notFound()
+  if (!entry) notFound()
   const profile = entry.profile && {
     ...entry.profile,
     updates: releasedProfileUpdates(draft.profile, (await readSchoolPublicSnapshot(payload, locale, mounted.home)).releasedUpdatesById),
@@ -76,6 +82,7 @@ export default async function PreviewDocument({
       date={draftArchive?.date ?? entry.date}
       event={entry.event}
       sections={entry.sections}
+      authorBlocks={blocks}
       archive={draftArchive}
       parent={parent}
     >

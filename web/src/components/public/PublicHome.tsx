@@ -1,3 +1,5 @@
+import type { AuthorBlock } from "../../cms/author-projection";
+import { AuthoredSections } from "./AuthoredSections";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { PublicNavigationItem, PublicShortcut } from "../../domain/public";
@@ -100,11 +102,12 @@ type PublicHomeProps = {
   /** Published stories alternate between activities and news in display order. */
   motto?: string;
   stories?: PortalStory[];
+  authorBlocks?: AuthorBlock[];
 };
 
 export async function PublicHome({
   data, locale = data.locale, archive: suppliedArchive, featuredHref = data.activity.href,
-  siteLinks = defaultPublicSiteLinks, motto, stories = [],
+  siteLinks = defaultPublicSiteLinks, motto, stories = [], authorBlocks,
 }: PublicHomeProps) {
   const archive = suppliedArchive === undefined
     ? (await readPublishedArchive())?.pages.find(({ pathname }) => pathname === "/")
@@ -216,6 +219,7 @@ export async function PublicHome({
             </PortalHomeDetails>
           )}
         </div>
+        {authorBlocks?.length ? <div className="portal-home-wrap"><AuthoredSections blocks={authorBlocks} locale={locale} /></div> : null}
       </div>
     </PublicPage>
   );

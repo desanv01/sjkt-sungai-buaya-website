@@ -22,7 +22,7 @@ test("staff previews accept calendar and profile drafts but exclude unlinked or 
   assert.equal(schoolDraftPreviewPath({ kind: "home" }), "/");
   assert.equal(schoolDraftPreviewPath({ kind: "event", pathname: "/api/test" }), undefined);
   assert.equal(schoolDraftPreviewPath({ kind: "profile" }), undefined);
-  assert.equal(schoolDraftPreviewPath({ kind: "page", pathname: "/aktiviti/contoh" }), undefined);
+  assert.equal(schoolDraftPreviewPath({ kind: "page" }), undefined);
 });
 
 test("local times retain the Malaysian midnight boundary when stored as UTC", () => {

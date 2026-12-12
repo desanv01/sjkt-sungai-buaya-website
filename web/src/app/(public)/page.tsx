@@ -33,5 +33,5 @@ export default async function HomePage({ searchParams }: HomeProps) {
   const data = availableHome(states, home, defaultPublicNavigation);
   const archive = release ? release.archive ?? null : baseline?.pages.find(({ pathname }) => pathname === "/") ?? null;
   const featuredHref = availableHref(states, data.activity.href) ?? null;
-  return <PublicHome stories={portalStories(effectiveArchive(states, baseline?.pages ?? []), states, locale)} data={data} motto={mounted.motto} locale={locale} archive={archive} featuredHref={featuredHref} siteLinks={availableSiteLinks(states)} />;
+  return <PublicHome stories={portalStories(effectiveArchive(states, baseline?.pages ?? []), states, locale)} data={data} motto={mounted.motto} locale={locale} archive={archive} featuredHref={featuredHref} authorBlocks={release?.authorBlocks} siteLinks={availableSiteLinks(states)} />;
 }
