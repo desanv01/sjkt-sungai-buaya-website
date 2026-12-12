@@ -213,7 +213,7 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
   const publicPage= <iframe title="Versi semasa" src={path} />
   return <main className={'studio st-'+mode}>
     <header className="st-bar">
-      {editing?<><button className="st-brand" title="Halaman" onClick={()=>selectPanel('Halaman')}><Icon name="school" size={26}/></button>
+      {editing?<><button className="st-brand" title="Buka senarai halaman" onClick={()=>selectPanel('Halaman')}><Icon name="school" size={26}/></button>
       <div className="st-name"><strong>{home?'SJK(T) Sungai Buaya':draft.name}</strong><span>{home?'Utama':draft.path} · {label}</span></div>
       <button className="st-state" onClick={()=>pending?void save():selectPanel('Sejarah')} aria-live="polite"><Icon name={pending?'history':'check'} size={17}/>{status}</button>
       <div className="st-cluster">

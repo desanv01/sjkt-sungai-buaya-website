@@ -314,7 +314,7 @@ try {
   assert.deepEqual(released, {
     pathname: '/', kind: 'home', title: { ms: winningTitle, ta: undefined }, date: undefined,
     sections: [{ ms: 'Synthetic public section', ta: undefined }],
-    authorBlocks: [{ text: { ms: 'Synthetic public section', ta: undefined }, photos: [releasedImage] }],
+    authorBlocks: [{ layout: 'plain', destination: '', text: { ms: 'Synthetic public section', ta: undefined }, photos: [releasedImage] }],
   })
   const fallbackSrc = '/school-media/archive/' + 'b'.repeat(64) + '.webp'
   const syntheticHome = { ...publicSample, banner: { ...publicSample.banner, src: fallbackSrc } }
