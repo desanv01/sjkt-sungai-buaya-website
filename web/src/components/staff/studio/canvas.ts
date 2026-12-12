@@ -40,8 +40,11 @@ export function bindCanvas(doc: Document, draft: CanvasDraft, lang: Lang,
     const el = section.querySelector<HTMLElement>(':scope > [data-copy]')
     if (draft.sections[index]) bind(el,{type:'section',index})
   })
-  doc.querySelectorAll<HTMLElement>('.school-notices li[id]').forEach((item,index) => {
-    if (!draft.notices[index]) return
+  const sources = new Map([...doc.querySelectorAll<HTMLElement>('[data-notice-id]')]
+    .map(el => [el.dataset.noticeId, Number(el.dataset.noticeIndex)] as const))
+  doc.querySelectorAll<HTMLElement>('.school-notices li[id]').forEach(item => {
+    const index = sources.get(item.id)
+    if (index === undefined || !draft.notices[index]) return
     bind(item.querySelector('a,span'),{type:'notice',index})
     item.querySelector('time')?.addEventListener('click', () => select({type:'notice',index}))
   })

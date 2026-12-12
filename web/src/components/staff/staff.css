@@ -95,3 +95,12 @@
 }
 .staff-editor button { background: white; cursor: pointer; }
 .staff-editor button:hover { border-color: var(--staff-accent); }
+
+.link-editor {display:grid;grid-template-columns:minmax(280px,32%) minmax(0,1fr);gap:1rem}
+.link-editor fieldset {min-width:0;border:1px solid #c2d0de;padding:.75rem;border-radius:6px;margin-bottom:.75rem}
+.link-editor label {display:block;margin:.7rem 0}
+.link-editor input:not([type=checkbox]) {display:block;width:100%;box-sizing:border-box}
+.link-editor button {margin:3px}
+.link-editor summary {cursor:pointer;padding:.6rem 0}
+.link-editor > div:last-child {position:sticky;top:0;align-self:start}
+@media(max-width:840px){.link-editor {grid-template-columns:1fr}}

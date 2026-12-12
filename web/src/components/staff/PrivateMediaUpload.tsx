@@ -2,6 +2,7 @@
 
 import { useState, type FormEvent } from 'react'
 import { useRouter } from 'next/navigation'
+import { uploadStaffFile } from '@/lib/staff/upload'
 
 const retryMessage = 'Muat naik gagal. Fail masih dipilih. Cuba lagi.'
 
@@ -17,22 +18,19 @@ export function PrivateMediaUpload({ recordId, firstPage }: { recordId: number |
     if (busy) return
     const form = event.currentTarget
     const fields = new FormData(form)
-    fields.delete('kind')
+    const file = fields.get(kind)
+    const alt = fields.get('alt')
+    if (!(file instanceof File) || typeof alt !== 'string') return
     setBusy(true)
     setResult(undefined)
     try {
-      const response = await fetch('/staff/author/upload', { method: 'POST', body: fields })
-      const data = await response.json().catch(() => undefined)
-      if (!response.ok || !Number.isSafeInteger(data?.id)) {
-        setResult({ message: typeof data?.message === 'string' ? data.message : retryMessage, failed: true })
-        return
-      }
+      await uploadStaffFile({ record: recordId, alt, file, kind })
       form.reset()
       setResult({ message: 'Fail disimpan dalam media persendirian.', failed: false })
       if (firstPage) router.refresh()
       else router.replace(`/staff/media/${recordId}`)
-    } catch {
-      setResult({ message: retryMessage, failed: true })
+    } catch (error) {
+      setResult({ message: error instanceof Error && error.message ? error.message : retryMessage, failed: true })
     } finally {
       setBusy(false)
     }

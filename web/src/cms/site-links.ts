@@ -1,6 +1,10 @@
-import type { GlobalConfig, Payload, PayloadRequest, TextField, TypedUser } from 'payload'
+import { sql } from '@payloadcms/db-postgres'
+import { APIError, Forbidden, type Endpoint, type GlobalConfig, type Payload, type PayloadRequest, type TextField, type TypedUser } from 'payload'
 import type { PublicNavigationItem, PublicShortcut } from '../domain/public'
-import { staffScope } from './access'
+import { relationshipId, staffScope } from './access'
+import { advancePublicRevision } from './release-revision'
+import { isStaffGoogleEnabled } from './google-auth-config'
+import { editorialTransaction, lockSchoolReleaseRevision } from './workflow'
 import { isSchoolPath, localized } from './fields'
 
 export const SITE_LINKS = 'school-site-links'
@@ -21,10 +25,79 @@ function target(required = false): TextField {
 
 const owner = ({ req }: { req: PayloadRequest }) => staffScope(req.user)?.role === 'owner'
 
+async function readSiteLinksRevision(req: PayloadRequest) {
+  const { docs: [latest] } = await req.payload.findGlobalVersions({
+    slug: SITE_LINKS, req, overrideAccess: false, sort: '-id', limit: 1, depth: 0,
+  })
+  return { revision: latest ? relationshipId(latest.id) ?? 0 : 0, draft: latest?.version ?? null }
+}
+
+function siteLinksData(value: unknown) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw new APIError('Semak pautan yang dimasukkan.', 400)
+  const { customNavigation, customShortcuts, navigation, shortcuts } = value as Record<string, unknown>
+  if (typeof customNavigation !== 'boolean' || typeof customShortcuts !== 'boolean' ||
+      !Array.isArray(navigation) || !Array.isArray(shortcuts)) throw new APIError('Semak pautan yang dimasukkan.', 400)
+  return { customNavigation, customShortcuts, navigation, shortcuts }
+}
+
+const privateSiteLinks = { 'Cache-Control': 'private, no-store' }
+const siteLinksCommands: Endpoint[] = [
+  {
+    method: 'get', path: '/workflow', handler: async (req) => {
+      if (!req.user) return new Response(null, { status: 401, headers: privateSiteLinks })
+      if (!owner({ req })) throw new Forbidden()
+      const { revision, draft } = await readSiteLinksRevision(req)
+      return Response.json({ revision, draft }, { headers: { ...privateSiteLinks, ETag: '"' + revision + '"' } })
+    },
+  },
+  {
+    method: 'post', path: '/workflow', handler: async (req) => {
+      if (!req.user) return new Response(null, { status: 401, headers: privateSiteLinks })
+      if (!owner({ req })) throw new Forbidden()
+      const from = req.headers.get('if-match')
+      if (from === null) throw new APIError('A saved revision is required.', 428)
+      if (!/^"\d{1,10}"$/.test(from)) throw new APIError('An invalid revision was supplied.', 400)
+      const input = await req.json?.().catch(() => null) as { action?: unknown; data?: unknown } | null
+      if (input?.action !== 'save' && input?.action !== 'publish') throw new APIError('Pilih tindakan yang sah.', 400)
+      const db = req.payload.db
+      const transactionID = await db.beginTransaction()
+      if (transactionID == null) throw new APIError('The site links transaction could not start.', 503)
+      req.transactionID = transactionID
+      try {
+        const tx = await editorialTransaction(req)
+        await tx.execute(sql`select pg_advisory_xact_lock(14819161, 1)`)
+        const current = await readSiteLinksRevision(req)
+        if (from !== '"' + current.revision + '"') throw new APIError('Site links changed. Reload the saved revision.', 412)
+        const saving = input.action === 'save'
+        const data = siteLinksData(saving ? input.data : current.draft)
+        if (!saving) await lockSchoolReleaseRevision(req)
+        req.context.schoolSiteLinksCommand = true
+        await req.payload.updateGlobal({
+          slug: SITE_LINKS, req, overrideAccess: false, draft: saving, depth: 0,
+          data: { ...data, _status: saving ? 'draft' : 'published' },
+        })
+        if (!saving) await advancePublicRevision(req)
+        const { revision } = await readSiteLinksRevision(req)
+        await db.commitTransaction(transactionID)
+        return Response.json({ revision }, { headers: { ...privateSiteLinks, ETag: '"' + revision + '"' } })
+      } catch (error) {
+        await db.rollbackTransaction(transactionID)
+        throw error
+      } finally {
+        delete req.context.schoolSiteLinksCommand
+        delete req.transactionID
+      }
+    },
+  },
+]
 export const SchoolSiteLinks: GlobalConfig = {
   slug: SITE_LINKS,
   label: 'Navigasi dan pautan laman',
-  access: { read: owner, update: owner, readVersions: owner },
+  access: {
+    read: owner, readVersions: owner,
+    update: ({ req }) => owner({ req }) && (!isStaffGoogleEnabled() || req.context.schoolSiteLinksCommand === true),
+  },
+  endpoints: siteLinksCommands,
   admin: { preview: () => SITE_LINKS_PREVIEW },
   versions: { drafts: true, max: 25 },
   fields: [

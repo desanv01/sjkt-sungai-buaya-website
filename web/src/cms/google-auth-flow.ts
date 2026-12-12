@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { getPayload, type Payload } from 'payload'
+import { getPayload } from 'payload'
 import { relationshipId, staffScope } from './access'
 import { getStaffGoogleConfig, STAFF_GOOGLE_CALLBACK } from './google-auth-config'
 import { exchangeGoogleCode, googleAuthorizationUrl, hashToken, randomToken, validToken } from './google-oidc'
@@ -24,10 +24,10 @@ async function getIdentityPayload() {
   return getPayload({ config })
 }
 
-async function issueSession(payload: Payload, staffId: number, headers: Headers) {
+async function issueSession(db: Pick<ReturnType<typeof identityDb>, 'query'>, staffId: number, headers: Headers) {
   const session = newSessionCredentials()
   const previous = cookieToken(headers, staffGoogleCookie)
-  await identityDb(payload).query(
+  const { rowCount } = await db.query(
     `WITH removed AS (DELETE FROM school_google_staff_session
        WHERE token_hash = $3 OR created_at <= now() - interval '4 hours'
          OR touched_at <= now() - interval '30 minutes')
@@ -35,11 +35,16 @@ async function issueSession(payload: Payload, staffId: number, headers: Headers)
      SELECT $1, id FROM school_staff WHERE id = $2 AND active`,
     [session.hash, staffId, previous ? hashToken(previous) : null],
   )
+  if (!rowCount) throw new Error('The school session could not be issued.')
   return session.value
 }
 
-function signedIn(origin: string, token: string) {
-  const result = NextResponse.redirect(new URL('/staff', origin), { status: 303, headers: privateAuthHeaders })
+function staffLoginDestination(value: unknown) {
+  return value === '/staff/author' || value === '/staff/records' ? value : '/staff'
+}
+
+function signedIn(origin: string, token: string, destination: unknown = '/staff') {
+  const result = NextResponse.redirect(new URL(staffLoginDestination(destination), origin), { status: 303, headers: privateAuthHeaders })
   result.cookies.set(staffGoogleCookie, token, { ...staffCookieOptions, maxAge: staffSessionLifetime })
   result.cookies.set(staffGoogleConfirm, '', { ...staffCookieOptions, maxAge: 0 })
   return result
@@ -58,8 +63,9 @@ export async function startGoogleSignIn(request: Request) {
   await identityDb(payload).query(
     `WITH expired AS (DELETE FROM school_google_auth_flow WHERE expires_at <= now())
      INSERT INTO school_google_auth_flow (state_hash, browser_hash, nonce, verifier, invite_hash, return_to, expires_at)
-     VALUES ($1, $2, $3, $4, $5, '/staff', now() + interval '10 minutes')`,
-    [hashToken(state), hashToken(browser), nonce, verifier, validToken(invite) ? hashToken(invite) : null],
+     VALUES ($1, $2, $3, $4, $5, $6, now() + interval '10 minutes')`,
+    [hashToken(state), hashToken(browser), nonce, verifier, validToken(invite) ? hashToken(invite) : null,
+      staffLoginDestination(values?.get('returnTo'))],
   )
   const response = NextResponse.redirect(googleAuthorizationUrl(config, state, nonce, verifier), { status: 303, headers: privateAuthHeaders })
   response.cookies.set(staffGoogleBrowser, browser, { ...staffCookieOptions, maxAge: 600 })
@@ -82,9 +88,9 @@ export async function finishGoogleSignIn(request: Request) {
   try {
     const payload = await getIdentityPayload()
     const db = identityDb(payload)
-    const { rows: [flow] } = await db.query<{ nonce: string; verifier: string; invite_hash: string | null }>(
+    const { rows: [flow] } = await db.query<{ nonce: string; verifier: string; invite_hash: string | null; return_to: string }>(
       `DELETE FROM school_google_auth_flow WHERE state_hash = $1 AND browser_hash = $2
-       AND expires_at > now() RETURNING nonce, verifier, invite_hash`, [hashToken(state), hashToken(browser)],
+       AND expires_at > now() RETURNING nonce, verifier, invite_hash, return_to`, [hashToken(state), hashToken(browser)],
     )
     if (!flow) return failure
     const account = await exchangeGoogleCode(config, code, flow.nonce, flow.verifier)
@@ -109,7 +115,7 @@ export async function finishGoogleSignIn(request: Request) {
          WHERE i.subject = $1 AND lower(trim(s.email)) = $2 AND s.active`, [account.subject, account.email],
       )
       if (!staff) return failure
-      response = signedIn(config.origin, await issueSession(payload, staff.id, request.headers))
+      response = signedIn(config.origin, await issueSession(db, staff.id, request.headers), flow.return_to)
     }
     response.cookies.set(staffGoogleBrowser, '', { ...staffCookieOptions, maxAge: 0 })
     return response
@@ -160,8 +166,9 @@ export async function acceptGoogleInvitation(request: Request) {
     await client.query('INSERT INTO school_google_staff_identity (staff_id, subject) VALUES ($1, $2)', [invite.staff_id, pending.subject])
     await client.query('UPDATE school_staff SET active = true, invitation_pending = false WHERE id = $1', [invite.staff_id])
     await client.query('DELETE FROM school_google_staff_invite WHERE staff_id = $1', [invite.staff_id])
+    const session = await issueSession(client, invite.staff_id, request.headers)
     await client.query('COMMIT')
-    return signedIn(config.origin, await issueSession(payload, invite.staff_id, request.headers))
+    return signedIn(config.origin, session)
   } catch {
     await client.query('ROLLBACK')
     return backToSignIn(config.origin)

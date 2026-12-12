@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { createRemoteJWKSet, jwtVerify, type JWTPayload } from 'jose'
+import { createRemoteJWKSet, jwtVerify, type JWTPayload, type JWTVerifyGetKey } from 'jose'
 import { getStaffGoogleConfig } from './google-auth-config'
 
 const googleKeys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'))
@@ -46,7 +46,11 @@ export async function exchangeGoogleCode(config: GoogleConfig, code: string, non
   if (!response.ok) return null
   const tokens = await response.json() as { id_token?: unknown }
   if (typeof tokens.id_token !== 'string') return null
-  const { payload } = await jwtVerify(tokens.id_token, googleKeys, {
+  return verifyGoogleIdToken(tokens.id_token, config, nonce)
+}
+
+export async function verifyGoogleIdToken(token: string, config: GoogleConfig, nonce: string, keys: JWTVerifyGetKey = googleKeys) {
+  const { payload } = await jwtVerify(token, keys, {
     issuer: ['https://accounts.google.com', 'accounts.google.com'], audience: config.clientId,
     algorithms: ['RS256'], requiredClaims: ['sub', 'iat', 'exp', 'nonce', 'email', 'email_verified'],
     maxTokenAge: '10m', clockTolerance: 10,

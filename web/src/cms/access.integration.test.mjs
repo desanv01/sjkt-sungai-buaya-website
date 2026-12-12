@@ -528,7 +528,7 @@ try {
 
   console.log('Passed route policy, archive draft fallback, repeatable-read rename, durable withdrawals, revision watermark, and guarded home adoption.')
 
-  console.log('Passed concurrent saves (200/409), published projection and rollback, and seven attributed audit entries.')
+  console.log('Passed concurrent saves (200/409), published projection and rollback, and attributed audit entries.')
 
   console.log('Passed first-owner, scoped accounts, drafts, review, publish, unpublish, restore, draft projection, private metadata and file delivery.')
 } finally {

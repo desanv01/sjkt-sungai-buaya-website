@@ -56,7 +56,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     })),
     notices: (home?.notices ?? []).map(n => ({ title: pair(n.title), year: n.year, date: n.date || '', href: n.href || '' })),
     archive: (doc.archiveEdits ?? []).map(row => ({ label: row.label, value: row.value ?? '' })),
-    canUpload: canCreate, canPreview: !!current.path,
+    canUpload: staff.role === 'owner' || staff.assignedRecordIds.has(String(id)), canPreview: !!current.path,
   }
   const history = (await payload.findVersions({ ...opts, collection: CONTENT,
     where: { parent: { equals: id } }, limit: 50, sort: '-id',

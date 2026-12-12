@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { googleAuthorizationUrl, hashToken, randomToken, verifiedGoogleAccount } from './google-oidc.ts'
+import { googleAuthorizationUrl, hashToken, randomToken, verifiedGoogleAccount, verifyGoogleIdToken } from './google-oidc.ts'
 import { cookieToken, googleStaffStrategy, revokeGoogleSession, staffGoogleCookie } from './google-session.ts'
 
 const config = {
@@ -65,4 +65,69 @@ test('Google auth rejects legacy and ambiguous cookies and revokes the opaque se
   assert.equal(await getUser(), null)
   assert.equal(operations.find(({ statement }) => statement.startsWith('DELETE')).values[0], hashToken(token))
   assert.ok(operations.every(({ values }) => !values.includes(token)))
+})
+
+
+test('signed OIDC fixture enforces issuer, audience, token age and nonce', async () => {
+  const { createLocalJWKSet, exportJWK, generateKeyPair, SignJWT } = await import('jose')
+  const { publicKey, privateKey } = await generateKeyPair('RS256')
+  const keys = createLocalJWKSet({ keys: [{ ...await exportJWK(publicKey), kid: 'fixture' }] })
+  const sign = ({ issuer = 'https://accounts.google.com', audience = config.clientId, issuedAt = '0s', tokenNonce = nonce } = {}) =>
+    new SignJWT({ ...claims, nonce: tokenNonce }).setProtectedHeader({ alg: 'RS256', kid: 'fixture' })
+      .setIssuer(issuer).setAudience(audience).setIssuedAt(issuedAt).setExpirationTime('5min').sign(privateKey)
+
+  assert.equal((await verifyGoogleIdToken(await sign(), config, nonce, keys)).subject, claims.sub)
+  await assert.rejects(verifyGoogleIdToken(await sign({ issuer: 'https://fake.invalid' }), config, nonce, keys), { code: 'ERR_JWT_CLAIM_VALIDATION_FAILED' })
+  await assert.rejects(verifyGoogleIdToken(await sign({ audience: 'other-client' }), config, nonce, keys), { code: 'ERR_JWT_CLAIM_VALIDATION_FAILED' })
+  await assert.rejects(verifyGoogleIdToken(await sign({ issuedAt: '-20min' }), config, nonce, keys), { code: 'ERR_JWT_EXPIRED' })
+  assert.equal(await verifyGoogleIdToken(await sign({ tokenNonce: 'foreign-session' }), config, nonce, keys), null)
+})
+test('database revokes staff sessions on role and grant loss and protects the last bound owner', {
+  skip: process.env.SCHOOL_STAFF_DATABASE_TEST !== 'true',
+}, async () => {
+  const url = new URL(process.env.DATABASE_URL)
+  assert.equal(url.hostname, '127.0.0.1', 'Run fixture only on the isolated loopback school stack')
+  const { Client } = await import('pg')
+  const { drizzle } = await import('drizzle-orm/node-postgres')
+  const { up: createIdentityTables } = await import('../migrations/20261212_140000_staff_google_identity.ts')
+  const { up: createRevocationTriggers } = await import('../migrations/20261212_170000_staff_revocation.ts')
+  const client = new Client({ connectionString: url.href, connectionTimeoutMillis: 5000 })
+  await client.connect()
+  const schema = 'school_identity_test_' + randomToken().slice(0, 12).replace(/[^a-zA-Z0-9]/g, 'x')
+  try {
+    await client.query('BEGIN')
+    await client.query('CREATE SCHEMA ' + schema)
+    await client.query('SET LOCAL search_path TO ' + schema)
+    await client.query(`
+      CREATE TABLE school_staff (
+        id integer PRIMARY KEY, role text NOT NULL, active boolean NOT NULL, email text NOT NULL, may_create_drafts boolean
+      );
+      CREATE TABLE school_staff_rels (parent_id integer NOT NULL, path text NOT NULL);
+    `)
+    const db = drizzle({ client })
+    await createIdentityTables({ db })
+    await createRevocationTriggers({ db })
+    await client.query(`
+      INSERT INTO school_staff VALUES (1, 'owner', true, 'synthetic-owner@gmail.com', true),
+        (2, 'publisher', true, 'synthetic-publisher@gmail.com', true);
+      INSERT INTO school_google_staff_identity VALUES (1, 'owner-subject'), (2, 'publisher-subject');
+      INSERT INTO school_staff_rels VALUES (2, 'assignedRecords');
+      INSERT INTO school_google_staff_session (token_hash, staff_id) VALUES ('synthetic-grant-session', 2);
+      DELETE FROM school_staff_rels WHERE parent_id = 2;
+    `)
+    const sessions = () => client.query('SELECT token_hash FROM school_google_staff_session WHERE staff_id = 2')
+    assert.equal((await sessions()).rowCount, 0)
+    await client.query(`
+      INSERT INTO school_google_staff_session (token_hash, staff_id) VALUES ('synthetic-role-session', 2);
+      UPDATE school_staff SET role = 'contributor' WHERE id = 2;
+    `)
+    assert.equal((await sessions()).rowCount, 0)
+    await client.query('SAVEPOINT last_owner')
+    await assert.rejects(client.query('UPDATE school_staff SET active = false WHERE id = 1'), /active Google school owner/)
+    await client.query('ROLLBACK TO SAVEPOINT last_owner')
+    assert.equal((await client.query('SELECT active FROM school_staff WHERE id = 1')).rows[0].active, true)
+  } finally {
+    await client.query('ROLLBACK')
+    await client.end()
+  }
 })

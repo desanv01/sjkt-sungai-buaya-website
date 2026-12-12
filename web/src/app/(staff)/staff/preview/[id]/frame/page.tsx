@@ -52,6 +52,8 @@ async function PreviewBody({
     const data = homeWithSiteLinks(releases, home, siteLinks, baseline?.pages)
     const archive = draftArchive ?? releasedHome?.archive ?? baseline?.pages.find((page) => page.pathname === '/') ?? null
     return (
+      <>
+      {home.notices.map((notice,index)=><span hidden key={notice.id} data-notice-id={notice.id} data-notice-index={index} />)}
       <PublicHome
         stories={portalStories(effectiveArchive(releases, baseline?.pages ?? []), releases, locale)}
         data={data}
@@ -62,6 +64,7 @@ async function PreviewBody({
         featuredHref={availableHref(releases, data.activity.href) ?? null}
         siteLinks={availableSiteLinks(releases)}
       />
+      </>
     )
   }
 
