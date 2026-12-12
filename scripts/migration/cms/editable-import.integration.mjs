@@ -108,6 +108,7 @@ try {
       assert.deepEqual((await publishedHome(mounted)).activity.photos, mounted.activity.photos)
       const removed = await updateHome({ home: { activity: { photos: [] } }, _status: 'published' })
       assert.equal(removed.home.activity.hideMountedPhotos, true)
+      await payload.delete({ collection: 'private-media', id: photo.id, user: ownerUser, overrideAccess: false })
       assert.deepEqual((await publishedHome(mounted)).activity.photos, [])
     }
 

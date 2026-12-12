@@ -238,7 +238,9 @@ try {
   assert.equal(publishedHome.banner.src, fallbackSrc)
   const photoFallback = { ...syntheticHome, activity: { ...syntheticHome.activity, photos: [syntheticHome.banner] } }
   const emptyPhotos = projectHomeFields({ home: { activity: { photos: [] } } }, 'ms', undefined, photoFallback)
-  assert.deepEqual(emptyPhotos.activity.photos, [], 'An intentionally empty photo list is public as empty')
+  assert.deepEqual(emptyPhotos.activity.photos, photoFallback.activity.photos, 'An untouched imported relationship inherits mounted photos')
+  const hidden = projectHomeFields({ home: { activity: { photos: [], hideMountedPhotos: true } } }, 'ms', undefined, photoFallback)
+  assert.deepEqual(hidden.activity.photos, [], 'An editor can explicitly hide mounted photos')
   assert.deepEqual(projectHomeFields({}, 'ms', undefined, photoFallback).activity.photos, photoFallback.activity.photos)
   assert.ok(publishedHome.activity.photos.every((photo) => photo.src.startsWith('/school-media/')))
   assert.equal(publishedHome.greeting.ms, draftData.home.greeting.ms)
