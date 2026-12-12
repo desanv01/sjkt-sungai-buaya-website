@@ -12,7 +12,16 @@ import { eventField } from './event-fields'
 import { projectEvent } from './event-projection'
 import { profileField } from './profile-fields'
 
+function eventPublicationIssue(doc: Record<string, unknown>) {
+  if (doc.kind !== 'event') return
+  const pathname = managedSchoolPath(doc.pathname)
+  if (!pathname || pathname === '/kalendar' || !projectEvent(doc.event, doc.date)) {
+    return 'Tetapkan laluan acara dan semak tarikh atau masa sebelum menerbitkan.'
+  }
+}
+
 export const SchoolContent: CollectionConfig = {
+  custom: { schoolPublicationIssue: eventPublicationIssue },
   slug: CONTENT,
   disableBulkEdit: true,
   disableBulkDelete: true,
@@ -96,10 +105,10 @@ export const SchoolContent: CollectionConfig = {
         || (data._status === undefined && req.context.schoolReleaseWrite === true)
       if ((data.kind ?? originalDoc?.kind) === 'event' && releasing) {
         const event = data.event === null ? null : { ...originalDoc?.event, ...data.event }
-        const pathname = managedSchoolPath(candidate)
-        if (!pathname || pathname === '/kalendar' || !projectEvent(event, data.date === undefined ? originalDoc?.date : data.date)) {
-          throw new APIError('Tetapkan laluan acara dan semak tarikh atau masa sebelum menerbitkan.', 400)
-        }
+        const issue = eventPublicationIssue({
+          kind: 'event', pathname: candidate, event, date: data.date === undefined ? originalDoc?.date : data.date,
+        })
+        if (issue) throw new APIError(issue, 400)
       }
       const staff = staffScope(req.user)
       if (staff?.role === 'contributor' && data._status !== 'draft') throw new Forbidden()

@@ -1,3 +1,4 @@
+import "./portal-inner.css";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { formatActivityDate, labels, localizedHref, type Locale, type Localized, type PublicSiteLinks } from "../../lib/public/content";
