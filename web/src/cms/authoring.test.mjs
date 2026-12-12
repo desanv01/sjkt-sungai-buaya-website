@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { authorBlockProjection } from './author-projection.ts'
-import { hasSectionPhoto } from './author-photo.ts'
+import { authorizePhotoAfterScheduling, hasSectionPhoto } from './author-photo.ts'
 
 const origin = 'https://example.invalid'
 const image = (id, record, filename, mimeType = 'image/webp') => ({
@@ -35,4 +35,22 @@ test('authoring projections retain placement order and record-bound image access
   assert.equal(options[1].overrideAccess, true)
   assert.equal(hasSectionPhoto(record, 11), true)
   assert.equal(hasSectionPhoto({ sections: [{ text: { ms: ' ' }, photos: [11] }] }, 11), false)
+})
+
+test('the first direct photo read after expiry settles the withdrawal before authorizing storage', async () => {
+  let lookup = 0
+  let published = true
+  const findPublishedPhoto = async () => {
+    lookup++
+    return published ? { id: 42 } : undefined
+  }
+
+  assert.deepEqual(await authorizePhotoAfterScheduling(async () => {}, findPublishedPhoto), { id: 42 })
+  assert.equal(await authorizePhotoAfterScheduling(async () => { published = false }, findPublishedPhoto), undefined)
+  assert.equal(lookup, 2)
+
+  published = true
+  const failed = async () => { throw new Error('Synthetic scheduler failure') }
+  assert.equal(await authorizePhotoAfterScheduling(failed, findPublishedPhoto), undefined)
+  assert.equal(lookup, 2, 'a failed scheduler must not query or authorize a stale release')
 })

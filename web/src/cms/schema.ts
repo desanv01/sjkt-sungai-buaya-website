@@ -6,11 +6,16 @@ import { PrivateMedia } from './media'
 import { StaffAccounts } from './staff'
 import { PublicRevision } from './release-revision'
 import { PublicWithdrawals } from './withdrawals'
+import { PublicationSchedules } from './scheduling/collection'
+import { isPublicationSchedulingEnabled } from './scheduling/settings'
 
 export const cmsSchema = {
   staffCollection: STAFF,
   uploadCollections: [MEDIA],
-  collections: [StaffAccounts, SchoolContent, PrivateMedia, EditorialAudit, PublicWithdrawals, PublicRevision],
+  collections: [
+    StaffAccounts, SchoolContent, PrivateMedia, EditorialAudit, PublicWithdrawals, PublicRevision,
+    ...(isPublicationSchedulingEnabled() ? [PublicationSchedules] : []),
+  ],
 } satisfies {
   staffCollection: string
   uploadCollections: string[]

@@ -12,3 +12,15 @@ export function hasSectionPhoto(record: { sections?: unknown }, id: number) {
     Array.isArray(section.photos) && section.photos.some((media: unknown) => relationshipId(media) === id),
   )
 }
+
+export async function authorizePhotoAfterScheduling<T>(
+  applyPublicationSchedules: () => Promise<void>, findPublishedPhoto: () => Promise<T | undefined>,
+) {
+  try {
+    await applyPublicationSchedules()
+  } catch {
+    // A due withdrawal may still be pending after a failed scheduling transaction.
+    return
+  }
+  return findPublishedPhoto()
+}

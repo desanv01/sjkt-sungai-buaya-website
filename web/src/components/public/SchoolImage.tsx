@@ -25,7 +25,7 @@ export function SchoolImage({
       sizes={sizes}
       loading={featured ? "eager" : "lazy"}
       fetchPriority={featured ? "high" : undefined}
-      unoptimized={!/^\/school-media\/[^/]+$/u.test(image.src)}
+      unoptimized
       onError={() => setFailedSrc(image.src)}
     />
   );

@@ -8,6 +8,7 @@ import { ArtworkTranscript } from "./ArtworkTranscript";
 import { Words } from "./PublicChrome";
 import { SchoolCountdown } from "./SchoolCountdown";
 import "./archive.css";
+import { PhotoViewer } from "./PhotoViewer";
 
 type ArchiveMediaText = {
   artwork: ArtworkIndex;
@@ -148,8 +149,8 @@ export async function PublishedArchive({ page, locale }: { page: ArchivePage; lo
   const [artwork, imageAlternatives] = await Promise.all([readPublishedArtwork(), readImageAlternatives()]);
   const mediaText = { artwork, imageAlternatives };
   return (
-    <div className="school-source-archive" data-source-page={page.id}>
+    <PhotoViewer locale={locale}><div className="school-source-archive" data-source-page={page.id}>
       {page.sections.map((section) => <ArchiveSectionContent key={section.id} page={page} section={section} locale={locale} mediaText={mediaText} />)}
-    </div>
+    </div></PhotoViewer>
   );
 }

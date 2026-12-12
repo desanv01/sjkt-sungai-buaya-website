@@ -1,9 +1,10 @@
 import { createLocalReq, getPayload, type Payload } from 'payload'
 import { CONTENT, MEDIA, relationshipId } from '@/cms/access'
-import { hasSectionPhoto } from '@/cms/author-photo'
+import { authorizePhotoAfterScheduling, hasSectionPhoto } from '@/cms/author-photo'
 import { projectReleasedArchive } from '@/cms/archive-projection'
 import { homeMediaIds, publishedHomeImage } from '@/cms/home-preview'
 import { projectPublicContent } from '@/cms/published'
+import { runDuePublicationSchedules } from '@/cms/scheduling/service'
 import { isCmsConfigured } from '@/cms-settings'
 import { isPublicContentPath } from '@/lib/public/release-routing'
 
@@ -37,17 +38,19 @@ export async function GET(request: Request, { params }: { params: Promise<{ phot
   if (id === undefined || !isCmsConfigured()) return unavailable()
   const { default: config } = await import('@payload-config')
   const payload = await getPayload({ config })
-  const { docs: [file] } = await payload.find({
-    collection: MEDIA, depth: 0, limit: 1, where: { id: { equals: id } }, overrideAccess: true,
+  const authorized = await authorizePhotoAfterScheduling(() => runDuePublicationSchedules(payload), async () => {
+    const { docs: [file] } = await payload.find({
+      collection: MEDIA, depth: 0, limit: 1, where: { id: { equals: id } }, overrideAccess: true,
+    })
+    if (!file || typeof file.filename !== 'string' || typeof file.mimeType !== 'string') return
+    const recordId = relationshipId(file.record)
+    if (recordId === undefined || !publishedHomeImage(file, payload.config.serverURL)) return
+    if (await releasedRecordUses(payload, recordId, id)) {
+      return { file, filename: file.filename, mimeType: file.mimeType }
+    }
   })
-  if (!file || typeof file.filename !== 'string' || typeof file.mimeType !== 'string') return unavailable()
-  const { filename, mimeType } = file
-  const recordId = relationshipId(file.record)
-  if (recordId === undefined) return unavailable()
-
-  if (!publishedHomeImage(file, payload.config.serverURL) || !(await releasedRecordUses(payload, recordId, id))) {
-    return unavailable()
-  }
+  if (!authorized) return unavailable()
+  const { file, filename, mimeType } = authorized
 
   const req = await createLocalReq({ req: { headers: request.headers, signal: request.signal } }, payload)
   const upload = payload.collections[MEDIA].config.upload
