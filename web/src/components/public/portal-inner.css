@@ -46,3 +46,6 @@ body:has(.photo-lightbox[open]){overflow:hidden}
 .school-ui .photo-stage[data-zoom=true] img{width:max(150%,1200px);height:auto;max-width:none}
 @media(prefers-reduced-motion:no-preference){.school-ui .school-source-gallery img,.school-ui .album-card{transition:transform .2s ease}.school-ui .album-card:hover{transform:translateY(-3px)}}
 @container school (max-width:650px){.school-ui .school-inner-content{margin-top:20px}.school-ui .report-link{gap:12px}.school-ui .report-link img{aspect-ratio:1}.school-ui .report-link h3{font-size:15px}.school-ui .photo-controls{font-size:13px}.school-ui .albums-toolbar input{width:100%}.school-ui .albums-toolbar strong{margin:0}.school-ui .school-source-gallery ol{padding-inline:0;gap:6px}.school-ui .albums-toolbar{padding:14px}.school-ui .album-grid{gap:18px}}
+
+/* Keep small foreground text legible on tinted backgrounds in all three palettes. */
+.school-ui .school-inner-content :is(.school-notices time, .school-post-date, .school-news-copy time, .school-list a, .school-link-panel a span:last-child) { color: var(--link); }
