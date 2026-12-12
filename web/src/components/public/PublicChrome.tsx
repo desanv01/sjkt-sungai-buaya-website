@@ -132,7 +132,7 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
   const nav = <nav aria-label={t("Navigasi utama", "முதன்மை வழிசெலுத்தல்")}><ul>{links(navigation)}</ul></nav>;
   const preferences = <div className="portal-prefs">
     <details className="portal-menu" name={id}>
-      <summary aria-label={t("Bahasa", "மொழி")}>{t("Bahasa Melayu", "தமிழ்")} <PortalIcon name="down" size={13} /></summary>
+      <summary>{t("Bahasa Melayu", "தமிழ்")} <PortalIcon name="down" size={13} /></summary>
       <div>
         <Link href={alternate} lang="ms" onClick={dismiss} aria-current={locale === "ms" || undefined}>Bahasa Melayu</Link>
         <Link href={localizedHref(alternate, "ta")} lang="ta" onClick={dismiss} aria-current={locale === "ta" || undefined}>தமிழ்</Link>
