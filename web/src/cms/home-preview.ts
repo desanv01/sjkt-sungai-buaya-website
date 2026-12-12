@@ -77,6 +77,11 @@ export function projectHomeFields(doc: Row, locale: Locale, images = new Map<str
   }) ?? []
   // Payload loads unselected upload relationships as []. Store removal intent separately.
   const activityPhotos = activity.hideMountedPhotos === true ? [] : baseline.activity.photos
+  // An untouched imported array and an emptied list both hydrate as [].
+  // A saved list always replaces the mount, even when it has only one row.
+  const importedHome = doc.kind === 'home' && doc.pathname === '/' && Boolean(text(doc.archiveSourceId))
+  const inheritNotices = home.hideMountedNotices !== true &&
+    (!Array.isArray(home.notices) || (importedHome && home.notices.length === 0))
 
   return {
     ...baseline,
@@ -85,7 +90,7 @@ export function projectHomeFields(doc: Row, locale: Locale, images = new Map<str
     greeting: localized(home.greeting, baseline.greeting),
     seasonalGreeting: localized(home.seasonalGreeting, baseline.seasonalGreeting),
     banner: images.get(String(relationshipId(home.banner))) ?? baseline.banner,
-    notices: Array.isArray(home.notices) ? home.notices.flatMap((item, index) => {
+    notices: inheritNotices ? baseline.notices : Array.isArray(home.notices) ? home.notices.flatMap((item, index) => {
       const notice = row(item)
       const title = localized(notice.title, { ms: '' })
       const date = day(notice.date)
@@ -93,7 +98,7 @@ export function projectHomeFields(doc: Row, locale: Locale, images = new Map<str
       return title.ms && typeof year === 'number' && Number.isInteger(year) ? [{
         id: `pengumuman-${index + 1}`, title, year, date, href: path(notice.href),
       }] : []
-    }) : baseline.notices,
+    }) : [],
     shortcuts: Array.isArray(home.shortcuts) ? home.shortcuts.flatMap((item) => {
       const shortcut = row(item)
       const href = path(shortcut.href)
