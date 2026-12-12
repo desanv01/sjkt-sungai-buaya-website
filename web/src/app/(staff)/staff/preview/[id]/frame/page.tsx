@@ -23,6 +23,8 @@ import { homeWithSiteLinks } from '@/lib/public/site-links'
 import { availableHref, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
 import { publicBreadcrumb, sourceLink } from '@/lib/public/routes'
 
+export const metadata = { title: 'Paparan draf' }
+
 export const dynamic = 'force-dynamic'
 
 export default async function PreviewDocument(props: Parameters<typeof PreviewBody>[0]) {

@@ -4,6 +4,8 @@ import { PreviewFrame } from '@/components/staff/PreviewFrame'
 import { StaffHeader } from '@/components/staff/StaffHeader'
 import '@/components/staff/staff.css'
 
+export const metadata = { title: 'Pratonton draf' }
+
 export const dynamic = 'force-dynamic'
 
 export default async function PreviewPage({ params }: { params: Promise<{ id: string }> }) {

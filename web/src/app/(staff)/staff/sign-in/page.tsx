@@ -5,6 +5,8 @@ import { isStaffGoogleEnabled } from '@/cms/google-auth-config'
 import { LocalLogin } from './LocalLogin'
 import './login.css'
 
+export const metadata = { title: 'Log masuk guru' }
+
 export const dynamic = 'force-dynamic'
 export default async function SignIn({searchParams}:{searchParams:Promise<{error?:string}>}) {
   if(!isCmsConfigured())notFound()

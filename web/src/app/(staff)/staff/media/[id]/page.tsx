@@ -6,6 +6,8 @@ import { canPerformEditorialAction } from '@/domain/publication'
 import { PrivateMediaUpload } from '@/components/staff/PrivateMediaUpload'
 import '@/components/staff/staff.css'
 
+export const metadata = { title: 'Media peribadi' }
+
 export const dynamic = 'force-dynamic'
 
 export default async function StaffMediaPage({ params, searchParams }: {

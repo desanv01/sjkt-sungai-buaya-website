@@ -12,6 +12,8 @@ import type { CanvasDraft, Row } from '@/components/staff/studio/model'
 import { Studio } from '@/components/staff/studio/Studio'
 import '@/components/staff/studio/studio.css'
 
+export const metadata = { title: 'Penyunting laman' }
+
 export const dynamic = 'force-dynamic'
 const pair = (t?: { ms?: string; ta?: string | null }) => ({ ms: t?.ms || '', ta: t?.ta || '' })
 

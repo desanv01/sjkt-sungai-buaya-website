@@ -8,6 +8,8 @@ import { canPerformEditorialAction } from '@/domain/publication'
 import '@/components/staff/staff.css'
 import '@/components/staff/dashboard.css'
 
+export const metadata = { title: 'Senarai kandungan' }
+
 export const dynamic = 'force-dynamic'
 
 const statuses = [

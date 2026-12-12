@@ -8,6 +8,8 @@ import { inviteStaff, sendStaffInvitation } from '@/cms/staff-recovery'
 import { StaffHeader } from '@/components/staff/StaffHeader'
 import '@/components/staff/staff.css'
 
+export const metadata = { title: 'Akses guru' }
+
 export const dynamic = 'force-dynamic'
 
 const resultMessages: Record<string, string> = {

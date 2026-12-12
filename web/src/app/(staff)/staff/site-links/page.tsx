@@ -5,6 +5,8 @@ import { LinkEditor } from './LinkEditor'
 import { StaffHeader } from '@/components/staff/StaffHeader'
 import '@/components/staff/staff.css'
 
+export const metadata = { title: 'Navigasi dan pautan laman' }
+
 export const dynamic = 'force-dynamic'
 
 export default async function SiteLinksPreview() {

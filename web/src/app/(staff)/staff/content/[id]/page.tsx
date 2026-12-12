@@ -10,6 +10,8 @@ import { StaffHeader } from '@/components/staff/StaffHeader'
 import { submitEditorialAction } from './actions'
 import '@/components/staff/staff.css'
 
+export const metadata = { title: 'Sunting kandungan' }
+
 export const dynamic = 'force-dynamic'
 
 const resultMessages: Record<string, string> = {

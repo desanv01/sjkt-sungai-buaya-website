@@ -14,6 +14,8 @@ import type { Bilingual, DraftForm, Photo } from '@/components/staff/author/Auth
 import '@/components/staff/staff.css'
 import '@/components/staff/author/author.css'
 
+export const metadata = { title: 'Cipta kandungan' }
+
 export const dynamic = 'force-dynamic'
 
 function bilingual(raw: unknown): Bilingual {
