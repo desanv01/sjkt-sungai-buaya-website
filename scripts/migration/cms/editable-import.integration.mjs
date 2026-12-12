@@ -51,6 +51,8 @@ try {
     collection: staff, data: { email: 'fixture-owner@example.invalid', password, role: 'owner' },
   })
   const ownerUser = { ...owner, collection: staff }
+  // A deleted release leaves a withdrawal record. Keep the activity routes pristine for the rollback test.
+  const homeOnly = pages.filter(({ pathname }) => pathname === '/')
   const initialStore = await storeFor(owner.id)
   const mounted = {
     ...publicSample,
@@ -66,8 +68,8 @@ try {
 
   for (const initialPublish of [true, false]) {
     const settings = { ...options, initialPublish }
-    const imported = await importPages(initialStore, pages, settings)
-    assert.deepEqual(imported, { created: 3, staged: 0, unchanged: 0, conflicts: [], processed: 3 })
+    const imported = await importPages(initialStore, homeOnly, settings)
+    assert.deepEqual(imported, { created: 1, staged: 0, unchanged: 0, conflicts: [], processed: 1 })
     const records = await initialStore.listImported()
     const importedHome = records.find(({ pathname }) => pathname === '/')
     const updateHome = (data, draft = false) => payload.update({
@@ -88,8 +90,8 @@ try {
     assert.deepEqual((await publishedHome(mounted)).activity.photos, mounted.activity.photos)
     const cleared = await payload.findByID({ collection: content, id: importedHome.id, depth: 0, draft: true })
     await updateHome({ home: cleared.home, _status: 'published' })
-    assert.deepEqual(await importPages(initialStore, pages, settings),
-      { created: 0, staged: 0, unchanged: 3, conflicts: [], processed: 3 })
+    assert.deepEqual(await importPages(initialStore, homeOnly, settings),
+      { created: 0, staged: 0, unchanged: 1, conflicts: [], processed: 1 })
     const published = await publishedHome(mounted)
     assert.deepEqual(published.activity.photos, [])
     assert.equal(published.greeting.ms, 'Ucapan guru')
