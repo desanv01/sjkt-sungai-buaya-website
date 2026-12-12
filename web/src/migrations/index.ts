@@ -1,3 +1,4 @@
+import * as migration_20261212_114000_section_layout from './20261212_114000_section_layout';
 import * as migration_20261211_065909_school_core from './20261211_065909_school_core';
 import * as migration_20261211_070000_staff_invitation_pending from './20261211_070000_staff_invitation_pending';
 import * as migration_20261211_070322_release_and_editable_archive from './20261211_070322_release_and_editable_archive';
@@ -53,5 +54,10 @@ export const migrations = [
     up: migration_20261212_110000_owner_site_links.up,
     down: migration_20261212_110000_owner_site_links.down,
     name: '20261212_110000_owner_site_links',
+  },
+  {
+    up: migration_20261212_114000_section_layout.up,
+    down: migration_20261212_114000_section_layout.down,
+    name: '20261212_114000_section_layout',
   },
 ];

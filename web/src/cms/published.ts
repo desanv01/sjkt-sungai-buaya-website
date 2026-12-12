@@ -90,7 +90,7 @@ export const readSchoolPublicSnapshot = cache(async (
       collection: CONTENT, req, overrideAccess: true, draft: false, depth: 0, pagination: false,
       where: { and: [{ pathname: { exists: true } }, { _status: { equals: 'published' } }] },
       select: {
-        id: true, pathname: true, kind: true, title: true, date: true, sections: { text: true, photos: true }, home: homeProjectionSelection, event: true, profile: true,
+        id: true, pathname: true, kind: true, title: true, date: true, sections: { text: true, photos: true, layout: true, destination: true }, home: homeProjectionSelection, event: true, profile: true,
         archiveSourceId: true, archiveSource: true, archiveEdits: true,
       },
     })

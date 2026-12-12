@@ -1,3 +1,5 @@
+import { layoutFor, safeDestination } from '../domain/section-style'
+import { isSchoolPath } from './fields'
 import { privateMediaImages } from './media'
 import { randomUUID } from 'node:crypto'
 import { APIError, Forbidden, type PayloadRequest } from 'payload'
@@ -35,18 +37,25 @@ function dateInput(value: unknown, required = false) {
 
 export async function createTeacherDraft(req: PayloadRequest, value: unknown) {
   const input = inputObject(value)
-  if (input.kind !== 'notice' && input.kind !== 'activity') throw new APIError('Pilih jenis kandungan.', 400)
+  if (input.kind !== 'notice' && input.kind !== 'activity' && input.kind !== 'page') throw new APIError('Pilih jenis kandungan.', 400)
   const staff = staffScope(req.user)
   if (!staff || (staff.role !== 'owner' && !staff.mayCreateDrafts)) throw new Forbidden()
   const title = bilingual(input.title, 180)
   const suffix = randomUUID()
-  const path = input.kind === 'notice' ? `/pengumuman/notis-${suffix}` : `/aktiviti/aktiviti-${suffix}`
+  const parent = input.kind === 'page' ? relationshipId(input.parent) : undefined
+  let prefix = '/halaman'
+  if(parent) {
+    const record = await req.payload.findByID({ collection:CONTENT, id:parent, req, depth:0, overrideAccess:false, draft:true })
+    if (!['home','page'].includes(record.kind) || !isSchoolPath(record.pathname) || record.pathname.length>190) throw new Forbidden()
+    prefix = record.pathname==='/' ? '/halaman' : record.pathname
+  }
+  const path = input.kind === 'page' ? prefix+'/'+suffix : input.kind === 'notice' ? `/pengumuman/notis-${suffix}` : `/aktiviti/aktiviti-${suffix}`
   req.context.schoolAuthorDraftPath = path
   try {
     return await req.payload.create({
       collection: CONTENT, req, overrideAccess: false, draft: true, depth: 0,
       data: {
-        kind: input.kind, name: title.ms, title, date: dateInput(input.date, true), pathname: path,
+        kind: input.kind, name: title.ms, title, date: dateInput(input.date, true), pathname: path, parent,
         sections: [{ text: bilingual(input.body, 5000) }], _status: 'draft',
       },
     })
@@ -97,7 +106,11 @@ export async function saveTeacherDraft(req: PayloadRequest, id: number, value: u
         seen.add(photo)
         return photo
       })
-      return { id: previous?.id, text: bilingual(row.text, 5000), photos }
+      const saved = previous as { layout?: string; destination?: string } | undefined
+      const layout = layoutFor(row.layout ?? saved?.layout)
+      const destination = safeDestination(row.destination ?? saved?.destination)
+      if (layout === 'button' && !destination) throw new APIError('Pautan tidak sah.',400)
+      return { id: previous?.id, text: bilingual(row.text, 5000), photos, layout, destination }
     })
     const ids = [...newPhotos]
     if (ids.length) {
@@ -107,7 +120,19 @@ export async function saveTeacherDraft(req: PayloadRequest, id: number, value: u
       })
       if (docs.length !== ids.length) throw new APIError('Pilih gambar yang dimuat naik untuk kandungan ini.', 400)
     }
-    const patch: { date: string; sections: Section[]; archiveEdits?: unknown[] } = { date, sections }
+    const patch: { date: string; sections: Section[]; archiveEdits?: unknown[]; home?: object } = { date, sections }
+    if (input.notices !== undefined) {
+      if (doc.kind !== 'home' || !Array.isArray(input.notices) || input.notices.length > 25) throw new Forbidden()
+      const notices = input.notices.map(value => {
+        const item = inputObject(value)
+        const date = dateInput(item.date)
+        const year = date ? Number(date.slice(0, 4)) : Number(item.year)
+        if (!Number.isInteger(year) || year < 1900 || year > 2200 ||
+          (item.href !== '' && !isSchoolPath(item.href))) throw new APIError('Semak tarikh dan pautan.', 400)
+        return { title: bilingual(item.title, 240), year, date: date || null, href: item.href || null }
+      })
+      patch.home = { notices, hideMountedNotices: !notices.length }
+    }
     if (input.archiveEdits !== undefined) {
       if (!doc.archiveSourceId || !Array.isArray(doc.archiveEdits) || !Array.isArray(input.archiveEdits) ||
           input.archiveEdits.length !== doc.archiveEdits.length) {

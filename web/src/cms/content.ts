@@ -178,6 +178,8 @@ export const SchoolContent: CollectionConfig = {
       name: 'sections', type: 'array', label: 'Bahagian halaman',
       fields: [
         localized('text', 'Teks', true, true),
+        { name: 'layout', type: 'text', maxLength: 20 },
+        { name: 'destination', type: 'text', maxLength: 512 },
         { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, filterOptions: privateMediaImages, hasMany: true },
       ],
     },

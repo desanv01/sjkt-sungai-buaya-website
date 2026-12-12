@@ -1,3 +1,4 @@
+import { Ready } from '@/components/staff/studio/Ready'
 import { createLocalReq } from 'payload'
 import { authorBlockProjection } from '@/cms/author-projection'
 import { readPublishedHome } from '@/lib/public/published-home'
@@ -24,7 +25,12 @@ import { publicBreadcrumb, sourceLink } from '@/lib/public/routes'
 
 export const dynamic = 'force-dynamic'
 
-export default async function PreviewDocument({
+export default async function PreviewDocument(props: Parameters<typeof PreviewBody>[0]) {
+  const body = await PreviewBody(props)
+  return <>{body}<Ready /></>
+}
+
+async function PreviewBody({
   params, searchParams,
 }: {
   params: Promise<{ id: string }>

@@ -218,7 +218,6 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
           {siteLinks.calendar && <Link href={href(siteLinks.calendar)}>{t("Takwim Persekolahan", "பள்ளி நாட்காட்டி")}</Link>}
           {siteLinks.activities && <Link href={href(siteLinks.activities)}>{labels.archive[locale]}</Link>}
           {associationPath && <Link href={href(associationPath)}>{t("PIBG", "பெ.ஆ.ச.")}</Link>}
-          <Link href="/staff" prefetch={false}>{t("Portal Guru", "ஆசிரியர் தளம்")}</Link>
         </div>
         <div>
           <strong lang="ms">{schoolName.ms}</strong>

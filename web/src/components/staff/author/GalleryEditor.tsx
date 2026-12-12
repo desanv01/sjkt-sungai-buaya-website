@@ -1,3 +1,4 @@
+import { uploadStaffFile } from '@/lib/staff/upload'
 import { useId, useRef, useState } from 'react'
 import type { Photo } from './AuthorTypes'
 
@@ -32,6 +33,7 @@ export function GalleryEditor({ record, photos, canUpload, busy, onChange, setBu
   const [alt, setAlt] = useState('')
   const [message, setMessage] = useState('')
   const [announcement, setAnnouncement] = useState('')
+  const [progress, setProgress] = useState('')
   const [sending, setSending] = useState(false)
 
   async function upload() {
@@ -42,30 +44,26 @@ export function GalleryEditor({ record, photos, canUpload, busy, onChange, setBu
       if (!file) picker.current?.focus()
       return
     }
-    const data = new FormData()
-    data.set('record', String(record))
-    data.set('alt', alt)
-    data.set('photo', file)
     setMessage('')
     setSending(true)
     setBusy(true)
     try {
-      const response = await fetch('/staff/author/upload', { method: 'POST', body: data })
-      const result = await response.json()
-      if (!response.ok) {
-        setMessage(result.message ?? 'Muat naik gagal. Cuba lagi.')
-        return
+      const files = Array.from(picker.current?.files ?? [])
+      if (files.length + photos.length > 100) { setMessage('Maksimum 100 gambar bagi setiap galeri.'); return }
+      const next = [...photos]
+      for (const [index, selected] of files.entries()) {
+        setProgress((index+1)+' / '+files.length)
+        const result = await uploadStaffFile({ record, alt: files.length > 1 ? alt+' '+(index+1) : alt, file:selected, kind:'photo' })
+        if (!next.some(photo=>photo.id===result.id)) {
+          next.push({id:result.id,alt:result.alt})
+          onChange([...next])
+        }
       }
-      if (photos.some((photo) => photo.id === result.id)) {
-        setMessage('Gambar ini sudah ada dalam galeri.')
-        return
-      }
-      onChange([...photos, { id: result.id, alt: result.alt }])
-      setAnnouncement(`Gambar ${photos.length + 1} ditambah. Simpan draf untuk menyemaknya.`)
+      setAnnouncement((next.length-photos.length)+' gambar ditambah.')
       if (picker.current) picker.current.value = ''
       setAlt('')
-    } catch {
-      setMessage('Muat naik gagal. Fail masih dipilih. Cuba lagi.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Muat naik gagal.')
     } finally {
       setSending(false)
       setBusy(false)
@@ -78,7 +76,16 @@ export function GalleryEditor({ record, photos, canUpload, busy, onChange, setBu
       {photos.length > 0 && (
         <ol>
           {photos.map((photo, index) => (
-            <li key={`${photo.id}:${photos.slice(0, index).filter((item) => item.id === photo.id).length}`}>
+            <li draggable={!busy} onDragStart={e=>e.dataTransfer.setData('application/x-school-photo',String(index))}
+              onDragOver={e=>e.preventDefault()} onDrop={e=>{
+                e.preventDefault()
+                const from=e.dataTransfer.getData('application/x-school-photo')
+                if(!busy && /^\d+$/.test(from) && Number(from)<photos.length) {
+                  const sorted=[...photos]
+                  sorted.splice(index,0,sorted.splice(Number(from),1)[0])
+                  onChange(sorted)
+                }
+              }} key={`${photo.id}:${photos.slice(0, index).filter((item) => item.id === photo.id).length}`}>
               <span>{index + 1}. {photo.alt}</span>
               <OrderButtons label={`gambar ${index + 1}`} index={index} count={photos.length} disabled={busy}
                 onMove={(to) => {
@@ -96,11 +103,11 @@ export function GalleryEditor({ record, photos, canUpload, busy, onChange, setBu
       )}
       {canUpload && photos.length < 100 && (
         <div className="author-upload">
-          <label>Fail gambar<input type="file" accept="image/jpeg,image/png,image/webp" ref={picker} disabled={busy} /></label>
+          <label>Fail gambar<input type="file" multiple accept="image/jpeg,image/png,image/webp" ref={picker} disabled={busy} /></label>
           <label>Teks alternatif
             <input value={alt} onChange={(event) => setAlt(event.target.value)} maxLength={300} disabled={busy} />
           </label>
-          <button type="button" onClick={upload} disabled={busy}>{sending ? 'Memuat naik…' : 'Tambah gambar'}</button>
+          <button type="button" onClick={upload} disabled={busy}>{sending ? 'Memuat naik '+progress : 'Tambah gambar'}</button>
         </div>
       )}
       {message && <p role="alert" className="author-error">{message}</p>}
