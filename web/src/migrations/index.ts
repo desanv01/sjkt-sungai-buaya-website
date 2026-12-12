@@ -6,6 +6,7 @@ import * as migration_20261211_080000_public_staff_profiles from './20261211_080
 import * as migration_20261211_083000_school_calendar from './20261211_083000_school_calendar';
 import * as migration_20261211_090000_home_activity_photo_inheritance from './20261211_090000_home_activity_photo_inheritance';
 import * as migration_20261212_100000_home_notice_inheritance from './20261212_100000_home_notice_inheritance';
+import * as migration_20261212_110000_owner_site_links from './20261212_110000_owner_site_links';
 
 export const migrations = [
   {
@@ -47,5 +48,10 @@ export const migrations = [
     up: migration_20261212_100000_home_notice_inheritance.up,
     down: migration_20261212_100000_home_notice_inheritance.down,
     name: '20261212_100000_home_notice_inheritance',
+  },
+  {
+    up: migration_20261212_110000_owner_site_links.up,
+    down: migration_20261212_110000_owner_site_links.down,
+    name: '20261212_110000_owner_site_links',
   },
 ];

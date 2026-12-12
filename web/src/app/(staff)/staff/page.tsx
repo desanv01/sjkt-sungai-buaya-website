@@ -146,6 +146,9 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
               </Link>
             ))}
             <Link href="/staff/author" prefetch={false}><PortalIcon name="tree" /> Halaman dan draf</Link>
+            {staff.role === 'owner' && (
+              <Link href="/staff/site-links" prefetch={false}><PortalIcon name="tree" /> Navigasi dan pautan laman</Link>
+            )}
             {staff.role === 'owner' && <Link href="/staff/invitations" prefetch={false}>
               <PortalIcon name="people" /> Jemput kakitangan
             </Link>}

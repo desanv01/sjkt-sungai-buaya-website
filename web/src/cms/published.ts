@@ -14,6 +14,7 @@ import { homeProjectionSelection, projectHomeRelease } from './home-preview'
 import { readSchoolPublicRevision as readStoredPublicRevision } from './release-revision'
 import { runDuePublicationSchedules } from './scheduling/service'
 import { WITHDRAWALS } from './withdrawals'
+import { readPublishedSiteLinks, type SiteLinkOverrides } from './site-links'
 
 const kinds = ['home', 'page', 'notice', 'activity', 'event', 'profile'] as const
 
@@ -71,7 +72,7 @@ export async function readSchoolPublicRevision(payload: Payload) {
 
 export const readSchoolPublicSnapshot = cache(async (
   payload: Payload, locale: Locale, baseline?: PublicHomeData,
-): Promise<{ revision: number; routes: SchoolPublicRoutes; releasedUpdatesById: ReadonlyMap<string, SchoolPublicContent> }> => {
+): Promise<{ revision: number; routes: SchoolPublicRoutes; siteLinks: SiteLinkOverrides; releasedUpdatesById: ReadonlyMap<string, SchoolPublicContent> }> => {
   await runDuePublicationSchedules(payload)
   const db = payload.db
   const transactionID = await db.beginTransaction({ isolationLevel: 'repeatable read', accessMode: 'read only' })
@@ -80,6 +81,7 @@ export const readSchoolPublicSnapshot = cache(async (
   try {
     const req = await createLocalReq({ req: { transactionID } }, payload)
     const revision = await readStoredPublicRevision(payload, req)
+    const siteLinks = await readPublishedSiteLinks(payload, req)
     const { docs: withdrawals } = await payload.find({
       collection: WITHDRAWALS, req, overrideAccess: true, depth: 0, pagination: false,
       select: { pathname: true },
@@ -123,7 +125,7 @@ export const readSchoolPublicSnapshot = cache(async (
     }
     for (const { profile, fields } of profiles) profile.updates = releasedProfileUpdates(fields, releasedUpdatesById)
     await db.commitTransaction(transactionID)
-    return { revision, routes, releasedUpdatesById }
+    return { revision, routes, siteLinks, releasedUpdatesById }
   } catch (error) {
     await db.rollbackTransaction(transactionID)
     throw error

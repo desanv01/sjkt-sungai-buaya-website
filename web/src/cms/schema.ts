@@ -8,10 +8,12 @@ import { PublicRevision } from './release-revision'
 import { PublicWithdrawals } from './withdrawals'
 import { PublicationSchedules } from './scheduling/collection'
 import { isPublicationSchedulingEnabled } from './scheduling/settings'
+import { SchoolSiteLinks } from './site-links'
 
 export const cmsSchema = {
   staffCollection: STAFF,
   uploadCollections: [MEDIA],
+  globals: [SchoolSiteLinks],
   collections: [
     StaffAccounts, SchoolContent, PrivateMedia, EditorialAudit, PublicWithdrawals, PublicRevision,
     ...(isPublicationSchedulingEnabled() ? [PublicationSchedules] : []),

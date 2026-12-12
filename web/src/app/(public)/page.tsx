@@ -3,11 +3,11 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { portalStories } from "../../lib/public/albums";
 import { PublicHome } from "../../components/public/PublicHome";
-import { defaultPublicNavigation } from "../../lib/public/content";
 import { readPublishedHome } from "../../lib/public/published-home";
 import { readPublishedArchive } from "../../lib/public/published-archive";
-import { availableHref, availableHome, availableSiteLinks, contentLocale, effectiveArchive, effectiveHome, releasedContent } from "../../lib/public/release-routing";
-import { readReleaseIndex } from "../../lib/public/read-release-index";
+import { availableHref, availableSiteLinks, contentLocale, effectiveArchive, effectiveHome, releasedContent } from "../../lib/public/release-routing";
+import { readPublicRelease, readReleaseIndex } from "../../lib/public/read-release-index";
+import { homeWithSiteLinks } from "../../lib/public/site-links";
 import { nonIndexable, publicIndexingOrigin, publicPageMetadata } from "../../lib/public/public-metadata";
 
 type HomeProps = { searchParams: Promise<{ lang?: string | string[] }> };
@@ -26,11 +26,11 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
 
 export default async function HomePage({ searchParams }: HomeProps) {
   const locale = contentLocale((await searchParams).lang);
-  const [states, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()]);
+  const [{ routes: states, siteLinks }, baseline, mounted] = await Promise.all([readPublicRelease(locale), readPublishedArchive(), readPublishedHome()]);
   const release = releasedContent(states, "/");
   const home = effectiveHome(states, mounted.home);
   if (!home) notFound();
-  const data = availableHome(states, home, defaultPublicNavigation);
+  const data = homeWithSiteLinks(states, home, siteLinks, baseline?.pages);
   const archive = release ? release.archive ?? null : baseline?.pages.find(({ pathname }) => pathname === "/") ?? null;
   const featuredHref = availableHref(states, data.activity.href) ?? null;
   return <PublicHome stories={portalStories(effectiveArchive(states, baseline?.pages ?? []), states, locale)} data={data} motto={mounted.motto} locale={locale} archive={archive} featuredHref={featuredHref} authorBlocks={release?.authorBlocks} siteLinks={availableSiteLinks(states)} />;

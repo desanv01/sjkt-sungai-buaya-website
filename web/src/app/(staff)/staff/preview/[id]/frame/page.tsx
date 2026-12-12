@@ -15,10 +15,11 @@ import { visibleCalendarEntries } from '@/lib/public/calendar'
 import { readCalendarRequestTime } from '@/lib/public/calendar-clock'
 import { StaffProfileDetails } from '@/components/public/StaffProfiles'
 import { releasedProfileUpdates } from '@/domain/profile'
-import { defaultPublicNavigation, labels } from '@/lib/public/content'
+import { labels } from '@/lib/public/content'
 import { readPublishedArchive } from '@/lib/public/published-archive'
-import { readReleaseIndex } from '@/lib/public/read-release-index'
-import { availableHome, availableHref, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
+import { readPublicRelease } from '@/lib/public/read-release-index'
+import { homeWithSiteLinks } from '@/lib/public/site-links'
+import { availableHref, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent } from '@/lib/public/release-routing'
 import { publicBreadcrumb, sourceLink } from '@/lib/public/routes'
 
 export const dynamic = 'force-dynamic'
@@ -35,14 +36,14 @@ export default async function PreviewDocument({
   const draftArchive = draft.archiveSourceId ? projectReleasedArchive(draft, pathname) : undefined
   if (draft.archiveSourceId && !draftArchive) notFound()
 
-  const [releases, baseline, mounted] = await Promise.all([readReleaseIndex(locale), readPublishedArchive(), readPublishedHome()])
+  const [{ routes: releases, siteLinks }, baseline, mounted] = await Promise.all([readPublicRelease(locale), readPublishedArchive(), readPublishedHome()])
   const releasedHome = releasedContent(releases, '/')
   const req = await createLocalReq({ user }, payload)
   const blocks = (await authorBlockProjection(payload, [draft], 'draft', req))(draft)
 
   if (draft.kind === 'home') {
     const home = await projectHomeDraft(payload, user, draft, locale, mounted.home)
-    const data = availableHome(releases, home, defaultPublicNavigation)
+    const data = homeWithSiteLinks(releases, home, siteLinks, baseline?.pages)
     const archive = draftArchive ?? releasedHome?.archive ?? baseline?.pages.find((page) => page.pathname === '/') ?? null
     return (
       <PublicHome
@@ -65,8 +66,8 @@ export default async function PreviewDocument({
     updates: releasedProfileUpdates(draft.profile, (await readSchoolPublicSnapshot(payload, locale, mounted.home)).releasedUpdatesById),
   }
 
-  const home = availableHome(releases, releasedHome?.home ?? mounted.home, defaultPublicNavigation)
   const publishedArchive = effectiveArchive(releases, baseline?.pages ?? [])
+  const home = homeWithSiteLinks(releases, releasedHome?.home ?? mounted.home, siteLinks, publishedArchive)
   const kindParent = entry.kind === 'event' ? '/kalendar' : entry.kind === 'profile' ? '/direktori' : undefined
   const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive?.parentPathname ?? kindParent)
   const calendarNow = pathname === '/kalendar' ? await readCalendarRequestTime() : undefined
@@ -76,6 +77,7 @@ export default async function PreviewDocument({
       schoolName={home.schoolName}
       motto={mounted.motto}
       navigation={home.navigation}
+      customNavigation={home.standardNavigation !== undefined}
       siteLinks={availableSiteLinks(releases)}
       pathname={pathname}
       title={contentTitle({ ...entry, archive: draftArchive })}

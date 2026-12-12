@@ -1,9 +1,10 @@
 import type { AuthorBlock } from "../../cms/author-projection";
+import type { SiteLinksHome } from "../../lib/public/site-links";
 import { AuthoredSections } from "./AuthoredSections";
 import Link from "next/link";
 import type { ReactNode } from "react";
 import type { PublicNavigationItem, PublicShortcut } from "../../domain/public";
-import { defaultPublicNavigation, defaultPublicSiteLinks, formatActivityDate, labels, localize, localizedHref, type Locale, type Localized, type PublicHomeData, type PublicNotice, type PublicSiteLinks } from "../../lib/public/content";
+import { defaultPublicNavigation, defaultPublicSiteLinks, formatActivityDate, labels, localize, localizedHref, type Locale, type Localized, type PublicNotice, type PublicSiteLinks } from "../../lib/public/content";
 import { readPublishedArchive, type ArchivePage } from "../../lib/public/published-archive";
 import { PortalBanner, PortalHomeAnchor, PortalHomeDetails } from "./PortalHomeControls";
 import { PortalIcon } from "./PortalIcon";
@@ -66,22 +67,27 @@ function HomeLinkText({ href, locale, children }: { href: string; locale: Locale
   return <Link href={localizedHref(href, locale)}>{children}</Link>;
 }
 
-function HomeShortcuts({ shortcuts, custom, locale, information }: {
-  shortcuts: Shortcut[]; custom: PublicShortcut[]; locale: Locale; information: HomeLink[];
+function HomeShortcuts({ shortcuts, custom, replaceDefaults, locale, information }: {
+  shortcuts: Shortcut[]; custom: PublicShortcut[]; replaceDefaults?: boolean; locale: Locale; information: HomeLink[];
 }) {
-  const seen = new Set([...shortcuts, ...information].map(({ href }) => href));
-  const links: Shortcut[] = [...shortcuts];
-  for (const item of custom) {
-    if (seen.has(item.href)) continue;
-    links.push({ ...item, icon: "file" });
-    seen.add(item.href);
+  const links: Shortcut[] = replaceDefaults
+    ? custom.map(item => ({ ...item, icon: shortcuts.find(({ href }) => href === item.href)?.icon ?? "file" }))
+    : [...shortcuts];
+  if (!replaceDefaults) {
+    const seen = new Set([...shortcuts, ...information].map(({ href }) => href));
+    for (const item of custom) {
+      if (seen.has(item.href)) continue;
+      links.push({ ...item, icon: "file" });
+      seen.add(item.href);
+    }
   }
+  if (!links.some(({ href }) => href)) return null;
 
   return (
     <nav className="portal-home-panel portal-home-shortcuts" aria-label={localize(labels.services, locale).text}>
       <ul>
-        {links.flatMap(({ href, label, icon }) => href ? [(
-          <li key={icon + href}>
+        {links.flatMap(({ href, label, icon }, index) => href ? [(
+          <li key={href + ":" + index}>
             <HomeLinkText href={href} locale={locale}>
               <PortalIcon name={icon} size={48} />
               <Words value={label} locale={locale} />
@@ -94,7 +100,7 @@ function HomeShortcuts({ shortcuts, custom, locale, information }: {
 }
 
 type PublicHomeProps = {
-  data: PublicHomeData;
+  data: SiteLinksHome;
   locale?: Locale;
   archive?: ArchivePage | null;
   featuredHref?: string | null;
@@ -112,7 +118,7 @@ export async function PublicHome({
   const archive = suppliedArchive === undefined
     ? (await readPublishedArchive())?.pages.find(({ pathname }) => pathname === "/")
     : suppliedArchive;
-  const navigation = data.navigation ?? defaultPublicNavigation;
+  const navigation = data.standardNavigation ?? data.navigation ?? defaultPublicNavigation;
   const history = navHref(navigation, "history");
   const environment = navHref(navigation, "environment");
   const panitia = navHref(navigation, "panitia");
@@ -149,7 +155,7 @@ export async function PublicHome({
   }
 
   return (
-    <PublicPage schoolName={data.schoolName} locale={locale} pathname="/" navigation={data.navigation} siteLinks={siteLinks} motto={motto}>
+    <PublicPage schoolName={data.schoolName} locale={locale} pathname="/" navigation={data.navigation} customNavigation={data.standardNavigation !== undefined} siteLinks={siteLinks} motto={motto}>
       <div className="portal-home">
         <h1 className="portal-home-visually-hidden" id="school-home-heading"><Words value={data.schoolName} locale={locale} /></h1>
         <div className="portal-home-wrap"><PortalBanner image={data.banner} locale={locale} /></div>
@@ -181,7 +187,7 @@ export async function PublicHome({
                 </ul>
               </section>
             </div>
-            <HomeShortcuts shortcuts={shortcuts} custom={data.shortcuts} locale={locale} information={information} />
+            <HomeShortcuts shortcuts={shortcuts} custom={data.shortcuts} replaceDefaults={data.customShortcuts} locale={locale} information={information} />
           </div>
         </div>
 
