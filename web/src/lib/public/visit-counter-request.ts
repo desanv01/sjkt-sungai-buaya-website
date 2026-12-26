@@ -35,7 +35,7 @@ export function eligibleVisit(request: Request, settings: VisitSettings): boolea
   const { headers } = request;
   const agent = headers.get("user-agent");
   if (!agent || machineAgent.test(agent) || headers.has("authorization")
-    || /(?:^|;\s*)(?:vasu-school-token|__Host-vasu-staff-session)=/u.test(headers.get("cookie") ?? "")) return false;
+    || /(?:^|;\s*)(?:vasu-school-token|vasu-v3-token|__Host-vasu-staff-session)=/u.test(headers.get("cookie") ?? "")) return false;
   if (/prefetch|prerender/i.test([headers.get("purpose"), headers.get("sec-purpose"), headers.get("x-purpose")].join(" "))
     || headers.has("next-router-prefetch")) return false;
   const site = headers.get("sec-fetch-site");

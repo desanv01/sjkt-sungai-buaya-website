@@ -4,6 +4,7 @@ import {
   CONTENT, MEDIA, STAFF, canCreateDraft, ownerOnly, protectContentOperation,
   readContent, readVersions, relationshipId, staffScope,
 } from './access'
+import { assertReleaseLinks } from './release-links'
 import { privateMediaImages } from './media'
 import { archiveFields, protectArchiveLayout } from './archive-fields'
 import { auditEditorialChange, workflowAuditAction } from './audit'
@@ -105,7 +106,7 @@ export const SchoolContent: CollectionConfig = {
       const id = relationshipId(rawId)
       if (id !== undefined) await lockEditorialRecord(req, id)
     }, withdrawDeletedPublication],
-    beforeChange: [protectArchiveLayout, ({ data, operation, originalDoc, req }) => {
+    beforeChange: [protectArchiveLayout, async ({ data, operation, originalDoc, req }) => {
       const candidate = data.pathname === undefined ? originalDoc?.pathname : data.pathname
       if (candidate && (data.pathname !== undefined || data.kind !== undefined)) {
         const pathname = managedSchoolPath(candidate)
@@ -116,6 +117,11 @@ export const SchoolContent: CollectionConfig = {
       }
       const releasing = data._status === 'published'
         || (data._status === undefined && req.context.schoolReleaseWrite === true)
+      if (releasing) {
+        await assertReleaseLinks(req, {
+          ...originalDoc, ...data, home: { ...originalDoc?.home, ...data.home },
+        })
+      }
       if ((data.kind ?? originalDoc?.kind) === 'event' && releasing) {
         const event = data.event === null ? null : { ...originalDoc?.event, ...data.event }
         const issue = eventPublicationIssue({

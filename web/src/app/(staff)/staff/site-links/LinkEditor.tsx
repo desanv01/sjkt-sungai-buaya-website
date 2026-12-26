@@ -64,6 +64,7 @@ export function LinkEditor({src,api}:{src:string;api:string}){
     setBusy(true)
     try{
       const res=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json','If-Match':'"'+revision+'"'},body:JSON.stringify({action,data:action==='save'?data:undefined})})
+      if(res.status===400 && action==='publish'){setStatus('Semak semua pautan. Pilih halaman yang telah diterbitkan.');return}
       if(res.status===412){setStatus('Versi telah berubah. Salin perubahan sebelum memuat semula.');return}
       if(!res.ok)throw Error()
       setRevision((await res.json()).revision);setDirty(false);setReview(false)

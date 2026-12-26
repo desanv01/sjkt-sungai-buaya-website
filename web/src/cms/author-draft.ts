@@ -131,7 +131,7 @@ export async function saveTeacherDraft(req: PayloadRequest, id: number, value: u
           (item.href !== '' && !isSchoolPath(item.href))) throw new APIError('Semak tarikh dan pautan.', 400)
         return { title: bilingual(item.title, 240), year, date: date || null, href: item.href || null }
       })
-      patch.home = { notices, hideMountedNotices: !notices.length }
+      patch.home = { ...doc.home, notices, hideMountedNotices: !notices.length }
     }
     if (input.archiveEdits !== undefined) {
       if (!doc.archiveSourceId || !Array.isArray(doc.archiveEdits) || !Array.isArray(input.archiveEdits) ||

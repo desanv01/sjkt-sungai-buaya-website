@@ -5,6 +5,8 @@ import { studioCommand } from '@/app/(staff)/staff/studio-actions'
 import { GalleryEditor } from '../author/GalleryEditor'
 import { bindCanvas, paintCanvas } from './canvas'
 import { Icon, Tool } from './Tools'
+import type { Photo } from '../author/AuthorTypes'
+import { photoTarget } from './model'
 import type { CanvasDraft, Lang, Point, StudioProps } from './model'
 
 type Panel = 'Sisip' | 'Halaman' | 'Tema' | 'Sunting' | 'Tetapan' | 'Sejarah' | 'Baharu' | 'Arkib' | 'Akaun'
@@ -16,7 +18,7 @@ const group = { title:'Tajuk halaman', section:'Bahagian', notice:'Pengumuman', 
 const currentLocation = (id:number) => '/staff?id='+id
 const clone = <T,>(value:T) => structuredClone(value)
 
-export function Studio({ initial, pages, role, canCreate, label, history }: StudioProps) {
+export function Studio({ initial, pages, role, canCreate, label, history, canSchedule, family }: StudioProps) {
   const [moves,setMoves] = useState([0,0])
   const [revision,setRevision] = useState(initial.revision)
   const [draft, render] = useState(initial)
@@ -27,12 +29,15 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
   const [panel,setPanel] = useState<Panel>('Sisip')
   const [selection,setSelection] = useState<Point>()
   const [mode,setMode] = useState<'edit'|'preview'|'review'>('edit')
+  const [reviewed, setReviewed] = useState<number>()
   const [showCurrent,setShowCurrent] = useState(false)
   const [width,setWidth] = useState(0)
   const [theme,setTheme] = useState('')
   const [filter,setFilter] = useState('')
   const [expanded,setExpanded] = useState(true)
   const [busy,setBusy] = useState(false)
+  const [unplaced, setUnplaced] = useState<Photo[]>([])
+  const uploadActive = useRef(false)
   const [uploading,setUploading] = useState(false)
   const [message,setMessage] = useState('')
   const [error,setError] = useState('')
@@ -46,8 +51,8 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
   const admin = role === 'owner', release = role !== 'contributor'
   const editable = ['home','notice','activity','page'].includes(initial.kind)
   const editing = mode === 'edit'
-  const frameSrc = '/staff/preview/'+draft.id+'/frame?lang='+lang+'&v='+stamp
-  const path = draft.path + '?lang=' + lang
+  const frameSrc = '/staff/preview/'+draft.id+'/frame?lang='+lang+'&v='+stamp+(mode==='review'?'&revision='+revision:'')
+  const path = draft.publicPath && draft.publicPath + '?lang=' + lang
   const selectPanel = (p:Panel) => {setPanel(p); setDrawer(true)}
   function choose(point:Point, open=false) {
     setSelection(point); setPanel('Sunting')
@@ -69,6 +74,16 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
     redo.current = []
     mark(next,layout)
   }
+  function attach(key: string, photo: Photo) {
+    const target = photoTarget(live.current.sections, key, photo)
+    if (target === 'removed' || target === 'full') {
+      setUnplaced(rows=>rows.some(row=>row.id===photo.id) ? rows : [...rows,photo])
+      setMessage('Gambar belum diletakkan. Pilih bahagian dan buka panel Akaun.')
+      return
+    }
+    if (target !== 'duplicate') update(d=>{d.sections.find(row=>row.key===key)!.photos.push(photo)},true)
+    setUnplaced(rows=>rows.filter(row=>row.id!==photo.id))
+  }
   function travel(back:boolean) {
     const source = back ? undo : redo
     const item = source.current.pop()
@@ -89,7 +104,7 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
     setStamp(n=>n+1)
   }
   async function save() {
-    if(sending.current || uploading) return false
+    if(sending.current || uploadActive.current) return false
     if(!dirty.current) return true
     const data = live.current
     const prior = saved.current
@@ -118,7 +133,7 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
     return ()=>clearTimeout(timer)
   })
   useEffect(()=>{
-    function warn(e:BeforeUnloadEvent){if(dirty.current || sending.current || uploading){e.preventDefault();e.returnValue=true}}
+    function warn(e:BeforeUnloadEvent){if(dirty.current || sending.current || uploading || unplaced.length){e.preventDefault();e.returnValue=true}}
     function keys(e:KeyboardEvent){
       if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();void save()}
       if(e.key==='Escape'){setDrawer(false);setConfirm(undefined);setMode('edit')}
@@ -130,17 +145,22 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
   async function changeMode(next:typeof mode){
     if(!await save())return
     scroll.current=frame.current?.contentWindow?.scrollY??0
-    setShowCurrent(false);setMode(next);setDrawer(false);setWidth(0)
+    setReviewed(undefined);setShowCurrent(false);setMode(next);setDrawer(false);setWidth(0)
   }
   async function run(action:string, version?:number, data?:unknown) {
-    if(!await save())return
+    if (action === 'publish' || action === 'request-review') {
+      if (mode !== 'review' || reviewed !== saved.current.revision || dirty.current || sending.current) {
+        setConfirm(undefined);setError('Semak versi tersimpan sebelum meneruskan.');return
+      }
+    } else if(!await save())return
+    sending.current = true
     setBusy(true);setError('');setConfirm(undefined)
     try{
       const result=await studioCommand(initial.id,action,data??{expectedRevision:saved.current.revision,restoreVersion:version})
       if('error' in result){setError(result.error || 'Tindakan gagal.');return}
       window.location.assign(currentLocation(result.created??initial.id))
     }catch{setError('Sambungan terganggu. Semak versi tersimpan.')}
-    finally{setBusy(false)}
+    finally{sending.current=false;setBusy(false)}
   }
   function applyTheme(doc:Document) {
     const root = doc.querySelector<HTMLElement>('.school-ui')
@@ -155,14 +175,21 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
   })
   function loaded() {
     const doc=frame.current?.contentDocument
-    if(!doc?.querySelector('[data-preview-ready]') || doc.querySelector('[data-studio]'))return
+    const ready = doc?.querySelector<HTMLElement>('[data-preview-ready]')
+    if(mode==='review') {
+      setReviewed(ready?.dataset.revision===String(revision)?revision:undefined)
+    }
+    if(!doc || !ready || doc.querySelector('[data-studio]'))return
     applyTheme(doc)
     frame.current?.contentWindow?.scrollTo(0,scroll.current)
     if(!editing || !editable)return
     bindCanvas(doc,live.current,lang,p=>choose(p),(p,v)=>editText(p,v,lang),url=>{
       const target=pages.find(p=>p.path===url)
       if(target)void go(currentLocation(target.id))
-      else setMessage('Buka Pratonton untuk mengikuti pautan.')
+      else {
+        setSelection(undefined);selectPanel('Halaman')
+        setMessage('Pautan ini tidak boleh disunting melalui akaun anda. Gunakan Pratonton untuk membukanya.')
+      }
     })
     paintCanvas(doc,live.current,lang,selection)
     doc.addEventListener('keydown',e=>{
@@ -209,12 +236,14 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
   const status = busy?'Menyimpan…':error?'Gagal disimpan':pending?'Belum disimpan':draft===initial?initial.state:'Draf disimpan'
   const home = draft.kind==='home'
   const actionLabel=release?'Terbitkan':'Minta semakan'
-  const controlsDisabled=busy||uploading
+  const controlsDisabled=busy||uploading||(mode==='review'&&reviewed!==revision)
   const sideTitle=panels.some(p=>p===panel)?null:panel
-  const publicPage= <iframe title="Versi semasa" src={path} />
+  const publicPage= path ? <iframe title="Versi semasa" src={path} /> :
+    <p className="st-info">{history.some(h=>h.published) ? 'Penerbitan telah ditarik balik. Lihat sejarah versi.' : 'Belum ada versi awam.'}</p>
   return <main className={'studio st-'+mode}>
     <header className="st-bar">
       {editing?<><button className="st-brand" title="Buka senarai halaman" onClick={()=>selectPanel('Halaman')}><Icon name="school" size={26}/></button>
+      {family && <button className="st-family" onClick={()=>void go('/staff/family')}>Editor utama</button>}
       <div className="st-name"><strong>{home?'SJK(T) Sungai Buaya':draft.name}</strong><span>{home?'Utama':draft.path} · {label}</span></div>
       <button className="st-state" onClick={()=>pending?void save():selectPanel('Sejarah')} aria-live="polite"><Icon name={pending?'history':'check'} size={17}/>{status}</button>
       <div className="st-cluster">
@@ -246,11 +275,11 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
       </div>}
       <div className="st-artboard">
         {editing&&<div className="st-ruler"/>}
-        {mode==='review'&&<b>Draf · {draft.name}</b>}
+        {mode==='review'&&<b>Draf #{revision} · {draft.name}</b>}
         <iframe key={mode+lang} ref={frame} title="Laman sekolah" src={frameSrc} onLoad={loaded}
           style={width?{width}:undefined}/>
       </div>
-      {mode==='review'&&<div className="st-artboard"><b>Versi semasa · {draft.path}</b>{publicPage}</div>}
+      {mode==='review'&&<div className="st-artboard"><b>Versi semasa {draft.publicPath}</b>{publicPage}</div>}
       {mode==='preview'&&<div className="st-devices">
         {([['phone',390,'Telefon'],['tablet',768,'Tablet'],['desktop',0,'Desktop']] as const).map(([icon,w,label])=>
           <Tool key={icon} icon={icon} label={label} active={width===w} onClick={()=>setWidth(w)}/>)}
@@ -316,12 +345,17 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
           {field==='archive'&&draft.archive[i]&&<label>{draft.archive[i].label}<textarea rows={9} value={draft.archive[i].value} onChange={e=>editText(selection,e.target.value,lang)}/></label>}
           {notice&&<><label>Tarikh<input type="date" value={notice.date} onChange={e=>update(d=>{d.notices[i].date=e.target.value},true)}/></label>
             <label>Pautan halaman<select value={notice.href} onChange={e=>update(d=>{d.notices[i].href=e.target.value},true)}>
-            <option value="">Tanpa pautan</option>{pages.filter(p=>p.path).map(p=><option value={p.path} key={p.id}>{p.name}</option>)}</select></label></>}
+            {notice.href && !pages.some(p=>p.publicPath===notice.href) && <option value={notice.href}>{notice.href} · Semak pautan</option>}
+            <option value="">Tanpa pautan</option>{pages.filter(p=>p.publicPath).map(p=><option value={p.publicPath} key={p.id}>{p.name}</option>)}</select></label></>}
           {section&&<><label>Susun atur<select value={section.layout || 'plain'} onChange={e=>update(d=>{d.sections[i].layout=e.target.value},true)}>
             {Object.entries({plain:'Teks dan galeri',feature:'Gambar di sisi',pair:'Dua lajur',photos:'Tiga gambar',columns:'Tiga lajur',sides:'Dua gambar di sisi',four:'Empat lajur',heading:'Tajuk',quote:'Petikan',button:'Butang pautan',divider:'Pemisah',list:'Senarai',fold:'Boleh dikembangkan'}).map(([k,v])=><option key={k} value={k}>{v}</option>)}</select></label>
             {section.layout==='button'&&<label>Pautan HTTPS atau laluan sekolah<input type="text" value={section.destination || ''} onChange={e=>{setError('');update(d=>{d.sections[i].destination=e.target.value},true)}}/></label>}</>}
           {section&&<GalleryEditor key={section.key} record={draft.id} photos={section.photos} canUpload={draft.canUpload} busy={uploading||busy}
-            onChange={photos=>update(d=>{d.sections[i].photos=photos},true)} setBusy={setUploading}/>}
+            onUpload={photo=>attach(section.key,photo)}
+            onChange={photos=>update(d=>{
+              const row=d.sections.find(row=>row.key===section.key)
+              if(row)row.photos=photos
+            },true)} setBusy={active=>{uploadActive.current=active;setUploading(active)}}/>}
           <button className="st-primary" disabled={controlsDisabled} onClick={()=>void save()}>Simpan draf</button>
         </div>}
         {panel==='Tetapan'&&<div className="st-form">
@@ -329,11 +363,19 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
           <label>Tarikh<input type="date" value={draft.date} onChange={e=>update(d=>{d.date=e.target.value},true)}/></label></>}
           <button onClick={()=>void go('/staff/content/'+draft.id)}>Butiran rekod</button>
           {admin&&<button onClick={()=>void go('/staff/site-links')}>Navigasi dan pautan</button>}
-          {release&&<button onClick={()=>void go('/staff/schedule/'+draft.id)}>Jadual penerbitan</button>}
+          {release&&!canSchedule&&<p>Penjadualan tidak tersedia untuk halaman ini.</p>}
+          {release&&canSchedule&&<button onClick={()=>void go('/staff/schedule/'+draft.id)}>Jadual penerbitan</button>}
           {release&&<button onClick={()=>setConfirm({action:'unpublish'})}>Tarik balik penerbitan</button>}
         </div>}
         {panel==='Akaun'&&<div className="st-list">
           <p className="st-info">{label} · SJK(T) Sungai Buaya</p>
+          {!!unplaced.length && <><h3>Gambar belum diletakkan</h3>
+            {!section && <p>Pilih bahagian dalam Kandungan halaman dahulu.</p>}
+            {unplaced.map(photo=><div key={photo.id}>
+              <p>{photo.alt}</p>
+              <button disabled={!section||uploading} onClick={()=>section&&attach(section.key,photo)}>Tambah ke bahagian {section && i+1}</button>
+              <button onClick={()=>setUnplaced(rows=>rows.filter(row=>row.id!==photo.id))}>Abaikan gambar</button>
+            </div>)}</>}
           <button onClick={()=>void save()}><Icon name="check"/>Simpan draf</button>
           <button onClick={()=>selectPanel('Tetapan')}><Icon name="settings"/>Tetapan</button>
           <button onClick={()=>void go('/staff/records')}><Icon name="grid"/>Semua rekod</button>
@@ -341,7 +383,7 @@ export function Studio({ initial, pages, role, canCreate, label, history }: Stud
           <button onClick={()=>void go('/')}><Icon name="world"/>Laman sekolah</button>
           <button onClick={async()=>{if(!await save())return
             const response=await fetch('/api/school-staff/logout',{method:'POST'})
-            if(response.ok)location.replace('/staff');else setError('Log keluar gagal.')
+            if(response.ok)location.replace('/staff/sign-in');else setError('Log keluar gagal.')
           }}><Icon name="exit"/>Log keluar</button>
         </div>}
         {panel==='Sejarah'&&<div className="st-list">

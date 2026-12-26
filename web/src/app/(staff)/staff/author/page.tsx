@@ -1,4 +1,5 @@
 import { privateMediaImages } from '@/cms/media'
+import { StaffAccess } from '@/components/staff/StaffAccess'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { APIError, createLocalReq } from 'payload'
@@ -29,13 +30,16 @@ export default async function AuthorPage({ searchParams }: {
   const query = await searchParams
   const id = relationshipId(query.id)
   if (query.id && id === undefined) notFound()
-  const { payload, user, staff } = await requireStaff()
+  const next = id ? '/staff/author?id=' + id : query.new ? '/staff/author?new=' + encodeURIComponent(query.new) : '/staff/author'
+  const { payload, user, staff } = await requireStaff(next)
   const req = await createLocalReq({ user }, payload)
   const mayCreate = staff.role === 'owner' || staff.mayCreateDrafts
   const newKind = query.new === 'notice' || query.new === 'activity' ? query.new : undefined
+  const noPages = staff.role !== 'owner' && !staff.assignedRecordIds.size
+  if (noPages && !(newKind && mayCreate)) return <StaffAccess role={staff.role} canCreate={mayCreate} next={next} />
   if (newKind && !mayCreate) notFound()
 
-  const { docs } = await payload.find({
+  const { docs } = noPages ? { docs: [] } : await payload.find({
     collection: CONTENT, req, overrideAccess: false, draft: true, depth: 0, pagination: false, sort: 'name',
     where: { kind: { in: ['home', 'page', 'notice', 'activity'] } },
     select: { name: true, parent: true, kind: true },

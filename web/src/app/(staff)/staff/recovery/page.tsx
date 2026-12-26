@@ -18,7 +18,7 @@ export default function StaffRecovery() {
     <main>
       <h1>Pemulihan akaun kakitangan</h1>
       <RecoveryForm />
-      <Link href="/admin/login" prefetch={false}>Kembali ke log masuk</Link>
+      <Link href="/staff/sign-in" prefetch={false}>Kembali ke log masuk</Link>
     </main>
   )
 }

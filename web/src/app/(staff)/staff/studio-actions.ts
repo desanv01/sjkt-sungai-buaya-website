@@ -2,11 +2,13 @@
 
 import { APIError, createLocalReq } from 'payload'
 import { requireStaff } from '@/cms/session'
+import { MissingDestination } from '@/cms/release-links'
 import { relationshipId } from '@/cms/access'
 import { createTeacherDraft, saveTeacherDraft } from '@/cms/author-draft'
 import { readWorkflowRecord, runEditorialWorkflow } from '@/cms/workflow'
 
 function failure(error: unknown) {
+  if (error instanceof MissingDestination) return { error: error.message }
   if (error instanceof APIError) {
     if (error.status === 409 || error.status === 423) return { error: 'Versi telah berubah. Salin perubahan anda atau buka versi terkini dalam tab baharu.', conflict: true }
     if (error.status === 403 || error.status === 404) return { error: 'Akses tidak dibenarkan.' }
@@ -16,9 +18,9 @@ function failure(error: unknown) {
 }
 
 export async function studioCommand(raw: number, intent: string, input: unknown) {
-  const { payload, user } = await requireStaff()
-  const req = await createLocalReq({ user }, payload)
   const id = relationshipId(raw)
+  const { payload, user } = await requireStaff(id ? '/staff?id=' + id : '/staff')
+  const req = await createLocalReq({ user }, payload)
   if (!id) return { error: 'Halaman tidak sah.' }
   try {
     if (intent === 'create') {

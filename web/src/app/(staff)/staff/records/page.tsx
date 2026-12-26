@@ -1,3 +1,4 @@
+import { StaffAccess } from '@/components/staff/StaffAccess'
 import Link from 'next/link'
 import type { Where } from 'payload'
 import { CONTENT } from '@/cms/access'
@@ -71,7 +72,12 @@ function statusFor(doc: Record<string, unknown>) {
 }
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<Query> }) {
-  const [{ payload, user, staff }, query] = await Promise.all([requireStaff(), searchParams])
+  const query = await searchParams
+  const next = staffHref({ q: queryText(query.q), kind: query.kind, status: query.status, page: query.page })
+  const { payload, user, staff } = await requireStaff(next)
+  if (staff.role !== 'owner' && !staff.assignedRecordIds.size) {
+    return <StaffAccess role={staff.role} canCreate={staff.mayCreateDrafts} next={next} />
+  }
   const keyword = queryText(query.q)
   const kind = kinds.find(({ key }) => key === query.kind)
   const status = statuses.find(({ key }) => key === query.status) ?? statuses[0]
@@ -130,7 +136,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
         </Link>
         <nav aria-label="Pautan portal dan akaun">
           <Link href="/" prefetch={false}><PortalIcon name="world" /> Lihat portal</Link>
-          <Link href="/admin/account" prefetch={false} aria-label={`Akaun saya · ${roleLabels[staff.role]}`}>
+          <Link href={staff.role === 'owner' ? '/admin/account' : '/staff'} prefetch={false} aria-label={`Akaun saya · ${roleLabels[staff.role]}`}>
             <PortalIcon name="contact" /> {roleLabels[staff.role]}
           </Link>
         </nav>
@@ -154,7 +160,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
             {staff.role === 'owner' && <Link href="/staff/invitations" prefetch={false}>
               <PortalIcon name="people" /> Jemput kakitangan
             </Link>}
-            <Link href="/admin" prefetch={false}><PortalIcon name="contact" /> Pentadbiran</Link>
+            {staff.role === 'owner' && <Link href="/admin" prefetch={false}><PortalIcon name="contact" /> Pentadbiran</Link>}
           </nav>
         </aside>
 
@@ -171,7 +177,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           <section aria-labelledby="staff-quick-heading">
             <h2 className="dashboard-quick-heading" id="staff-quick-heading">Tindakan Pantas</h2>
             <ul className="dashboard-quick">
-              {quickActions.filter((action) => !action.create || mayCreate).map(({ href, label, icon }) => (
+              {quickActions.filter((action) => (!action.create || mayCreate) && (staff.role === 'owner' || !action.href.startsWith('/admin'))).map(({ href, label, icon }) => (
                 <li key={href}>
                   <Link href={href} prefetch={false}>
                     <PortalIcon name={icon} size={27} />
@@ -186,7 +192,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
           <section className="dashboard-content" aria-labelledby="staff-records-heading">
             <div className="dashboard-heading">
               <h2 id="staff-records-heading">{kind?.label ?? 'Kandungan Sekolah'}</h2>
-              <form className="dashboard-search" action="/staff" method="get" role="search" aria-label="Kandungan sekolah">
+              <form className="dashboard-search" action="/staff/records" method="get" role="search" aria-label="Kandungan sekolah">
                 {kind && <input type="hidden" name="kind" value={kind.key} />}
                 {status.key !== 'all' && <input type="hidden" name="status" value={status.key} />}
                 <label className="dashboard-sr-only" htmlFor="staff-search">Carian kandungan</label>

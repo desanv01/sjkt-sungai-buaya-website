@@ -2,6 +2,7 @@ import { sql } from '@payloadcms/db-postgres'
 import { APIError, Forbidden, NotFound, type Endpoint, type PayloadRequest } from 'payload'
 import type { Localized } from '../domain/public'
 import { CONTENT, relationshipId, staffScope } from './access'
+import { restoreHomeFields } from './staff-revisions'
 import { workflowAuditAction } from './audit'
 
 const actions = ['save', 'request-review', 'publish', 'unpublish', 'restore'] as const
@@ -48,6 +49,8 @@ export async function readWorkflowRecord(req: PayloadRequest, id: number) {
     pathname?: string
     date?: string
     sections?: { id?: string; text?: Partial<Localized>; photos?: unknown[] }[]
+    profile?: unknown
+    home?: Record<string, unknown>
     archiveSourceId?: string
     archiveEdits?: { id?: string; sourceKey: string; label: string; value?: string }[]
     title?: Partial<Localized>
@@ -116,9 +119,12 @@ export async function runEditorialWorkflow(
       const source = version.version as Record<string, unknown>
       if (source.kind !== doc.kind) throw new APIError('The page type has changed.', 409)
       const restoredFields = Object.fromEntries(
-        ['name', 'title', 'date', 'sections', 'home', 'event', 'profile']
+        ['name', 'title', 'date', 'sections', 'event', 'profile']
           .filter(field => Object.hasOwn(source, field)).map(field => [field, source[field]]),
       )
+      if (doc.kind === 'home' && Object.hasOwn(source, 'home')) {
+        restoredFields.home = restoreHomeFields(doc.home, source.home, staff.role)
+      }
       if (doc.archiveSourceId && source.archiveSourceId === doc.archiveSourceId) {
         const values = new Map<string, string>()
         if (Array.isArray(source.archiveEdits)) {
@@ -154,6 +160,7 @@ export async function runEditorialWorkflow(
     await db.rollbackTransaction(transactionID)
     throw error
   } finally {
+    delete req.context.schoolEditorialAction
     delete req.transactionID
   }
 }

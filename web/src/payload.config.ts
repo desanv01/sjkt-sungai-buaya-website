@@ -28,7 +28,7 @@ export default buildConfig({
     : collection),
   email: schoolStaffMail(),
   globals: schema.globals,
-  cookiePrefix: 'vasu-school',
+  cookiePrefix: process.env.SCHOOL_V3_FAMILY === 'true' ? 'vasu-v3' : 'vasu-school',
   serverURL: settings.origin,
   csrf: [settings.origin],
   graphQL: { disable: true },

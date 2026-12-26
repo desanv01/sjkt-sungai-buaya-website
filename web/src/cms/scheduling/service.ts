@@ -1,5 +1,6 @@
 import { APIError, Forbidden, NotFound, createLocalReq, type Payload, type PayloadRequest } from 'payload'
 import { CONTENT, STAFF, relationshipId, staffScope } from '../access'
+import { assertReleaseLinks, MissingDestination } from '../release-links'
 import { workflowAuditAction } from '../audit'
 import { managedSchoolPath } from '../fields'
 import { lockEditorialRecord, readWorkflowRecord } from '../workflow'
@@ -172,12 +173,13 @@ async function settle(payload: Payload, candidate: Schedule, cutoff: string) {
           await updateSchedule(req, schedule.id, { state: 'superseded' })
           return
         }
+        if (publishing) await assertReleaseLinks(req, doc)
         if (publishing && publicationIssue(payload, doc)) {
           await updateSchedule(req, schedule.id, { state: 'ineligible' })
           return
         }
       } catch (error) {
-        if (!(error instanceof Forbidden || error instanceof NotFound)) {
+        if (!(error instanceof MissingDestination || error instanceof Forbidden || error instanceof NotFound)) {
           throw error
         }
         await updateSchedule(req, schedule.id, { state: 'ineligible' })

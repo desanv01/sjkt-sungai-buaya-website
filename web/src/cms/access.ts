@@ -49,14 +49,16 @@ export const readMedia: Access = ({ req }) => recordScope(staffScope(req.user), 
 // Draft intent must be checked before Payload can turn a normal write into a publication.
 export const protectContentOperation: CollectionBeforeOperationHook = ({ args, operation, req, overrideAccess }) => {
   if (overrideAccess) return args
-  if (isStaffGoogleEnabled()) {
+  const staff = staffScope(req.user)
+  // Only the local owner's CMS form may bypass the scoped editor. This marker
+  // is set on the server by the workflow after checking the saved revision.
+  if (staff?.role !== 'owner' || isStaffGoogleEnabled()) {
     if (operation === 'create' && typeof req.context.schoolAuthorDraftPath !== 'string') throw new Forbidden()
     if (operation === 'delete') throw new Forbidden()
     if ((operation === 'update' || operation === 'restoreVersion') &&
         typeof req.context.schoolEditorialAction !== 'string') throw new Forbidden()
   }
-  const staff = staffScope(req.user)
-  if (operation === 'restoreVersion' && staff?.role === 'contributor') throw new Forbidden()
+  if (operation === 'restoreVersion' && staff?.role !== 'owner') throw new Forbidden()
   if ((operation === 'create' || operation === 'update') && staff?.role === 'contributor') {
     const request = args as {
       draft?: boolean

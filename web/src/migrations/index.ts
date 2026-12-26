@@ -13,6 +13,8 @@ import * as migration_20261212_140000_staff_google_identity from './20261212_140
 import * as migration_20261212_160000_visit_counter from './20261212_160000_visit_counter';
 import * as migration_20261212_170000_staff_revocation from './20261212_170000_staff_revocation';
 
+import * as editions from './20261227_010000_home_editions';
+
 export const migrations = [
   {
     up: migration_20261211_065909_school_core.up,
@@ -84,4 +86,5 @@ export const migrations = [
     down: migration_20261212_170000_staff_revocation.down,
     name: '20261212_170000_staff_revocation',
   },
+  { up: editions.up, down: editions.down, name: '20261227_010000_home_editions' },
 ];

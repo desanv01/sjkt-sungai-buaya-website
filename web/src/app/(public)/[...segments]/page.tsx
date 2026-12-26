@@ -65,6 +65,16 @@ async function SearchResults({ query, locale, archive, states, home }: {
 }) {
   const artwork = query ? await readPublishedArtwork() : new Map();
   const results = searchPublicPages(query, archive, states, home, artwork);
+  if (query && process.env.SCHOOL_V3_FAMILY === "true") {
+    const { readEdition } = await import("@/cms/family");
+    const terms = query.toLowerCase().normalize().trim().split(/\s+/u);
+    for (const post of (await readEdition())?.stories ?? []) {
+      const text = [...Object.values(post.title), ...Object.values(post.body)].join(" ").toLowerCase().normalize();
+      if (terms.every(term => text.includes(term))) {
+        results.unshift({ href: "/khabar/" + post.id, title: post.title, date: post.date });
+      }
+    }
+  }
   return (
     <>
       <form className="school-inner-search" action="/carian" role="search" aria-label={locale === "ta" ? "தளத் தேடல்" : "Carian laman"}>

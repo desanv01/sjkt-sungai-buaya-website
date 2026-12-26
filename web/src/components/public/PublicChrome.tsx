@@ -54,6 +54,7 @@ const icons: Record<string, string> = {
 };
 
 type ChromeProps = {
+  editionLang?: import('@/domain/family').Lang;
   children: ReactNode;
   locale: Locale;
   schoolName: Localized;
@@ -64,7 +65,7 @@ type ChromeProps = {
   siteLinks: PublicSiteLinks;
 };
 
-export function PublicChrome({ children, locale, schoolName, pathname, query, navigation, siteLinks, motto }: ChromeProps) {
+export function PublicChrome({ children, editionLang, locale, schoolName, pathname, query, navigation, siteLinks, motto }: ChromeProps) {
   const [storedTheme, setTheme] = usePreference("theme", "johor");
   const theme = Object.hasOwn(themeNames, storedTheme) ? storedTheme : "johor";
   const [access, setAccess] = usePreference("access", "");
@@ -141,9 +142,10 @@ export function PublicChrome({ children, locale, schoolName, pathname, query, na
   const nav = <nav aria-label={t("Navigasi utama", "முதன்மை வழிசெலுத்தல்")}><ul>{links(navigation)}</ul></nav>;
   const preferences = <div className="portal-prefs">
     <details className="portal-menu" name={id}>
-      <summary>{t("Bahasa Melayu", "தமிழ்")} <PortalIcon name="down" size={13} /></summary>
+      <summary>{editionLang === "en" ? "English" : t("Bahasa Melayu", "தமிழ்")} <PortalIcon name="down" size={13} /></summary>
       <div>
-        <Link href={alternate} lang="ms" onClick={dismiss} aria-current={locale === "ms" || undefined}>Bahasa Melayu</Link>
+        <Link href={alternate} lang="ms" onClick={dismiss} aria-current={(editionLang ?? locale) === "ms" || undefined}>Bahasa Melayu</Link>
+        {editionLang && <Link href={alternate + (query ? "&" : "?") + "lang=en"} onClick={dismiss} lang="en" aria-current={editionLang === "en" || undefined}>English</Link>}
         <Link href={localizedHref(alternate, "ta")} lang="ta" onClick={dismiss} aria-current={locale === "ta" || undefined}>தமிழ்</Link>
       </div>
     </details>

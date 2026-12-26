@@ -44,7 +44,7 @@ export default async function StaffSchedulePage({ params, searchParams }: {
   const [{ id: rawId }, { result }] = await Promise.all([params, searchParams])
   const id = relationshipId(rawId)
   if (id === undefined) notFound()
-  const { payload, user, staff } = await requireStaff()
+  const { payload, user, staff } = await requireStaff('/staff/schedule/' + id)
   if (staff.role === 'contributor' || !payload.collections[SCHEDULES]) notFound()
   const req = await createLocalReq({ user }, payload)
   const current = await readWorkflowRecord(req, id).catch((error: unknown) => {

@@ -1,3 +1,5 @@
+import { relationshipId } from '@/cms/access'
+import { readWorkflowRecord } from '@/cms/workflow'
 import { Ready } from '@/components/staff/studio/Ready'
 import { createLocalReq } from 'payload'
 import { authorBlockProjection } from '@/cms/author-projection'
@@ -28,25 +30,31 @@ export const metadata = { title: 'Paparan draf' }
 export const dynamic = 'force-dynamic'
 
 export default async function PreviewDocument(props: Parameters<typeof PreviewBody>[0]) {
-  const body = await PreviewBody(props)
-  return <>{body}<Ready /></>
+  return PreviewBody(props)
 }
 
 async function PreviewBody({
   params, searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ lang?: string }>
+  searchParams: Promise<{ lang?: string; revision?: string }>
 }) {
-  const [{ id }, { lang }] = await Promise.all([params, searchParams])
-  const { draft, pathname, payload, user } = await requireSchoolDraft(id)
+  const [{ id }, { lang, revision }] = await Promise.all([params, searchParams])
+  const session = await requireSchoolDraft(id)
+  const { pathname, payload, user } = session
+  const req = await createLocalReq({ user }, payload)
+  const snapshot = revision ? await readWorkflowRecord(req, Number(id)) : undefined
+  if (snapshot && relationshipId(revision) !== Number(snapshot.revisionId)) {
+    return <p role="alert">Versi ini telah berubah. Muat semula penyunting untuk menyemak versi terkini.</p>
+  }
+  const draft = snapshot?.doc ?? session.draft
+  const ready = <Ready revision={snapshot ? Number(snapshot.revisionId) : undefined} />
   const locale = contentLocale(lang)
   const draftArchive = draft.archiveSourceId ? projectReleasedArchive(draft, pathname) : undefined
   if (draft.archiveSourceId && !draftArchive) notFound()
 
   const [{ routes: releases, siteLinks }, baseline, mounted] = await Promise.all([readPublicRelease(locale), readPublishedArchive(), readPublishedHome()])
   const releasedHome = releasedContent(releases, '/')
-  const req = await createLocalReq({ user }, payload)
   const blocks = (await authorBlockProjection(payload, [draft], 'draft', req))(draft)
 
   if (draft.kind === 'home') {
@@ -55,6 +63,7 @@ async function PreviewBody({
     const archive = draftArchive ?? releasedHome?.archive ?? baseline?.pages.find((page) => page.pathname === '/') ?? null
     return (
       <>
+      {ready}
       {home.notices.map((notice,index)=><span hidden key={notice.id} data-notice-id={notice.id} data-notice-index={index} />)}
       <PublicHome
         stories={portalStories(effectiveArchive(releases, baseline?.pages ?? []), releases, locale)}
@@ -83,7 +92,7 @@ async function PreviewBody({
   const parent = publicBreadcrumb(releases, publishedArchive, pathname, draftArchive?.parentPathname ?? kindParent)
   const calendarNow = pathname === '/kalendar' ? await readCalendarRequestTime() : undefined
   return (
-    <PublicContentPage
+    <>{ready}<PublicContentPage
       locale={locale}
       schoolName={home.schoolName}
       motto={mounted.motto}
@@ -106,6 +115,6 @@ async function PreviewBody({
           <Words value={labels.original} locale={locale} /><span aria-hidden="true">↗</span>
         </a>
       )}
-    </PublicContentPage>
+    </PublicContentPage></>
   )
 }

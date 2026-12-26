@@ -6,6 +6,7 @@ import "./public.css";
 import "./portal-chrome.css";
 
 type PublicPageProps = {
+  editionLang?: import('@/domain/family').Lang;
   children: ReactNode;
   schoolName: Localized;
   locale: Locale;

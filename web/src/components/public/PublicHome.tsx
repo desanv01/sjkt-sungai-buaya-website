@@ -1,3 +1,4 @@
+import { HomeEdition, type EditionView } from './HomeEdition';
 import type { AuthorBlock } from "../../cms/author-projection";
 import type { SiteLinksHome } from "../../lib/public/site-links";
 import { AuthoredSections } from "./AuthoredSections";
@@ -100,6 +101,7 @@ function HomeShortcuts({ shortcuts, custom, replaceDefaults, locale, information
 }
 
 type PublicHomeProps = {
+  edition?: EditionView;
   data: SiteLinksHome;
   locale?: Locale;
   archive?: ArchivePage | null;
@@ -113,7 +115,7 @@ type PublicHomeProps = {
 
 export async function PublicHome({
   data, locale = data.locale, archive: suppliedArchive, featuredHref = data.activity.href,
-  siteLinks = defaultPublicSiteLinks, motto, stories = [], authorBlocks,
+  siteLinks = defaultPublicSiteLinks, motto, stories = [], authorBlocks, edition,
 }: PublicHomeProps) {
   const archive = suppliedArchive === undefined
     ? (await readPublishedArchive())?.pages.find(({ pathname }) => pathname === "/")
@@ -155,10 +157,10 @@ export async function PublicHome({
   }
 
   return (
-    <PublicPage schoolName={data.schoolName} locale={locale} pathname="/" navigation={data.navigation} customNavigation={data.standardNavigation !== undefined} siteLinks={siteLinks} motto={motto}>
+    <PublicPage editionLang={edition?.lang} schoolName={data.schoolName} locale={locale} pathname="/" navigation={data.navigation} customNavigation={data.standardNavigation !== undefined} siteLinks={siteLinks} motto={motto}>
       <div className="portal-home">
         <h1 className="portal-home-visually-hidden" id="school-home-heading"><Words value={data.schoolName} locale={locale} /></h1>
-        <div className="portal-home-wrap"><PortalBanner image={data.banner} locale={locale} /></div>
+        <div className="portal-home-wrap">{edition ? <HomeEdition initial={edition} original={data.banner.src} /> : <PortalBanner image={data.banner} locale={locale} />}</div>
 
         <div className="portal-home-band">
           <div className="portal-home-wrap">

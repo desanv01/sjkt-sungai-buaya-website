@@ -31,7 +31,7 @@ export default async function EditorialPage({
   const id = relationshipId(rawId)
   if (id === undefined) notFound()
 
-  const { payload, user, staff } = await requireStaff()
+  const { payload, user, staff } = await requireStaff('/staff/content/' + id)
   const req = await createLocalReq({ user }, payload)
   const { doc, revisionId } = await readWorkflowRecord(req, id).catch((error: unknown) => {
     if (error instanceof APIError && (error.status === 403 || error.status === 404)) notFound()
@@ -67,7 +67,7 @@ export default async function EditorialPage({
           <nav aria-label="Pilihan suntingan">
             {canEditAuthorDraft(doc.kind) && <a href={`/staff/author?id=${id}`}>Sunting halaman dan gambar</a>}
             <a href={`/staff/media/${id}`}>Media persendirian</a>
-            <a href={`/admin/collections/${CONTENT}/${id}`}>Penyunting penuh</a>
+            {staff.role === 'owner' && <a href={`/admin/collections/${CONTENT}/${id}`}>Penyunting penuh</a>}
             {schoolDraftPreviewPath(doc) && <a href={`/staff/preview/${id}`}>Pratonton</a>}
             {canSchedule && <a href={'/staff/schedule/' + id}>Jadual penerbitan</a>}
           </nav>

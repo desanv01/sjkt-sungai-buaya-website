@@ -1,4 +1,3 @@
-import { CONTENT } from '@/cms/access'
 import { requireSchoolDraft } from '@/cms/session'
 import { PreviewFrame } from '@/components/staff/PreviewFrame'
 import { StaffHeader } from '@/components/staff/StaffHeader'
@@ -25,7 +24,7 @@ export default async function PreviewPage({ params }: { params: Promise<{ id: st
             <h2>{draft.name}</h2>
             <p>Versi tersimpan · {draft._status === 'published' ? 'Diterbitkan' : 'Draf'}</p>
           </div>
-          <a href={`/admin/collections/${CONTENT}/${draft.id}`}>Sunting kandungan</a>
+          <a href={'/staff?id=' + draft.id}>Sunting kandungan</a>
         </div>
         <PreviewFrame src={`/staff/preview/${draft.id}/frame`} title={`Pratonton ${draft.name}`} />
       </main>

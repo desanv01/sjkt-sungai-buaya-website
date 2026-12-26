@@ -116,3 +116,8 @@ body:has(.studio) { margin:0; overflow:hidden }
   .st-review .st-current .st-artboard:nth-child(2),
   .st-review .st-stage:not(.st-current) .st-artboard:last-child {display:none}
 }
+
+.studio .st-family { color:#075b56; background:#e2f5f1; font-weight:700; white-space:nowrap }
+@media(max-width:560px) {
+  .studio .st-family { font-size:12px; padding:5px; white-space:normal; max-width:60px }
+}

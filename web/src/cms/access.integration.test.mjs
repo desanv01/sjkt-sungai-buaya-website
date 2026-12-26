@@ -151,7 +151,11 @@ try {
     })),
     shortcuts,
   })
-  await ok(await ownerWrite({ ...links, _status: 'published' }), 'Owner publishes nested menu and homepage links')
+  assert.equal((await ownerWrite({ ...links, _status: 'published' })).status, 400, 'Missing pages block publication')
+  const validLinks = { ...links, navigation: links.navigation.map(row => ({
+    ...row, children: row.children.filter(child => child.href !== '/unpublished-fixture'),
+  })) }
+  await ok(await ownerWrite({ ...validLinks, _status: 'published' }), 'Owner publishes nested menu and homepage links')
   const releasedLinks = menuText(homeWithSiteLinks(withdrawnRoutes, publicSample, await liveSiteLinks()))
   assert.deepEqual(releasedLinks, menuText(edited))
   const changed = { customNavigation: true, customShortcuts: true, navigation: [], shortcuts: [] }
@@ -172,11 +176,17 @@ try {
   const collectionPath = `/api/${CONTENT}`
   denied(await request(collectionPath, { token: contributorToken, method: 'POST', data: draftData }),
     'Contributor cannot create a public revision')
-  const { doc: draft } = await ok(await request(`${collectionPath}?draft=true`, {
+  denied(await request(collectionPath + '?draft=true', {
     token: contributorToken, method: 'POST', data: draftData,
-  }), 'Contributor saves own draft')
+  }), 'Contributor cannot create a second homepage through the raw CMS')
+  const { doc: draft } = await ok(await request(collectionPath + '?draft=true', {
+    token: ownerToken, method: 'POST', data: draftData,
+  }), 'Owner creates a private homepage')
   assert.equal(draft._status, 'draft')
-  assert.equal(draft.author, contributor.doc.id)
+  assert.equal(draft.author, owner.user.id)
+  await ok(await request('/api/' + STAFF + '/' + contributor.doc.id, {
+    token: ownerToken, method: 'PATCH', data: { assignedRecords: [draft.id] },
+  }), 'Owner grants permission to edit the test record')
   const docPath = `${collectionPath}/${draft.id}`
   denied(await request(`${docPath}?draft=true`), 'Anonymous direct draft')
   denied(await request(`${docPath}?draft=true`, { token: publisherToken }), 'Unassigned publisher direct draft')
@@ -190,9 +200,12 @@ try {
   denied(await request(`/api/${STAFF}/${contributor.doc.id}`, {
     token: contributorToken, method: 'PATCH', data: { role: 'owner' },
   }), 'Contributor cannot elevate role')
-  await ok(await request(`${docPath}?draft=true`, {
-    token: contributorToken, method: 'PATCH', data: { review: 'requested' },
-  }), 'Contributor requests review')
+  const command = async (token, action, patch = {}) => {
+    const path = docPath + '/workflow'
+    const { revisionId } = await ok(await request(path, { token }), 'Read assigned revision')
+    return request(path, { token, method: 'POST', data: { action, expectedRevision: revisionId, ...patch } })
+  }
+  await ok(await command(contributorToken, 'request-review'), 'Contributor requests review')
 
   const versions = await ok(await request(`${collectionPath}/versions?where[parent][equals]=${draft.id}`, {
     token: contributorToken,
@@ -209,23 +222,24 @@ try {
   await grant([draft.id])
   await ok(await request(`${docPath}?draft=true`, { token: publisherToken }), 'Assigned publisher sees draft using existing session')
 
-  const publishing = await ok(await request(docPath, {
-    token: publisherToken, method: 'PATCH', data: { _status: 'published' },
-  }), 'Assigned publisher publishes')
-  assert.equal(publishing.doc._status, 'published')
-  await ok(await request(`${docPath}?draft=true`, {
-    token: contributorToken, method: 'PATCH', data: { name: 'A later private revision' },
-  }), 'Contributor revises a published record privately')
+  denied(await request(docPath, { token: publisherToken, method: 'PATCH',
+    data: { _status: 'published', home: { schoolName: { ms: 'Changed identity' } } } }),
+    'A raw publisher request cannot replace the school identity')
+  const publishing = await ok(await command(publisherToken, 'publish'), 'Assigned publisher publishes')
+  assert.equal(publishing.status, 'published')
+  await ok(await command(contributorToken, 'save', { name: 'A later private revision', titleMs: 'Draft' }),
+    'Contributor revises a published record privately')
   const liveRecord = await ok(await request(docPath, { token: ownerToken }), 'Owner reads the published revision')
   assert.equal(liveRecord.name, 'Synthetic home')
-  denied(await request(`${collectionPath}/versions/${original.id}`), 'Anonymous direct version')
-  const unpublishing = await ok(await request(docPath, {
-    token: publisherToken, method: 'PATCH', data: { _status: 'draft' },
-  }), 'Assigned publisher unpublishes')
-  assert.equal(unpublishing.doc._status, 'draft')
-  await ok(await request(`${collectionPath}/versions/${original.id}`, {
+  denied(await request(collectionPath + '/versions/' + original.id), 'Anonymous direct version')
+  const unpublishing = await ok(await command(publisherToken, 'unpublish'), 'Assigned publisher unpublishes')
+  assert.equal(unpublishing.status, 'draft')
+  denied(await request(collectionPath + '/versions/' + original.id, {
     token: publisherToken, method: 'POST',
-  }), 'Assigned publisher restores a prior revision')
+  }), 'A publisher cannot bypass the notice-only homepage restore')
+  const result = await ok(await command(publisherToken, 'restore', { restoreVersion: original.id }),
+    'Assigned publisher restores into a private draft')
+  assert.equal(result.status, 'draft')
 
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/1uoAAAAASUVORK5CYII=', 'base64')
   const loginForFile = await payload.login({

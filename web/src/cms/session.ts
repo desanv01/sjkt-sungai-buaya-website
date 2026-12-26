@@ -4,21 +4,22 @@ import { getPayload } from 'payload'
 import { isCmsConfigured } from '../cms-settings'
 import { CONTENT, relationshipId, staffScope } from './access'
 import { schoolDraftPreviewPath } from './fields'
+import { staffSignInPath } from './staff-routing'
 
-export async function requireStaff() {
+export async function requireStaff(next?: string) {
   if (!isCmsConfigured()) notFound()
   const { default: config } = await import('@payload-config')
   const payload = await getPayload({ config })
   const { user } = await payload.auth({ headers: await headers() })
   const staff = staffScope(user)
-  if (!user || !staff) redirect('/staff/sign-in')
+  if (!user || !staff) redirect(staffSignInPath(next))
   return { payload, user, staff }
 }
 
 export async function requireSchoolDraft(rawId: string) {
-  const session = await requireStaff()
   const id = relationshipId(rawId)
-  if (id === undefined) notFound()
+  const session = await requireStaff(id ? '/staff/preview/' + id : undefined)
+  if (id === undefined || (session.staff.role !== 'owner' && !session.staff.assignedRecordIds.has(String(id)))) notFound()
 
   const { docs } = await session.payload.find({
     collection: CONTENT,

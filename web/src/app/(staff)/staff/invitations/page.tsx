@@ -5,6 +5,7 @@ import { notFound, redirect } from 'next/navigation'
 import { STAFF, relationshipId } from '@/cms/access'
 import { requireStaff } from '@/cms/session'
 import { inviteStaff, sendStaffInvitation } from '@/cms/staff-recovery'
+import { StaffAccess } from '@/components/staff/StaffAccess'
 import { StaffHeader } from '@/components/staff/StaffHeader'
 import '@/components/staff/staff.css'
 
@@ -70,7 +71,8 @@ export default async function StaffInvitations({
 }: {
   searchParams: Promise<{ result?: string | string[] }>
 }) {
-  const { payload, user } = await requireOwner()
+  const { payload, user, staff } = await requireStaff('/staff/invitations')
+  if (staff.role !== 'owner') return <StaffAccess role={staff.role} ownerTool="akses kakitangan" next="/staff/invitations" />
   const google = isStaffGoogleEnabled()
   const { result } = await searchParams
   const { docs } = await payload.find({

@@ -2,9 +2,10 @@ import type { AuthStrategy, Payload } from 'payload'
 import { STAFF, staffScope } from './access'
 import { hashToken, randomToken, validToken } from './google-oidc'
 
-export const staffGoogleCookie = '__Host-vasu-staff-session'
-export const staffGoogleBrowser = '__Host-vasu-staff-browser'
-export const staffGoogleConfirm = '__Host-vasu-staff-confirm'
+const prefix = process.env.SCHOOL_V3_FAMILY === 'true' ? '__Host-vasu-v3-staff-' : '__Host-vasu-staff-'
+export const staffGoogleCookie = prefix + 'session'
+export const staffGoogleBrowser = prefix + 'browser'
+export const staffGoogleConfirm = prefix + 'confirm'
 export const staffCookieOptions = { httpOnly: true, sameSite: 'lax', secure: true, path: '/' } as const
 export const staffSessionLifetime = 4 * 60 * 60
 

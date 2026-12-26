@@ -23,14 +23,16 @@ export function OrderButtons({ label, index, count, disabled, onMove, onRemove }
   )
 }
 
-export function GalleryEditor({ record, photos, canUpload, busy, onChange, setBusy }: {
+export function GalleryEditor({ record, photos, canUpload, busy, onChange, onUpload, setBusy }: {
   record: number; photos: Photo[]; canUpload: boolean; busy: boolean
+  onUpload?: (photo: Photo) => void
   onChange: (photos: Photo[]) => void; setBusy: (busy: boolean) => void
 }) {
   const id = useId()
   const picker = useRef<HTMLInputElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
-  const [alt, setAlt] = useState('')
+  const [queue, setQueue] = useState<{ key: string; file: File; alt: string }[]>([])
+  const cancelled = useRef(false)
   const [message, setMessage] = useState('')
   const [announcement, setAnnouncement] = useState('')
   const [progress, setProgress] = useState('')
@@ -38,30 +40,34 @@ export function GalleryEditor({ record, photos, canUpload, busy, onChange, setBu
 
   async function upload() {
     if (busy || photos.length >= 100) return
-    const file = picker.current?.files?.[0]
-    if (!file || !alt.trim()) {
-      setMessage('Pilih fail dan masukkan teks alternatif.')
-      if (!file) picker.current?.focus()
+    if (!queue.length || queue.some(item => !item.alt.trim())) {
+      setMessage('Pilih fail dan masukkan teks alternatif untuk setiap gambar.')
+      if (!queue.length) picker.current?.focus()
       return
     }
     setMessage('')
+    cancelled.current = false
     setSending(true)
     setBusy(true)
     try {
-      const files = Array.from(picker.current?.files ?? [])
-      if (files.length + photos.length > 100) { setMessage('Maksimum 100 gambar bagi setiap galeri.'); return }
+      if (queue.length + photos.length > 100) { setMessage('Maksimum 100 gambar bagi setiap galeri.'); return }
       const next = [...photos]
-      for (const [index, selected] of files.entries()) {
-        setProgress((index+1)+' / '+files.length)
-        const result = await uploadStaffFile({ record, alt: files.length > 1 ? alt+' '+(index+1) : alt, file:selected, kind:'photo' })
-        if (!next.some(photo=>photo.id===result.id)) {
-          next.push({id:result.id,alt:result.alt})
+      for (const [index, item] of queue.entries()) {
+        setProgress((index+1)+' / '+queue.length)
+        const result = await uploadStaffFile({ record, alt: item.alt.trim(), file:item.file, kind:'photo' })
+        if (cancelled.current) {
+          setMessage('Muat naik dihentikan. Gambar yang belum ditambah masih dipilih.')
+          return
+        }
+        if (onUpload) onUpload(result)
+        else if (!next.some(photo=>photo.id===result.id)) {
+          next.push(result)
           onChange([...next])
         }
+        setQueue(rows => rows.filter(row => row.key !== item.key))
       }
-      setAnnouncement((next.length-photos.length)+' gambar ditambah.')
+      setAnnouncement('Muat naik selesai.')
       if (picker.current) picker.current.value = ''
-      setAlt('')
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Muat naik gagal.')
     } finally {
@@ -103,10 +109,25 @@ export function GalleryEditor({ record, photos, canUpload, busy, onChange, setBu
       )}
       {canUpload && photos.length < 100 && (
         <div className="author-upload">
-          <label>Fail gambar<input type="file" multiple accept="image/jpeg,image/png,image/webp" ref={picker} disabled={busy} /></label>
-          <label>Teks alternatif
-            <input value={alt} onChange={(event) => setAlt(event.target.value)} maxLength={300} disabled={busy} />
-          </label>
+          <label>Fail gambar<input type="file" multiple accept="image/jpeg,image/png,image/webp" ref={picker} disabled={busy}
+            onChange={event => {
+              const files = Array.from(event.target.files ?? [])
+              setMessage('')
+              if (files.length + photos.length > 100) {
+                event.target.value = ''
+                setQueue([])
+                setMessage('Maksimum 100 gambar bagi setiap galeri.')
+                return
+              }
+              setQueue(files.map(file => ({ key: crypto.randomUUID(), file, alt: '' })))
+            }} /></label>
+          {queue.map(item => <label key={item.key}>Teks alternatif · {item.file.name}
+            <input value={item.alt} onChange={event => {
+              const alt = event.currentTarget.value
+              setQueue(rows => rows.map(row => row.key === item.key ? { ...row, alt } : row))
+            }} maxLength={300} disabled={busy} />
+          </label>)}
+          {sending && <button type="button" onClick={() => { cancelled.current = true }}>Hentikan muat naik</button>}
           <button type="button" onClick={upload} disabled={busy}>{sending ? 'Memuat naik '+progress : 'Tambah gambar'}</button>
         </div>
       )}

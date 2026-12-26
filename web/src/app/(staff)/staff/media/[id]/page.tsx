@@ -17,7 +17,8 @@ export default async function StaffMediaPage({ params, searchParams }: {
   const [{ id: rawId }, { page }] = await Promise.all([params, searchParams])
   const id = relationshipId(rawId)
   if (id === undefined) notFound()
-  const { payload, user, staff } = await requireStaff()
+  const { payload, user, staff } = await requireStaff('/staff/media/' + id + (page ? '?page=' + encodeURIComponent(page) : ''))
+  if (staff.role !== 'owner' && !staff.assignedRecordIds.has(String(id))) notFound()
   const { docs: [draft] } = await payload.find({
     collection: CONTENT, where: { id: { equals: id } }, depth: 0, draft: true,
     limit: 1, select: { name: true }, overrideAccess: false, user,

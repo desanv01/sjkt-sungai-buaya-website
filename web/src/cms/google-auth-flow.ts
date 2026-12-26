@@ -1,3 +1,4 @@
+import { staffLoginDestination } from './staff-routing'
 import { NextResponse } from 'next/server'
 import { getPayload } from 'payload'
 import { relationshipId, staffScope } from './access'
@@ -39,11 +40,7 @@ async function issueSession(db: Pick<ReturnType<typeof identityDb>, 'query'>, st
   return session.value
 }
 
-function staffLoginDestination(value: unknown) {
-  return value === '/staff/author' || value === '/staff/records' ? value : '/staff'
-}
-
-function signedIn(origin: string, token: string, destination: unknown = '/staff') {
+function signedIn(origin: string, token: string, destination?: unknown) {
   const result = NextResponse.redirect(new URL(staffLoginDestination(destination), origin), { status: 303, headers: privateAuthHeaders })
   result.cookies.set(staffGoogleCookie, token, { ...staffCookieOptions, maxAge: staffSessionLifetime })
   result.cookies.set(staffGoogleConfirm, '', { ...staffCookieOptions, maxAge: 0 })
@@ -107,7 +104,9 @@ export async function finishGoogleSignIn(request: Request) {
         [hashToken(confirmation), account.subject, account.email, flow.invite_hash],
       )
       if (!result.rowCount) return failure
-      response = NextResponse.redirect(new URL('/api/staff/auth/google/accept', config.origin), { status: 303, headers: privateAuthHeaders })
+      const accept = new URL('/api/staff/auth/google/accept', config.origin)
+      accept.searchParams.set('next', staffLoginDestination(flow.return_to))
+      response = NextResponse.redirect(accept, { status: 303, headers: privateAuthHeaders })
       response.cookies.set(staffGoogleConfirm, confirmation, { ...staffCookieOptions, maxAge: 600 })
     } else {
       const { rows: [staff] } = await db.query<{ id: number }>(
@@ -168,7 +167,7 @@ export async function acceptGoogleInvitation(request: Request) {
     await client.query('DELETE FROM school_google_staff_invite WHERE staff_id = $1', [invite.staff_id])
     const session = await issueSession(client, invite.staff_id, request.headers)
     await client.query('COMMIT')
-    return signedIn(config.origin, session)
+    return signedIn(config.origin, session, new URL(request.url).searchParams.get('next'))
   } catch {
     await client.query('ROLLBACK')
     return backToSignIn(config.origin)

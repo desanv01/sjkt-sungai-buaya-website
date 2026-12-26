@@ -10,7 +10,7 @@ export async function submitEditorialAction(rawId: number, form: FormData) {
   const id = relationshipId(rawId)
   if (id === undefined) notFound()
 
-  const { payload, user } = await requireStaff()
+  const { payload, user } = await requireStaff('/staff/content/' + id)
   const req = await createLocalReq({ user }, payload)
   let result = 'saved'
   try {

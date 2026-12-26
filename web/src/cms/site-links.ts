@@ -5,6 +5,7 @@ import { relationshipId, staffScope } from './access'
 import { advancePublicRevision } from './release-revision'
 import { isStaffGoogleEnabled } from './google-auth-config'
 import { editorialTransaction, lockSchoolReleaseRevision } from './workflow'
+import { assertReleaseLinks } from './release-links'
 import { isSchoolPath, localized } from './fields'
 
 export const SITE_LINKS = 'school-site-links'
@@ -96,6 +97,12 @@ export const SchoolSiteLinks: GlobalConfig = {
   access: {
     read: owner, readVersions: owner,
     update: ({ req }) => owner({ req }) && (!isStaffGoogleEnabled() || req.context.schoolSiteLinksCommand === true),
+  },
+  hooks: {
+    beforeChange: [async ({ req, data, originalDoc }) => {
+      if (data._status === 'published') await assertReleaseLinks(req, { ...originalDoc, ...data })
+      return data
+    }],
   },
   endpoints: siteLinksCommands,
   admin: { preview: () => SITE_LINKS_PREVIEW },
