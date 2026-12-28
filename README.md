@@ -4,7 +4,7 @@
 
 சுங்கை புவாயா தமிழ்ப்பள்ளி
 
-**A Malay and Tamil school website and publishing workspace for families and teachers.**
+**A Malay, Tamil and English school website and publishing workspace for families and teachers.**
 
 [![Repository checks](https://github.com/desanv01/sjkt-sungai-buaya-website/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/desanv01/sjkt-sungai-buaya-website/actions/workflows/ci.yml?query=branch%3Amain)
 [![Production build](https://github.com/desanv01/sjkt-sungai-buaya-website/actions/workflows/school-ci.yml/badge.svg?branch=main)](https://github.com/desanv01/sjkt-sungai-buaya-website/actions/workflows/school-ci.yml?query=branch%3Amain)
@@ -15,13 +15,15 @@
 
 ## Explore the public site
 
-**Utama** brings together notices, school shortcuts and activities. **Sekolah** covers school history, the school environment and public contact information. **Aktiviti**, **Panitia** and **PIBG** lead to an archive of reports and ordered photo galleries. Search and navigation cover the mounted archive, including searchable artwork text where transcripts are available. **Tema** starts with Johor Blue and also offers Navy and Teal and Green and Gold.
+**Utama** brings together notices, school shortcuts and activities. **Sekolah** covers school history, the school environment and public contact information. **Aktiviti**, **Panitia** and **PIBG** lead to an archive of reports and ordered photo galleries. Search and navigation cover the mounted archive, including searchable artwork text where transcripts are available. **Tema** offers 15 presets and the school default. Staff can adjust colours, fonts, spacing and motion in the private editor.
 
 ## Staff publishing
 
-With the CMS configured, staff sign in at `/staff` to edit assigned bilingual drafts, preview the homepage and imported pages, and request review. Authorized publishers can publish, withdraw or restore a saved version. The public application uses Next.js and React, with Payload, PostgreSQL and private S3-compatible storage for editorial data and uploads. [Editorial setup and verification](docs/cms-editorial.md)
+On a configured pilot, staff sign in at `/staff/family` for the homepage and use `/staff` for assigned records. Teachers prepare content, images and documents for review. Owners manage homepage releases, permissions, navigation and appearance. Publishers can release assigned records. The application uses Next.js, React, Payload, PostgreSQL and private S3-compatible storage.
 
-Teachers can prepare bilingual drafts, order gallery photos and preview saved changes. Authorized publishers can schedule publication and withdrawal. Owners can manage navigation and quick links. The protected Vercel staging build uses sample content. A school-data pilot still requires approved hosting and staff signoff. Follow [staff editing and preview](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/5), [migration](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/6) and [acceptance and recovery](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/7).
+[Phase 4 staff and operator guide](docs/PHASE-4.md) · [Editorial setup](docs/cms-editorial.md) · [Laptop review](ops/laptop/README.md) · [First V3 walkthrough](docs/V3-FAMILY-REVIEW.md)
+
+The repository ships with synthetic test data. The reviewed local school pilot and its media remain private. A public launch requires separate school approval.
 
 ## Release storage
 

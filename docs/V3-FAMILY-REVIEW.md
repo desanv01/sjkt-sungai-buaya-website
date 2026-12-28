@@ -1,6 +1,6 @@
 # School homepage editing pilot · V3.0
 
-Approved scope for this milestone is phases 1, 2 and 5. The family review is required before expanding the dashboard across the other records or advancing deployment. This is a local pilot.
+This is the historical walkthrough for phases 1, 2 and 5. See the [current Phase 4 guide](PHASE-4.md) for the integrated release. This is a local pilot.
 
 - Baseline is the school editor at 22aeb0e. Its server, archived publication, staff test data and drafts stay separate. The new worktree has its own application, cookie namespace, DB and object storage.
 - Test the homepage edition as an assigned teacher and owner. Check the banner, second slide, phone artwork, transitions, translations, story, ordered photos, PDF, review, publication, withdrawal and restoration. Changes must survive reload and remain invisible to a separate visitor until approved.
