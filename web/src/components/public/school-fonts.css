@@ -1,0 +1,31 @@
+@font-face {
+  font-family: "School Manrope";
+  src: url("../../fonts/manrope.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "School Tamil";
+  src: url("../../fonts/notosanstamil.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0B80-0BFF, U+200C-200D, U+20B9, U+25CC;
+}
+
+/* Only use a device's Nirmala for Tamil glyphs. Other scripts continue
+   to use the chosen body and heading families. */
+@font-face {
+  font-family:"School Nirmala";
+  src:local("Nirmala UI"),local("NirmalaUI");
+  font-weight:400;
+  unicode-range:U+0B80-0BFF,U+200C-200D,U+20B9,U+25CC;
+}
+@font-face {
+  font-family:"School Nirmala";
+  src:local("Nirmala UI Bold"),local("NirmalaUI-Bold");
+  font-weight:700;
+  unicode-range:U+0B80-0BFF,U+200C-200D,U+20B9,U+25CC;
+}

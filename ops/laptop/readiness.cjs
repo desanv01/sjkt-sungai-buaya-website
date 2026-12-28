@@ -24,7 +24,9 @@ module.exports = async function readiness({ env, web }) {
   try {
     await db.connect()
     const applied = new Set((await db.query('SELECT name FROM payload_migrations')).rows.map(row => row.name))
-    const expected = [...fs.readFileSync(path.join(web, 'src/migrations/index.ts'), 'utf8')
+    // Check the schema required by the running build, even while the next version is being prepared.
+    const manifest = path.join(web,'.next','school-migrations.ts')
+    const expected = [...fs.readFileSync(fs.existsSync(manifest) ? manifest : path.join(web, 'src/migrations/index.ts'), 'utf8')
       .matchAll(/\bname:\s*['"]([\w-]+)['"]/g)].map(match => match[1])
     if (!expected.length || expected.some(name => !applied.has(name))) throw Error('migrations')
     const { rows } = await db.query("SELECT COUNT(*)::int AS pages, current_user AS account, has_schema_privilege('public','CREATE') AS ddl FROM school_content")

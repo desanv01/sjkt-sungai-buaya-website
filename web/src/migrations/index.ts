@@ -15,6 +15,12 @@ import * as migration_20261212_170000_staff_revocation from './20261212_170000_s
 
 import * as editions from './20261227_010000_home_editions';
 
+import * as homeMedia from './20261227_030000_home_media';
+
+import * as pageDesign from './20261227_040000_page_design';
+
+import * as linkOptions from './20261227_050000_link_options';
+
 export const migrations = [
   {
     up: migration_20261211_065909_school_core.up,
@@ -87,4 +93,8 @@ export const migrations = [
     name: '20261212_170000_staff_revocation',
   },
   { up: editions.up, down: editions.down, name: '20261227_010000_home_editions' },
+
+  { up: homeMedia.up, down: homeMedia.down, name: '20261227_030000_home_media' },
+  { up: pageDesign.up, down: pageDesign.down, name: '20261227_040000_page_design' },
+  { up: linkOptions.up, down: linkOptions.down, name: '20261227_050000_link_options' },
 ];

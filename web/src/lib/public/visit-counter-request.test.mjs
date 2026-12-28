@@ -37,6 +37,11 @@ test("test mode is isolated to a loopback origin and database without a Vercel t
     DATABASE_URL: "postgres://127.0.0.1/visit_fixture",
   };
   assert.equal(getVisitSettings(local, localEnv)?.mode, "test");
+  const throughProxy={...localEnv,SCHOOL_CMS_ORIGIN:"http://127.0.0.1:3433"};
+  const forwarded=visit({host:"127.0.0.1:3433",referer:"http://127.0.0.1:3433/"},"http://127.0.0.1:3434");
+  assert.equal(getVisitSettings(forwarded,throughProxy)?.origin,throughProxy.SCHOOL_CMS_ORIGIN);
+  assert.equal(getVisitSettings(local,throughProxy),undefined);
+  assert.equal(getVisitSettings(visit({host:"127.0.0.1:3433"}),throughProxy),undefined);
   assert.equal(getVisitSettings(visit(), localEnv), undefined);
   assert.equal(getVisitSettings(local, { ...localEnv, VERCEL_ENV: "preview" }), undefined);
   assert.equal(getVisitSettings(local, { ...localEnv, DATABASE_URL: "postgres://remote.example/school" }), undefined);
@@ -46,6 +51,10 @@ test("eligibility excludes private sessions and routes, bots, speculation and ot
   const settings = getVisitSettings(visit(), env);
   assert.equal(eligibleVisit(visit(), settings), true);
   for (const headers of [
+    { referer: origin + "/?preview=true" }, { referer: origin + "/galeri?draft=yes" },
+    { referer: origin + "/healthz" }, { referer: origin + "/%73taff/preview/home/frame" },
+    { cookie: "lang=ta; __Host-vasu-v3-staff-session=fixture" }, { cookie: "vasu-v3-token=fixture" },
+    { "next-router-segment-prefetch": "1" }, { "user-agent": "ELB-HealthChecker/2.0" },
     { referer: origin + "/staff/edit" }, { referer: origin + "/admin" },
     { referer: "https://other.example/" }, { referer: "" }, { "sec-fetch-site": "cross-site" },
     { cookie: "lang=ms; vasu-school-token=fixture" }, { cookie: "__Host-vasu-staff-session=fixture" },

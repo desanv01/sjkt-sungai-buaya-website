@@ -20,3 +20,12 @@
   .school-authored-section:is([data-layout=photos],[data-layout=columns]) .school-authored-gallery { grid-template-columns:repeat(3,minmax(0,1fr)) }
   .school-authored-section[data-layout=four] .school-authored-gallery { grid-template-columns:repeat(4,minmax(0,1fr)) }
 }
+.school-authored-section[data-spacing=compact]{margin-block:.65rem}
+.school-authored-section[data-spacing=airy]{margin-block:3rem}
+.school-authored-section :is(h2,h3){scroll-margin-top:7rem}
+.school-authored-section a:not(.school-inline-link){text-decoration:underline;text-underline-offset:.2em}
+@media(min-width:740px){
+ .school-authored-section:is([data-layout=pair],[data-layout=columns],[data-layout=four]) p {column-gap:1.5rem;column-count:2}
+ .school-authored-section[data-layout=columns] p{column-count:3}
+ .school-authored-section[data-layout=four] p{column-count:4}
+}

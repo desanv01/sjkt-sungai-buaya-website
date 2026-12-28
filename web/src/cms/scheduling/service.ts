@@ -2,6 +2,7 @@ import { APIError, Forbidden, NotFound, createLocalReq, type Payload, type Paylo
 import { CONTENT, STAFF, relationshipId, staffScope } from '../access'
 import { assertReleaseLinks, MissingDestination } from '../release-links'
 import { workflowAuditAction } from '../audit'
+import { assertHomePhotoConsent, PendingHomePhoto } from '../home-photo-consent'
 import { managedSchoolPath } from '../fields'
 import { lockEditorialRecord, readWorkflowRecord } from '../workflow'
 import { SCHEDULES } from './collection'
@@ -116,6 +117,7 @@ export async function changeSchedule(
       throw new APIError('Versi simpanan telah berubah. Semak draf sebelum menjadualkan semula.', 409)
     }
     if (data.action === 'publish') {
+      await assertHomePhotoConsent(req, doc)
       const issue = publicationIssue(payload, doc)
       if (issue) throw new APIError(issue, 400)
     }
@@ -173,13 +175,16 @@ async function settle(payload: Payload, candidate: Schedule, cutoff: string) {
           await updateSchedule(req, schedule.id, { state: 'superseded' })
           return
         }
-        if (publishing) await assertReleaseLinks(req, doc)
+        if (publishing) {
+          await assertHomePhotoConsent(req, doc)
+          await assertReleaseLinks(req, doc)
+        }
         if (publishing && publicationIssue(payload, doc)) {
           await updateSchedule(req, schedule.id, { state: 'ineligible' })
           return
         }
       } catch (error) {
-        if (!(error instanceof MissingDestination || error instanceof Forbidden || error instanceof NotFound)) {
+        if (!(error instanceof MissingDestination || error instanceof PendingHomePhoto || error instanceof Forbidden || error instanceof NotFound)) {
           throw error
         }
         await updateSchedule(req, schedule.id, { state: 'ineligible' })

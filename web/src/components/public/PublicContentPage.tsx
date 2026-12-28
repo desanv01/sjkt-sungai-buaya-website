@@ -25,21 +25,23 @@ type PublicContentPageProps = {
   siteLinks?: PublicSiteLinks;
   motto?: string;
   query?: string;
+  languagePath?: string;
   date?: string;
   event?: PublicEvent;
   sections?: Localized[];
   authorBlocks?: AuthorBlock[];
   archive?: ArchivePage;
+  stagedGallery?: boolean;
 };
 
 export function PublicContentPage({
-  children, locale, schoolName, title, pathname, parent, navigation, customNavigation, siteLinks, motto, query, date, event, sections, authorBlocks, archive,
+  children, locale, schoolName, title, pathname, parent, navigation, customNavigation, siteLinks, motto, query, languagePath, date, event, sections, authorBlocks, archive, stagedGallery,
 }: PublicContentPageProps) {
   return (
-    <PublicPage locale={locale} schoolName={schoolName} pathname={pathname} query={query} navigation={navigation} customNavigation={customNavigation} siteLinks={siteLinks} motto={motto}>
+    <PublicPage locale={locale} schoolName={schoolName} pathname={pathname} query={query} languagePath={languagePath} navigation={navigation} customNavigation={customNavigation} siteLinks={siteLinks} motto={motto}>
       <header className="school-inner-banner">
         <div className="school-wrap">
-          <nav className="school-breadcrumb" aria-label={locale === "ta" ? "நீங்கள் இருக்கும் பக்கம்" : "Jejak halaman"}>
+          <nav className="school-breadcrumb" aria-label={locale === "ta" ? "நீங்கள் இருக்கும் பக்கம்" : locale === "en" ? "Breadcrumbs" : "Jejak halaman"}>
             <Link href={localizedHref("/", locale)}><Words value={labels.home} locale={locale} /></Link>
             <span aria-hidden="true">/</span>
             {parent && (
@@ -62,7 +64,7 @@ export function PublicContentPage({
           </div>
         ) : null}
         {authorBlocks?.length ? <AuthoredSections blocks={authorBlocks} locale={locale} /> : null}
-        {archive && <PublishedArchive page={archive} locale={locale} />}
+        {archive && <PublishedArchive page={archive} locale={locale} stagedGallery={stagedGallery} />}
         {children}
       </div>
     </PublicPage>

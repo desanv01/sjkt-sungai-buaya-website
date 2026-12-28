@@ -6,6 +6,7 @@ const net = require('node:net')
 const path = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const readiness = require('./readiness.cjs')
+const { recheckConnection } = require('./connection-check.cjs')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
 const loopback = '127.0.0.1'
@@ -131,7 +132,7 @@ async function service(profile, command) {
   try {
     while (!stopping) {
       try {
-        await check(profile)
+        await recheckConnection(() => check(profile), pause, () => stopping)
         if (stopping) break
         if (dead(appChild)) {
           await free(back)

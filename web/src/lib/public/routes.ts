@@ -1,4 +1,6 @@
 import { availableHref, contentTitle, releasedContent, releaseText, type ReleaseIndex } from "./release-routing";
+import { albumsFor } from "./albums";
+import { archiveFragment, countdownAnchor, galleryAnchor } from "./archive-links";
 import { searchableArtwork, type ArtworkIndex } from "./published-artwork";
 import type { ArchivePage } from "./published-archive";
 import { labels, localize, originalSite, publicSample, type Localized, type PublicHomeData } from "./content";
@@ -33,9 +35,9 @@ export const sectionPages = {
   aktiviti: { title: labels.archive, kind: "archive" },
   "aktiviti/karnival-pendidikan": { title: publicSample.activity.title, kind: "story" },
   direktori: { title: labels.contact, kind: "contact" },
-  sumber: { title: { ms: "Sumber", ta: "வளங்கள்" }, kind: "services" },
-  panitia: { title: { ms: "Panitia", ta: "பாடக் குழுக்கள்" }, kind: "source" },
-  pibg: { title: { ms: "PIBG", ta: "பெற்றோர் ஆசிரியர் சங்கம்" }, kind: "source" },
+  sumber: { title: { ms: "Sumber", en: "Resources", ta: "வளங்கள்" }, kind: "services" },
+  panitia: { title: { ms: "Panitia", en: "Subjects", ta: "பாடக் குழுக்கள்" }, kind: "source" },
+  pibg: { title: { ms: "PIBG", en: "PTA", ta: "பெற்றோர் ஆசிரியர் சங்கம்" }, kind: "source" },
   ekosistem: { title: labels.ecosystem, kind: "ecosystem" },
   carian: { title: labels.search, kind: "search" },
 } satisfies Record<string, { title: Localized; kind: string }>;
@@ -106,16 +108,53 @@ export function searchPublicPages(
     const pathname = href.split("#", 1)[0];
     return !releases.has(pathname) && !archiveRoutes.has(href);
   })];
-  return once.filter(({ title, description, date }) => {
+  const matches = ({ title, description, date }: IndexedPage) => {
     const haystack = normalize([
       localize(title, "ms").text,
+      localize(title, "en").text,
       title.ta,
       description?.ms,
       description?.ta,
+      description?.en,
       date,
     ].join(" "));
     return terms.every((term) => haystack.includes(term));
-  });
+  };
+
+  // Home collects material from many dates. Prefer the actual disclosure over
+  // its parent, and never attach the parent's date to an archive match.
+  const sections: IndexedPage[] = [];
+  if (releases.get("/")?.state !== "withdrawn") {
+    if (home.seasonalGreeting.ms || home.seasonalGreeting.ta) {
+      sections.push({
+        href: "/#ucapan",
+        title: { ms: "Ucapan Deepavali · Arkib perayaan", en: "Deepavali greetings · Festival archive",
+          ta: "தீபாவளி வாழ்த்துகள் · பண்டிகைக் காப்பகம்" },
+        description: home.seasonalGreeting,
+      });
+    }
+    sections.push({ href: "/#profil-sekolah", title: { ms: "Profil Sekolah", en: "School profile", ta: "பள்ளி விவரம்" },
+      description: home.greeting });
+    const source = releases.has("/") ? releasedContent(releases, "/")?.archive : archive.find(page => page.pathname === "/");
+    if (source) {
+      for (const { title, gallery, date } of albumsFor([source])) {
+        sections.push({ href: "/" + archiveFragment(galleryAnchor(gallery.id)), title: { ms: title }, date,
+          description: { ms: gallery.slides.map(slide => slide.caption).join(" ") } });
+      }
+      for (const section of source.sections) {
+        for (const item of section.items) {
+          if (item.kind === "countdown") sections.push({ href: "/" + archiveFragment(countdownAnchor(item.id)), title: { ms: item.text } });
+        }
+      }
+    }
+  }
+  const direct = sections.filter(matches);
+  const results = once.filter(item => item.href !== "/" && matches(item));
+  if (!direct.length) {
+    const parent = once.find(item => item.href === "/" && matches({ ...item, date: undefined }));
+    if (parent) direct.push({ ...parent, date: undefined });
+  }
+  return [...direct, ...results];
 }
 
 export function sourceLink(path: string) {

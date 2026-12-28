@@ -16,6 +16,7 @@ import {
   readSchoolPublicRoutes, readSchoolPublicSnapshot,
 } from './published.ts'
 
+const sessionCookie = process.env.SCHOOL_V3_FAMILY === 'true' ? 'vasu-v3-token' : 'vasu-school-token'
 const baseDatabase = new URL(process.env.DATABASE_URL)
 const origin = new URL(process.env.SCHOOL_CMS_ORIGIN)
 const objects = new URL(process.env.S3_ENDPOINT)
@@ -48,7 +49,7 @@ try {
   const request = (path, { token, method = 'GET', data, headers } = {}) => {
     const requestHeaders = new Headers(headers)
     requestHeaders.set('Origin', origin.origin)
-    if (token) requestHeaders.set('Cookie', `vasu-school-token=${token}`)
+    if (token) requestHeaders.set('Cookie', `${sessionCookie}=${token}`)
     if (data) requestHeaders.set('Content-Type', 'application/json')
     const url = new URL(path, origin)
     url.searchParams.set('depth', '0')
@@ -66,8 +67,8 @@ try {
     assert.ok([401, 403, 404].includes(response.status), `${label} returned ${response.status}`)
 
   const sessionToken = (response) => {
-    const cookie = response.headers.getSetCookie().find((value) => value.startsWith('vasu-school-token=')) ?? ''
-    const token = /^vasu-school-token=([^;]+)/u.exec(cookie)?.[1]
+    const cookie = response.headers.getSetCookie().find((value) => value.startsWith(sessionCookie + '=')) ?? ''
+    const token = cookie.slice(sessionCookie.length + 1).split(';')[0]
     assert.ok(token, 'Authentication must return a session cookie')
     assert.ok(/;\s*HttpOnly(?:=true)?(?:;|$)/iu.test(cookie), 'Session cookie must be HttpOnly')
     return token
@@ -115,7 +116,7 @@ try {
   const liveSiteLinks = async () => (await readSchoolPublicSnapshot(payload, 'ms')).siteLinks
   const ownerSession = (await payload.auth({
     headers: new Headers({
-      Cookie: `vasu-school-token=${ownerToken}`,
+      Cookie: `${sessionCookie}=${ownerToken}`,
       Origin: origin.origin,
       'Sec-Fetch-Site': 'same-origin',
     }),
@@ -203,7 +204,8 @@ try {
   const command = async (token, action, patch = {}) => {
     const path = docPath + '/workflow'
     const { revisionId } = await ok(await request(path, { token }), 'Read assigned revision')
-    return request(path, { token, method: 'POST', data: { action, expectedRevision: revisionId, ...patch } })
+    return request(path, { token, method: 'POST', data: { action, expectedRevision: revisionId,
+      ...(action==='publish' ? {companion:draft.id+'.0.0'} : {}), ...patch } })
   }
   await ok(await command(contributorToken, 'request-review'), 'Contributor requests review')
 
@@ -309,8 +311,10 @@ try {
   const workflowPath = `${collectionPath}/${release.id}/workflow`
   const getRevision = async (token) =>
     (await ok(await request(workflowPath, { token }), 'Read editorial revision')).revisionId
+  // This synthetic, newly created Home has no initialized board or releases.
   const submit = (token, action, expectedRevision, data = {}) =>
-    request(workflowPath, { token, method: 'POST', data: { action, expectedRevision, ...data } })
+    request(workflowPath, { token, method: 'POST', data: { action, expectedRevision,
+      ...(action==='publish' ? {companion:release.id+'.0.0'} : {}), ...data } })
 
   denied(await request(workflowPath), 'Anonymous workflow state')
   const secondContributorSession = await login('contributor@example.invalid')
@@ -324,6 +328,11 @@ try {
   const nextRevision = await getRevision(contributorToken)
   denied(await submit(contributorToken, 'publish', nextRevision), 'Contributor cannot publish through workflow')
   await ok(await submit(contributorToken, 'request-review', nextRevision), 'Contributor requests review through workflow')
+  if (process.env.SCHOOL_V3_FAMILY === 'true') {
+    const revision=await getRevision(publisherToken)
+    assert.equal((await submit(publisherToken,'publish',revision,{companion:release.id+'.1.1'})).status,409)
+    assert.equal(await getRevision(publisherToken),revision)
+  }
   const { revisionId: publishedRevision } = await ok(
     await submit(publisherToken, 'publish', await getRevision(publisherToken)), 'Publisher publishes saved revision',
   )
@@ -334,7 +343,8 @@ try {
   assert.deepEqual(released, {
     pathname: '/', kind: 'home', title: { ms: winningTitle, ta: undefined }, date: undefined,
     sections: [{ ms: 'Synthetic public section', ta: undefined }],
-    authorBlocks: [{ layout: 'plain', destination: '', text: { ms: 'Synthetic public section', ta: undefined }, photos: [releasedImage] }],
+    authorBlocks: [{ design: {}, layout: 'plain', destination: '',
+      text: { ms: 'Synthetic public section', en: undefined, ta: undefined }, photos: [releasedImage] }],
   })
   const fallbackSrc = '/school-media/archive/' + 'b'.repeat(64) + '.webp'
   const syntheticHome = { ...publicSample, banner: { ...publicSample.banner, src: fallbackSrc } }
@@ -366,7 +376,37 @@ try {
     restoreVersion: publishedRevision,
   }), 'Publisher restores the released revision into a private draft')
   assert.equal(await readPublishedSchoolContent(payload, '/'), undefined)
-  await ok(await submit(publisherToken, 'publish', await getRevision(publisherToken)), 'Explicitly publish restored draft')
+  let restoredReview = {}
+  if (process.env.SCHOOL_V3_FAMILY === 'true') {
+    // Reuse the same private_media.id on both editing surfaces. Even a
+    // restored, previously published page must honor a newer permission hold.
+    const { filePrefix, originalBoard } = await import('../domain/family.ts')
+    const { heldHomeMedia } = await import('./home-photo-consent.ts')
+    const key = randomUUID()
+    const src = filePrefix + key + '.webp'
+    const db = payload.db.pool
+    await db.query(`INSERT INTO school_home_files(file_key,media_id,record_id,staff_id,is_pdf)
+      VALUES ($1,$2,$3,$4,false)`, [key,releasePhoto.id,release.id,owner.user.id])
+    const append = async (document, state='draft') => (await db.query(`
+      INSERT INTO school_home_editions(record_id,staff_id,state,document)
+      VALUES ($1,$2,$3,$4::jsonb) RETURNING revision`, [release.id,owner.user.id,state,JSON.stringify(document)])).rows[0].revision
+    const live = await append(originalBoard,'published')
+    const title = {ms:'Ujian',en:'Test',ta:'சோதனை'}
+    await append({...originalBoard, stories:[{id:randomUUID(),category:'news',title,body:title,date:'2026-09-14',until:'',pdf:'',
+      photos:[{id:randomUUID(),src,alt:title,consent:'pending'}]}]})
+    const removed = await append(originalBoard)
+    assert.deepEqual(await heldHomeMedia(db,release.id),new Set([releasePhoto.id]))
+    const restored = await getRevision(publisherToken)
+    const blocked = await submit(publisherToken,'publish',restored,{companion:[release.id,removed,live].join('.')})
+    assert.equal(blocked.status,400,'Removing a pending placement must not authorize a restored page')
+    assert.match((await blocked.json()).errors[0].message,/Kebenaran gambar/)
+    assert.equal(await getRevision(publisherToken),restored)
+    assert.equal(await readPublishedSchoolContent(payload, '/'),undefined)
+    const approved = await append({...originalBoard,approvedPhoto:src})
+    assert.equal((await heldHomeMedia(db,release.id)).size,0)
+    restoredReview = {companion:[release.id,approved,live].join('.')}
+  }
+  await ok(await submit(publisherToken, 'publish', await getRevision(publisherToken), restoredReview), 'Explicitly publish restored draft')
   assert.equal((await readPublishedSchoolContent(payload, '/')).title.ms, winningTitle)
 
   denied(await request(`/api/${AUDIT}`, { token: contributorToken }), 'Contributor cannot read audit records')

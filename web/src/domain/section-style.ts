@@ -1,4 +1,4 @@
-export const layouts = ['plain','feature','pair','photos','columns','sides','four','heading','quote','button','divider','list','fold'] as const
+export const layouts = ['plain','feature','pair','photos','columns','sides','four','heading','quote','button','divider','list','fold','numbered','toc','subheading'] as const
 export type Layout = typeof layouts[number]
 export function layoutFor(value:unknown): Layout {
   return layouts.find(v=>v===value) ?? 'plain'

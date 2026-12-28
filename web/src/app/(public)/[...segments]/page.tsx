@@ -1,3 +1,6 @@
+import { hasArchivedContact, noticeDestinations } from "../../../lib/public/archive-links";
+import { SchoolContact } from "../../../components/public/SchoolContact";
+import { findPublicStories } from "../../../lib/public/edition-search";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -8,6 +11,9 @@ import { SchoolAlbums } from "../../../components/public/SchoolAlbums";
 import { PublicContentPage } from "../../../components/public/PublicContentPage";
 import { StaffProfileDetails, StaffProfileDirectory } from "../../../components/public/StaffProfiles";
 import { orderListedProfiles } from "../../../domain/profile";
+import { schoolCalendarDay } from "../../../domain/event";
+import { readCalendarRequestTime } from "../../../lib/public/calendar-clock";
+import { editionListings, orderedStories } from "../../../lib/public/edition-listings";
 import { readPublishedArchive, type ArchivePage } from "../../../lib/public/published-archive";
 import { readPublishedArtwork } from "../../../lib/public/published-artwork";
 import { readPublishedHome } from "../../../lib/public/published-home";
@@ -17,7 +23,8 @@ import { isLegacyPublicAlias, legacyPublicDestination, nonIndexable, publicIndex
 import { availableHref, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent, type ReleaseIndex } from "../../../lib/public/release-routing";
 import { SchoolImage } from "../../../components/public/SchoolImage";
 import { formatActivityDate, localize, labels, localizedHref, type Locale } from "../../../lib/public/content";
-import { indexActivity, archiveIndex, ecosystemLinks, findPublicPage, publicBreadcrumb, searchPublicPages, sourceLink, type IndexedPage } from "../../../lib/public/routes";
+import { ArchiveListings, PageList } from "../../../components/public/ArchiveListings";
+import { findPublicPage, publicBreadcrumb, searchPublicPages, sourceLink, type IndexedPage } from "../../../lib/public/routes";
 
 type RouteProps = {
   params: Promise<{ segments: string[] }>;
@@ -37,27 +44,11 @@ export async function generateMetadata({ params, searchParams }: RouteProps): Pr
   const archive = effectiveArchive(states, baseline?.pages ?? []);
   const page = findPublicPage(pathname.slice(1), archive);
   const title = release ? localize(contentTitle(release), locale).text
-    : archive.find((record) => record.pathname === pathname)?.title ?? page?.title.ms;
+    : localize({ ms: archive.find((record) => record.pathname === pathname)?.title ?? page?.title.ms ?? "", ta: page?.title.ta, en: page?.title.en }, locale).text;
   if (!title) return nonIndexable;
   const schoolName = releasedContent(states, "/")?.home?.schoolName ?? mounted.home.schoolName;
   const origin = publicIndexingOrigin(requestHeaders.get("host"));
   return { ...publicPageMetadata(origin, pathname, locale), title: title + " | " + localize(schoolName, locale).text };
-}
-
-function PageList({ items, locale }: { items: IndexedPage[]; locale: Locale }) {
-  if (!items.length) return null;
-  return (
-    <ul className="school-list">
-      {items.map(({ href, title, date }) => (
-        <li key={href}>
-          <Link href={localizedHref(href, locale)}>
-            <Words value={title} locale={locale} />
-            {date ? <small><time dateTime={date}>{formatActivityDate(date, locale)}</time></small> : <span aria-hidden="true">→</span>}
-          </Link>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 async function SearchResults({ query, locale, archive, states, home }: {
@@ -67,28 +58,22 @@ async function SearchResults({ query, locale, archive, states, home }: {
   const results = searchPublicPages(query, archive, states, home, artwork);
   if (query && process.env.SCHOOL_V3_FAMILY === "true") {
     const { readEdition } = await import("@/cms/family");
-    const terms = query.toLowerCase().normalize().trim().split(/\s+/u);
-    for (const post of (await readEdition())?.stories ?? []) {
-      const text = [...Object.values(post.title), ...Object.values(post.body)].join(" ").toLowerCase().normalize();
-      if (terms.every(term => text.includes(term))) {
-        results.unshift({ href: "/khabar/" + post.id, title: post.title, date: post.date });
-      }
-    }
+    results.unshift(...findPublicStories(query, (await readEdition())?.stories ?? []));
   }
   return (
     <>
-      <form className="school-inner-search" action="/carian" role="search" aria-label={locale === "ta" ? "தளத் தேடல்" : "Carian laman"}>
-        {locale === "ta" && <input type="hidden" name="lang" value="ta" />}
+      <form className="school-inner-search" action="/carian" role="search" aria-label={locale === "ta" ? "தளத் தேடல்" : locale === "en" ? "Site search" : "Carian laman"}>
+        {locale !== "ms" && <input type="hidden" name="lang" value={locale} />}
         <label htmlFor="search-query"><Words value={labels.searchPrompt} locale={locale} /></label>
         <div className="school-form-row">
-          <input id="search-query" type="search" name="q" maxLength={120} required defaultValue={query} />
+          <input id="search-query" type="search" name="q" maxLength={120} pattern={String.raw`.*\S.*`} title={labels.searchPrompt[locale]} required defaultValue={query} />
           <button type="submit" className="school-button"><Words value={labels.search} locale={locale} /></button>
         </div>
       </form>
       {query && (
         results.length ? (
           <>
-            <p className="school-search-count">{locale === "ta" ? `${results.length} முடிவுகள்` : `${results.length} hasil carian`}</p>
+            <p className="school-search-count">{locale === "ta" ? `${results.length} முடிவுகள்` : locale === "en" ? `${results.length} ${results.length === 1 ? "result" : "results"}` : `${results.length} hasil carian`}</p>
             <PageList items={results} locale={locale} />
           </>
         ) : <p><Words value={labels.searchEmpty} locale={locale} /></p>
@@ -138,19 +123,15 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
   const query = typeof filters.q === "string" ? filters.q.trim().slice(0, 120) : "";
   const home = homeWithSiteLinks(states, releasedContent(states, "/")?.home ?? mounted.home, siteLinks, archive);
   const { activity, notices, schoolName, navigation } = home;
-  const publishedActivities: IndexedPage[] = [...states.values()].flatMap((entry) =>
-    entry.state === "published" && entry.content.kind === "activity"
-      ? [{ href: entry.content.pathname, title: contentTitle(entry.content), date: entry.content.date ?? entry.content.archive?.date }]
-      : []);
-  const children = archive.filter(({ parentPathname }) => parentPathname === "/aktiviti");
-  const archivedActivities = children.length ? children.map(({ pathname, title, date }) => ({
-    href: pathname, title: { ms: title }, date,
-  })) : [indexActivity(home), ...archiveIndex].filter(({ href }) => availableHref(states, href) === href);
-  const storyIndex = [...new Map([...archivedActivities, ...publishedActivities].map((row) => [row.href, row])).values()];
-  const archiveYears = [...new Set(storyIndex.flatMap(({ date }) => date ? [date.slice(0, 4)] : []))].sort().reverse();
-  const selectedYear = typeof filters.tahun === "string" && archiveYears.includes(filters.tahun) ? filters.tahun : "";
-  const ecosystemIndex = archive.filter(({ parentPathname }) => parentPathname === "/ekosistem");
+  const edition = process.env.SCHOOL_V3_FAMILY === "true" && ["/berita", "/aktiviti", "/pengumuman", "/galeri"].includes(pathname)
+    ? await (await import("@/cms/family")).readEdition() : undefined;
+  const posts = edition ? orderedStories(edition.stories, schoolCalendarDay(await readCalendarRequestTime())) : [];
   const schoolHome = archive.find(({ pathname }) => pathname === "/");
+  // Keep the open album, search and year when changing languages.
+  const selection = new URLSearchParams();
+  if (query && (kind === "search" || kind === "gallery")) selection.set("q", query);
+  if ((kind === "archive" || kind === "gallery") && typeof filters.tahun === "string" && (/^\d{4}$/u.test(filters.tahun) || (kind === "gallery" && filters.tahun === "undated"))) selection.set("tahun", filters.tahun);
+  if (kind === "gallery" && typeof filters.album === "string" && filters.album) selection.set("album", filters.album);
   const archivedSourcePath = migrated?.id.startsWith("page:") ? migrated.id.slice(5) : path;
   return (
     <PublicContentPage
@@ -161,6 +142,7 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
       title={title}
       parent={parent}
       query={kind === "search" ? query : undefined}
+      languagePath={selection.size ? pathname + "?" + selection : pathname}
       navigation={navigation}
       customNavigation={home.standardNavigation !== undefined}
       siteLinks={availableSiteLinks(states)}
@@ -170,43 +152,21 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
       authorBlocks={release?.authorBlocks}
       archive={migrated}
     >
-        {kind === "gallery" && <SchoolAlbums pages={archive} locale={locale} album={typeof filters.album === "string" ? filters.album : ""} query={query} year={typeof filters.tahun === "string" ? filters.tahun : ""} />}
+        {kind === "gallery" && <SchoolAlbums pages={archive} stories={posts} locale={locale} album={typeof filters.album === "string" ? filters.album : ""} query={query} year={typeof filters.tahun === "string" ? filters.tahun : ""} />}
         {kind === "search" && <SearchResults query={query} locale={locale} archive={archive} states={states} home={home} />}
         {kind === "notices" && (
           <>
-            <NoticeRows notices={notices} locale={locale} />
+            <NoticeRows notices={[...editionListings(posts, "notice"), ...noticeDestinations(notices, schoolHome)]} locale={locale}
+              seasonal={states.get("/")?.state !== "withdrawn" && (home.seasonalGreeting.ms || home.seasonalGreeting.ta) ? "archive" : false} />
             <PageList items={[...states.values()].flatMap((entry) =>
               entry.state === "published" && entry.content.kind === "notice" && entry.content.pathname !== pathname
                 ? [{ href: entry.content.pathname, title: contentTitle(entry.content), date: entry.content.date }]
                 : [])} locale={locale} />
           </>
         )}
-        {kind === "archive" && (
-          <>
-            <form className="school-inner-search" action={"/" + path}>
-              {locale === "ta" && <input type="hidden" name="lang" value="ta" />}
-              <label htmlFor="archive-year"><Words value={{ ms: "Tahun", ta: "ஆண்டு" }} locale={locale} /></label>
-              <div className="school-form-row school-archive-filter">
-                <select name="tahun" id="archive-year" defaultValue={selectedYear}>
-                  <option value="">{locale === "ta" ? "அனைத்து ஆண்டுகளும்" : "Semua tahun"}</option>
-                  {archiveYears.map((year) => <option key={year} value={year}>{year}</option>)}
-                </select>
-                <button type="submit" className="school-button"><Words value={{ ms: "Tapis", ta: "வடிகட்டி" }} locale={locale} /></button>
-              </div>
-            </form>
-            {(selectedYear ? [selectedYear] : archiveYears).map((year) => (
-              <section key={year} className="school-archive-section" aria-labelledby={"school-archive-" + year}>
-                <div className="school-section-heading"><h2 id={"school-archive-" + year}>{year}</h2></div>
-                <PageList items={storyIndex.filter(({ date }) => date?.startsWith(year)).sort((a, b) => (b.date ?? "").localeCompare(a.date ?? ""))} locale={locale} />
-              </section>
-            ))}
-            {!selectedYear && (
-              <section className="school-archive-section" aria-labelledby="school-archive-more">
-                <div className="school-section-heading"><h2 id="school-archive-more"><Words value={labels.archive} locale={locale} /></h2></div>
-                <PageList items={storyIndex.filter(({ date }) => !date)} locale={locale} />
-              </section>
-            )}
-          </>
+        {(kind === "archive" || kind === "ecosystem") && (
+          <ArchiveListings kind={kind} pathname={pathname} locale={locale} states={states} archive={archive}
+            home={home} posts={posts} year={filters.tahun} />
         )}
         {kind === "story" && !migrated && !release && (
           <>
@@ -232,15 +192,17 @@ export default async function ContentPage({ params, searchParams }: RouteProps) 
             <OriginalLink path={path} locale={locale} />
           </div>
         )}
-        {kind === "ecosystem" && <PageList items={ecosystemIndex.length
-          ? ecosystemIndex.map(({ pathname, title }) => ({ href: pathname, title: { ms: title } }))
-          : ecosystemLinks.filter(({ path }) => availableHref(states, "/" + path) === "/" + path)
-            .map(({ path, title }) => ({ href: "/" + path, title: { ms: title } }))} locale={locale} />}
         {release?.profile ? <StaffProfileDetails profile={release.profile} locale={locale} /> : null}
+        {pathname === "/direktori" && <SchoolContact locale={locale} directory />}
         {directoryProfiles.length ? <StaffProfileDirectory profiles={directoryProfiles} locale={locale} /> : null}
-        {pathname === "/direktori" && schoolHome && (
+        {pathname === "/direktori" && schoolHome?.sections.some(section => section.position === 22 && hasArchivedContact(section.items)) && (
+          <Link className="school-inline-link" href={localizedHref("/#hubungi-arkib", locale)}>
+            {locale === "ta" ? "காப்பகத்தில் உள்ள தொடர்பு விவரங்கள்" : locale === "en" ? "Archived contact details" : "Maklumat hubungan dalam arkib"}
+          </Link>
+        )}
+        {pathname === "/direktori" && schoolHome?.sections.some(section => section.position === 16) && (
           <Link className="school-inline-link" href={localizedHref("/#warga-sekolah", locale)}>
-            {locale === "ta" ? "பள்ளிப் பணியாளர்களும் தொடர்பும்" : "Warga sekolah dan maklumat hubungan"}
+            {locale === "ta" ? "பள்ளிப் பணியாளர்கள்" : locale === "en" ? "School staff" : "Warga sekolah"}
           </Link>
         )}
         {(migrated || !release && (kind === "contact" || kind === "source")) && <OriginalLink path={archivedSourcePath} locale={locale} />}

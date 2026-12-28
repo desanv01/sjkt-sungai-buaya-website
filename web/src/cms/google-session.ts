@@ -20,29 +20,36 @@ export function cookieToken(headers: Headers, name: string) {
   return validToken(value) ? value : null
 }
 
+// Background session checks must never keep an idle Google login alive.
+export async function readGoogleSession(payload: Payload, headers: Headers, touch: boolean) {
+  const token = cookieToken(headers, staffGoogleCookie)
+  if (!token) return { user: null }
+  const db = identityDb(payload)
+  const hash = hashToken(token)
+  const { rows: [session] } = await db.query<{ staff_id: number; expires: Date }>(
+    `SELECT staff_id, LEAST(created_at + interval '4 hours', touched_at + interval '30 minutes') AS expires
+     FROM school_google_staff_session
+     WHERE token_hash = $1 AND created_at > now() - interval '4 hours'
+       AND touched_at > now() - interval '30 minutes'`, [hash],
+  )
+  if (!session) return { user: null }
+  const { docs: [staff] } = await payload.find({
+    collection: STAFF, overrideAccess: true, depth: 0, limit: 1, showHiddenFields: false,
+    where: { and: [{ id: { equals: session.staff_id } }, { active: { equals: true } }] },
+  })
+  const user = staff && { ...staff, collection: STAFF, _strategy: 'school-google-session' }
+  if (!user || !staffScope(user)) return { user: null }
+  if (touch) await db.query(
+    `UPDATE school_google_staff_session SET touched_at = now()
+     WHERE token_hash = $1 AND touched_at <= now() - interval '5 minutes'`, [hash],
+  )
+  return { user, expiresAt: session.expires?.getTime() }
+}
+
 export const googleStaffStrategy: AuthStrategy = {
   name: 'school-google-session',
   authenticate: async ({ headers, payload }) => {
-    const token = cookieToken(headers, staffGoogleCookie)
-    if (!token) return { user: null }
-    const db = identityDb(payload)
-    const hash = hashToken(token)
-    const { rows: [session] } = await db.query<{ staff_id: number }>(
-      `SELECT staff_id FROM school_google_staff_session
-       WHERE token_hash = $1 AND created_at > now() - interval '4 hours'
-         AND touched_at > now() - interval '30 minutes'`, [hash],
-    )
-    if (!session) return { user: null }
-    const { docs: [staff] } = await payload.find({
-      collection: STAFF, overrideAccess: true, depth: 0, limit: 1, showHiddenFields: false,
-      where: { and: [{ id: { equals: session.staff_id } }, { active: { equals: true } }] },
-    })
-    const user = staff && { ...staff, collection: STAFF, _strategy: 'school-google-session' }
-    if (!user || !staffScope(user)) return { user: null }
-    await db.query(
-      `UPDATE school_google_staff_session SET touched_at = now()
-       WHERE token_hash = $1 AND touched_at <= now() - interval '5 minutes'`, [hash],
-    )
+    const { user } = await readGoogleSession(payload, headers, true)
     return { user }
   },
 }

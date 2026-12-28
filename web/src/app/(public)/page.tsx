@@ -17,7 +17,7 @@ export async function generateMetadata({ searchParams }: HomeProps): Promise<Met
   return {
     ...publicPageMetadata(publicIndexingOrigin(requestHeaders.get("host")), "/", locale),
     title: locale === "ta" && name.ta ? name.ta : name.ms,
-    description: "Laman web SJK(T) Sungai Buaya. Pengumuman, aktiviti dan pautan sekolah.",
+    description: locale === "en" ? "SJK(T) Sungai Buaya. School announcements, activities and resources." : "Laman web SJK(T) Sungai Buaya. Pengumuman, aktiviti dan pautan sekolah.",
   };
 }
 

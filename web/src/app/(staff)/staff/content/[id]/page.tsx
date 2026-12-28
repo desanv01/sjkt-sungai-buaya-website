@@ -7,27 +7,21 @@ import { SCHEDULES } from '@/cms/scheduling/collection'
 import { requireStaff } from '@/cms/session'
 import { readWorkflowRecord } from '@/cms/workflow'
 import { StaffHeader } from '@/components/staff/StaffHeader'
-import { submitEditorialAction } from './actions'
+import { EditorialForm } from './EditorialForm'
+import { StaffLink, StaffText } from '@/components/staff/StaffHeader'
 import '@/components/staff/staff.css'
 
 export const metadata = { title: 'Sunting kandungan' }
 
 export const dynamic = 'force-dynamic'
 
-const resultMessages: Record<string, string> = {
-  saved: 'Perubahan disimpan.',
-  conflict: 'Kandungan telah diubah. Semak versi terbaru sebelum mencuba lagi.',
-  invalid: 'Semak tajuk dan pilih tindakan yang sah.',
-  locked: 'Penyunting lain sedang membuka kandungan ini. Cuba lagi selepas mereka menutup penyunting.',
-}
-
 export default async function EditorialPage({
   params, searchParams,
 }: {
   params: Promise<{ id: string }>
-  searchParams: Promise<{ result?: string }>
+  searchParams: Promise<{ result?: string; revision?:string }>
 }) {
-  const [{ id: rawId }, { result }] = await Promise.all([params, searchParams])
+  const [{ id: rawId }, { result,revision }] = await Promise.all([params, searchParams])
   const id = relationshipId(rawId)
   if (id === undefined) notFound()
 
@@ -47,62 +41,37 @@ export default async function EditorialPage({
     })
     : { docs: [] }
 
-  const edit = submitEditorialAction.bind(null, id)
-  const title = doc.title && typeof doc.title === 'object' ? doc.title : {}
-  const status = doc._status === 'published' ? 'Diterbitkan' : 'Draf'
-  const savedStatus = doc.review === 'requested' ? 'Untuk semakan' : status
-  const formatDate = new Intl.DateTimeFormat('ms-MY', {
-    dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Kuala_Lumpur',
-  })
-
+  const title = doc.title ?? {}
+  const { docs:live } = canRelease ? await payload.find({
+    collection:CONTENT, where:{and:[{id:{equals:id}},{_status:{equals:'published'}}]},
+    req, overrideAccess:false, depth:0, limit:1, draft:false, select:{id:true}
+  }) : {docs:[]}
   return (
     <div className="staff-workspace">
-      <StaffHeader title="Sunting kandungan" />
+      <StaffHeader title={['Semakan dan sejarah versi','Review and version history','மீளாய்வும் பதிப்பு வரலாறும்']} />
       <main className="staff-main staff-editor">
         <div className="staff-preview-heading">
           <div>
             <h2>{doc.name}</h2>
-            <p>{savedStatus}</p>
+            <p>{title.ms} · #{revisionId}</p>
           </div>
           <nav aria-label="Pilihan suntingan">
-            {canEditAuthorDraft(doc.kind) && <a href={`/staff/author?id=${id}`}>Sunting halaman dan gambar</a>}
-            <a href={`/staff/media/${id}`}>Media persendirian</a>
-            {staff.role === 'owner' && <a href={`/admin/collections/${CONTENT}/${id}`}>Penyunting penuh</a>}
-            {schoolDraftPreviewPath(doc) && <a href={`/staff/preview/${id}`}>Pratonton</a>}
-            {canSchedule && <a href={'/staff/schedule/' + id}>Jadual penerbitan</a>}
+            {canEditAuthorDraft(doc.kind) && <StaffLink href={`/staff?id=${id}`}><StaffText>{['Sunting halaman dan gambar','Edit page and photos','பக்கத்தையும் படங்களையும் திருத்து']}</StaffText></StaffLink>}
+            <StaffLink href={`/staff/media/${id}`}><StaffText>{['Media persendirian','Private media','தனிப்பட்ட ஊடகம்']}</StaffText></StaffLink>
+            {schoolDraftPreviewPath(doc) && <StaffLink href={`/staff/preview/${id}`}><StaffText>{['Pratonton','Preview','முன்னோட்டம்']}</StaffText></StaffLink>}
+            {canSchedule ? <StaffLink href={'/staff/schedule/' + id}><StaffText>{['Jadual penerbitan','Schedule publication','வெளியீட்டைத் திட்டமிடு']}</StaffText></StaffLink>
+              : canRelease && <StaffText>{['Penjadualan penerbitan tidak tersedia.','Publication scheduling is unavailable.','வெளியீட்டைத் திட்டமிட முடியாது.']}</StaffText>}
           </nav>
         </div>
-        {result && resultMessages[result] && <p role="status">{resultMessages[result]}</p>}
-        <form action={edit}>
-          <input type="hidden" name="expectedRevision" value={revisionId} />
-          <label>Nama dalam ruang kerja<input name="name" defaultValue={doc.name} required maxLength={180} /></label>
-          <label>Tajuk Bahasa Melayu<input name="titleMs" defaultValue={title.ms ?? ''} required maxLength={240} /></label>
-          <label>Tajuk Tamil<input name="titleTa" lang="ta" defaultValue={title.ta ?? ''} maxLength={240} /></label>
-          <button name="action" value="save" type="submit">Simpan draf</button>
-        </form>
-        <form action={edit} className="staff-editor-actions">
-          <input type="hidden" name="expectedRevision" value={revisionId} />
-          <button name="action" value="request-review" type="submit">Minta semakan</button>
-          {canRelease && <button name="action" value="publish" type="submit">Terbitkan versi tersimpan</button>}
-          {canRelease && <button name="action" value="unpublish" type="submit">Tarik balik penerbitan</button>}
-        </form>
-        {versions.length > 1 && (
-          <form action={edit}>
-            <input type="hidden" name="expectedRevision" value={revisionId} />
-            <label>
-              Sejarah versi
-              <select name="restoreVersion" required defaultValue="">
-                <option value="" disabled>Pilih versi</option>
-                {versions.filter((version) => version.id !== revisionId).map((version) => (
-                  <option value={version.id} key={version.id}>
-                    {formatDate.format(new Date(version.createdAt))} · {version.version?._status === 'published' ? 'Diterbitkan' : 'Draf'}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <button name="action" value="restore" type="submit">Pulihkan versi</button>
-          </form>
-        )}
+        <EditorialForm key={revisionId} id={id} revision={Number(revisionId)} saved={result==='saved'&&revision===String(revisionId)}
+          homeReview={process.env.SCHOOL_V3_FAMILY==='true' && doc.kind==='home'}
+          initialError={result&&['invalid','locked','conflict'].includes(result)?result:''}
+          initial={{name:doc.name, titleMs:title.ms??'', titleTa:title.ta??'', titleEn:doc.pageDesign?.en??''}}
+          reviewing={doc.review==='requested'} published={doc._status==='published'} canRelease={canRelease}
+          live={Boolean(live.length)} versions={versions.filter(row=>row.id!==revisionId).map(row=>{
+            const snapshot=row.version as {title?:{ms?:string};name?:string;_status?:string}
+            return {id:Number(row.id), date:row.createdAt, title:snapshot.title?.ms??snapshot.name??'', published:snapshot._status==='published'}
+          })}/>
       </main>
     </div>
   )

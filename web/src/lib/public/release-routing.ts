@@ -11,6 +11,7 @@ export type ReleasedContent = {
   title: Localized;
   date?: string;
   parentPathname?: string;
+  hideFromNavigation?: boolean;
   sections: Localized[];
   authorBlocks?: AuthorBlock[];
   event?: PublicEvent;
@@ -36,7 +37,8 @@ export function availableHref(index: ReleaseIndex, href: string): string | undef
 export function availableNavigation(index: ReleaseIndex, items: PublicNavigationItem[]): PublicNavigationItem[] {
   return items.flatMap((item) => {
     const children = availableNavigation(index, item.children);
-    const href = item.href && availableHref(index, item.href);
+    const target = item.href && availableHref(index, item.href);
+    const href = target && !releasedContent(index, target.split(/[?#]/u, 1)[0])?.hideFromNavigation ? target : undefined;
     return href || children.length ? [{ ...item, href, children }] : [];
   });
 }
@@ -81,7 +83,7 @@ export function releaseText(content: ReleasedContent) {
   const historicalYear = event?.timing.kind === "historical" && event.timing.date.precision === "year"
     ? String(event.timing.date.value) : undefined;
   return [
-    ...content.sections.flatMap(({ ms, ta }) => [ms, ta]),
+    ...content.sections.flatMap(({ ms, ta, en }) => [ms, ta, en]),
     ...archiveParts,
     ...(content.authorBlocks?.flatMap(({ photos }) => photos.map(({ alt }) => alt)) ?? []),
     event?.summary?.ms, event?.summary?.ta, event?.venue?.ms, event?.venue?.ta, historicalYear,
@@ -96,7 +98,7 @@ export function releaseText(content: ReleasedContent) {
 }
 
 export function contentLocale(lang: string | string[] | undefined): Locale {
-  return lang === "ta" ? "ta" : "ms";
+  return lang === "ta" || lang === "en" ? lang : "ms";
 }
 
 const reservedSchoolPrefixes = new Set(["carian", "galeri", "utama", "takwim", "hubungi", "admin", "staff", "api", "school-media"]);

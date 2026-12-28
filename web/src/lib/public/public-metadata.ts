@@ -57,7 +57,7 @@ function languageUrls(origin: URL, pathname: string) {
   const ms = new URL(pathname, origin).href;
   const tamil = new URL(ms);
   tamil.searchParams.set("lang", "ta");
-  return { ms, ta: tamil.href, "x-default": ms };
+  return { ms, en: new URL("?lang=en", ms).href, ta: tamil.href, "x-default": ms };
 }
 
 export function publicPageMetadata(origin: URL | undefined, pathname: string, locale: Locale): Metadata {
@@ -80,6 +80,6 @@ export function schoolSitemap(
   if (!origin) return [];
   return [...visiblePublicPathnames(index, baseline)].sort().flatMap((pathname) => {
     const languages = languageUrls(origin, pathname);
-    return [languages.ms, languages.ta].map((url) => ({ url, alternates: { languages } }));
+    return [languages.ms, languages.en, languages.ta].map((url) => ({ url, alternates: { languages } }));
   });
 }

@@ -1,22 +1,5 @@
-@font-face {
-  font-family: "Staff Manrope";
-  src: url("../../fonts/manrope.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "Staff Tamil";
-  src: url("../../fonts/notosanstamil.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  unicode-range: U+0B80-0BFF, U+200C-200D, U+20B9, U+25CC;
-}
-
 .staff-dashboard {
-  --dashboard-rail: #0e344d;
+  --dashboard-rail: #142f52;
   --dashboard-paper: #fff;
   --dashboard-muted: #506373;
   --dashboard-outline: #dce4e8;
@@ -108,7 +91,7 @@
 .dashboard-sidebar {
   background: var(--dashboard-rail);
   padding: 2.5rem 1rem 1rem;
-  --accent: #a9e8e2;
+  --accent: #aed5ff;
 }
 
 .dashboard-sidebar nav {
@@ -419,4 +402,35 @@
   .dashboard-quick a {
     min-height: 4rem;
   }
+}
+
+.dashboard-toggle {display:none}
+.staff-dashboard {overflow-wrap:anywhere;background:#f3f6fa}
+.dashboard-match {font-size:.88rem; font-weight:600;margin-top:.2rem}
+.dashboard-match bdi {color:#1453a3;font-weight:750}
+.dashboard-sidebar a:is(:hover,[aria-current="page"]) {background:#21538d}
+.dashboard-filters + .dashboard-filters {border-bottom:0;margin-block:.8rem;gap:.45rem}
+.dashboard-filters + .dashboard-filters a {
+  background:#edf4fd;color:#184984;border:1px solid #cddff4;border-radius:.55rem;padding:.4rem .75rem
+}
+.dashboard-filters + .dashboard-filters a:hover {border-color:currentColor}
+@media(max-width:60rem) {
+  .dashboard-main { padding: .75rem; }
+  .dashboard-layout {grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+  .dashboard-sidebar { padding:.25rem .65rem }
+  .dashboard-sidebar nav {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:.2rem}
+  .dashboard-sidebar nav[data-open=false] {display:none}
+  .dashboard-sidebar nav a {font-size:.9rem;min-height:44px}
+  .dashboard-sidebar .dashboard-toggle {
+    display:flex;align-items:center;gap:.6rem;min-height:44px;width:100%;text-align:start;
+    border:0;background:transparent;color:white;font:inherit;font-weight:750;
+  }
+  .dashboard-toggle span {margin-inline-start:auto;font-size:1.3em}
+  .dashboard-sidebar .dashboard-toggle:focus-visible {outline-color:#f1ca7b}
+
+  .dashboard-content {padding:.8rem}
+  .dashboard-search { width:100% }
+  .dashboard-filters { margin-top:.55rem; gap:.25rem .8rem }
+  .dashboard-records li { grid-template-columns: minmax(0,1fr) auto }
+  .dashboard-records strong,.dashboard-row-actions {grid-column:1/-1}
 }

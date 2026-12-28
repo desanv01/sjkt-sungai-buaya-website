@@ -5,6 +5,7 @@ import {
   readContent, readVersions, relationshipId, staffScope,
 } from './access'
 import { assertReleaseLinks } from './release-links'
+import { assertHomePhotoConsent } from './home-photo-consent'
 import { privateMediaImages } from './media'
 import { archiveFields, protectArchiveLayout } from './archive-fields'
 import { auditEditorialChange, workflowAuditAction } from './audit'
@@ -118,9 +119,10 @@ export const SchoolContent: CollectionConfig = {
       const releasing = data._status === 'published'
         || (data._status === undefined && req.context.schoolReleaseWrite === true)
       if (releasing) {
-        await assertReleaseLinks(req, {
-          ...originalDoc, ...data, home: { ...originalDoc?.home, ...data.home },
-        })
+        if((data.pageDesign??originalDoc?.pageDesign)?.archived)throw new APIError('Pulihkan halaman daripada arkib sebelum menerbitkan.',400)
+        const release = { ...originalDoc, ...data, home: { ...originalDoc?.home, ...data.home } }
+        await assertHomePhotoConsent(req, release)
+        await assertReleaseLinks(req, release)
       }
       if ((data.kind ?? originalDoc?.kind) === 'event' && releasing) {
         const event = data.event === null ? null : { ...originalDoc?.event, ...data.event }
@@ -189,6 +191,7 @@ export const SchoolContent: CollectionConfig = {
     },
     calendarDay('date', 'Tarikh'),
     ...archiveFields,
+    { name: 'pageDesign', type: 'json', admin: { hidden: true } },
     localized('title', 'Tajuk', false, true),
     eventField,
     profileField,
@@ -196,6 +199,7 @@ export const SchoolContent: CollectionConfig = {
       name: 'sections', type: 'array', label: 'Bahagian halaman',
       fields: [
         localized('text', 'Teks', true, true),
+        { name: 'design', type: 'json', admin: { hidden: true } },
         { name: 'layout', type: 'text', maxLength: 20 },
         { name: 'destination', type: 'text', maxLength: 512 },
         { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, filterOptions: privateMediaImages, hasMany: true },

@@ -1,6 +1,10 @@
 import { type Board, type Trio, type Slide, type Story, filePrefix } from '../domain/family'
+import { attachmentReady, videoReady, type Attachment } from '../domain/family-media'
 import { safeDestination } from '../domain/section-style'
 import { isCalendarDay } from '../domain/publication'
+
+import { isPalette, isScheme, validSchemes } from '../domain/appearance'
+import { networks, checkSchool, type SchoolSettings, type Rail } from '../domain/school-settings'
 
 export class EditionError extends Error {
   constructor(message: string, readonly status = 400) { super(message) }
@@ -37,6 +41,124 @@ function day(value: unknown) {
   return date
 }
 
+function mediaFlag(value: unknown) {
+  if (typeof value !== 'boolean') throw new EditionError('Check the media options.')
+  return value
+}
+function photoDetails(photo: Record<string, unknown>, complete: boolean) {
+  const details: Partial<import('../domain/family').Photo> = {}
+  if (photo.caption !== undefined) details.caption = trio(photo.caption, 500)
+  if (photo.consent !== undefined) {
+    if (photo.consent !== 'approved' && photo.consent !== 'pending') throw new EditionError('Check photo consent.')
+    details.consent = photo.consent
+    if (photo.consent==='approved' && photo.confirmationId!==undefined) {
+      if (typeof photo.confirmationId!=='string' || !validKey(photo.confirmationId)) throw new EditionError('Check photo consent.')
+      details.confirmationId=photo.confirmationId
+    }
+  }
+  if (photo.decorative !== undefined) details.decorative = mediaFlag(photo.decorative)
+  if (photo.crop !== undefined) details.crop = mediaFlag(photo.crop)
+  for (const name of ['focusX','focusY','rotate'] as const) {
+    const n = photo[name]
+    if (n === undefined) continue
+    if (typeof n !== 'number' || !Number.isInteger(n) || (name === 'rotate' ? ![0,90,180,270].includes(n) : n < 0 || n > 100)) {
+      throw new EditionError('Check the image position.')
+    }
+    details[name] = n
+  }
+  const alt = trio(photo.alt, 300)
+  if (complete && (details.consent === 'pending' || (!details.decorative && !alt.ms.trim()))) {
+    throw new EditionError('Confirm photo consent and add a Malay description or mark the photo as decorative.')
+  }
+  return { ...details, alt }
+}
+function storyMedia(row: Record<string, unknown>, complete: boolean) {
+  function attachment(item: Record<string, unknown>): Attachment {
+    const audience = item.audience
+    if (audience !== 'staff' && audience !== 'pilot') throw new EditionError('Choose an audience.')
+    const result = { title: trio(item.title, 180), poster: file(item.poster), starts: day(item.starts), expires: day(item.expires) }
+    if (complete && !attachmentReady({ ...result, audience })) throw new EditionError('Check the attachment title and dates.')
+    return { ...result, audience }
+  }
+  const result: Pick<Story, 'document' | 'video' | 'pdf'> = { pdf: file(row.pdf, true) }
+  if (row.document !== undefined) {
+    if (!result.pdf) throw new EditionError('Choose a PDF.')
+    const document = object(row.document)
+    result.document = attachment(document)
+    if (document.titleFromFilename !== undefined) result.document.titleFromFilename = mediaFlag(document.titleFromFilename)
+  }
+  if (row.video !== undefined) {
+    const item = object(row.video)
+    result.video = {
+      ...attachment(item), href: text(item.href, 512), approved: mediaFlag(item.approved),
+      captions: trio(item.captions, 2000), transcript: trio(item.transcript, 10000),
+    }
+    if (complete && !videoReady(result.video)) throw new EditionError('Check the approved video, poster, captions and transcript.')
+  }
+  return result
+}
+
+function range(row:Record<string,unknown>, complete:boolean) {
+  const span: {starts?:string;expires?:string}={}
+  if (row.starts!==undefined) span.starts=day(row.starts)
+  if (row.expires!==undefined) span.expires=day(row.expires)
+  if(complete && span.starts && span.expires && span.expires<span.starts) throw new EditionError('Check the date.')
+  return span
+}
+function crop(row:Record<string,unknown>) {
+  const extra: Partial<Slide>={}
+  for (const field of ['desktopCrop','phoneCrop'] as const) {
+    if(row[field]!==undefined)extra[field]=mediaFlag(row[field])
+  }
+  for(const field of ['x','y','phoneX','phoneY'] as const){
+    const n=row[field]
+    if(n===undefined)continue
+    if(typeof n!=='number'||!Number.isInteger(n)||n<0||n>100)throw new EditionError('Check the image position.')
+    extra[field]=n
+  }
+  if(row.caption!==undefined)extra.caption=trio(row.caption,500)
+  return extra
+}
+function postInfo(row:Record<string,unknown>) {
+  const fields: Partial<Story>={}
+  if(row.section!==undefined){
+    if(row.section!=='activity'&&row.section!=='report')throw new EditionError('Choose the type of post.')
+    fields.section=row.section
+  }
+  if(row.audience!==undefined){
+    if(row.audience!=='visitors'&&row.audience!=='staff')throw new EditionError('Choose an audience.')
+    fields.audience=row.audience
+  }
+  if(row.byline!==undefined)fields.byline=text(row.byline,120)
+  if(row.tags!==undefined)fields.tags=text(row.tags,240)
+  return fields
+}
+function schoolSettings(value:unknown, complete:boolean):SchoolSettings {
+  const s=object(value),social=object(s.social),rails=object(s.rails)
+  const {theme,appearance,schemes}=s
+  if(!isPalette(theme) || (appearance!==undefined && !isScheme(appearance)) ||
+     (schemes!==undefined && !validSchemes(schemes)))throw new EditionError('Check the theme.')
+  function rail(input:unknown): Rail {
+    const r=object(input)
+    const {seconds,limit,count,motion}=r
+    if(typeof seconds!=='number'||!Number.isInteger(seconds)||seconds<3||seconds>30||
+       typeof limit!=='number'||!Number.isInteger(limit)||limit<1||limit>50||
+       (count!==1&&count!==2)||(motion!=='none'&&motion!=='slide'&&motion!=='fade'))throw new EditionError('Check the carousel.')
+    const members=list(r.members,50).map(a=>text(a,180))
+    if(new Set(members).size!==members.length||members.some(h=>!h.startsWith('/')||!safeDestination(h)))throw new EditionError('Check the carousel.')
+    return {members,seconds,limit,count,motion,heading:trio(r.heading,100),href:text(r.href,180)}
+  }
+  const result:SchoolSettings={
+    ...(appearance===undefined ? {} : {appearance}), ...(schemes===undefined ? {} : {schemes}),
+    theme,quiet:mediaFlag(s.quiet),counter:mediaFlag(s.counter),name:trio(s.name,160),crest:file(s.crest),
+    crestAlt:trio(s.crestAlt,300),address:text(s.address,400),phone:text(s.phone,24),email:text(s.email,180),
+    map:text(s.map,512),social:Object.fromEntries(networks.map(k=>[k,text(social[k],512)])) as SchoolSettings['social'],
+    from:day(s.from),through:day(s.through),message:trio(s.message,1000),rails:{news:rail(rails.news),gallery:rail(rails.gallery)}
+  }
+  if(complete&&checkSchool(result))throw new EditionError('Check school details before publishing.')
+  return result
+}
+
 export function validateBoard(input: unknown, complete = false): Board {
   const board = object(input)
   const seen = new Set<string>()
@@ -53,7 +175,7 @@ export function validateBoard(input: unknown, complete = false): Board {
     const alt = trio(row.alt, 300)
     if (complete && (!src || !alt.ms.trim())) throw new EditionError('Every banner needs artwork and a Malay description.')
     if (complete && href && (!safeDestination(href) || /[\u0000-\u001f]/u.test(href))) throw new EditionError('Use an HTTPS link or a school page path.')
-    return { id: key(row.id, true), src, mobile: file(row.mobile), href, alt }
+    return { ...range(row,complete), ...crop(row), id: key(row.id, true), src, mobile: file(row.mobile), href, alt }
   })
   const seconds = board.seconds
   const motion = board.motion
@@ -71,7 +193,7 @@ export function validateBoard(input: unknown, complete = false): Board {
       const photo = object(value)
       const src = file(photo.src)
       if (!src) throw new EditionError('Choose a photograph.')
-      return { id: key(photo.id), src, alt: trio(photo.alt, 300) }
+      return { id: key(photo.id), src, ...photoDetails(photo, complete) }
     })
     const date = day(row.date)
     const until = day(row.until)
@@ -80,7 +202,7 @@ export function validateBoard(input: unknown, complete = false): Board {
       if (until && until < date) throw new EditionError('The highlight cannot end before the post date.')
       if (category === 'gallery' && !photos.length) throw new EditionError('A gallery needs at least one photograph.')
     }
-    return { id: key(row.id), category, date, until, photos, title, body, pdf: file(row.pdf, true) }
+    return { ...range(row,complete), ...postInfo(row), id: key(row.id), category, date, until, photos, title, body, ...storyMedia(row, complete) }
   })
-  return { slides, seconds, motion, stories }
+  return { slides, seconds, motion, stories, ...(board.settings!==undefined ? {settings:schoolSettings(board.settings,complete)} : {}) }
 }

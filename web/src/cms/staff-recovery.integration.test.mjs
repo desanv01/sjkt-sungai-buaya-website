@@ -22,7 +22,7 @@ const memberEmail = 'publisher@example.invalid'
 const unknownEmail = 'missing@example.invalid'
 const originalPassword = randomBytes(24).toString('base64url')
 const nextPassword = randomBytes(24).toString('base64url')
-const sessionCookie = 'vasu-school-token'
+const sessionCookie = process.env.SCHOOL_V3_FAMILY === 'true' ? 'vasu-v3-token' : 'vasu-school-token'
 let payload
 let config
 let smtp
@@ -44,7 +44,7 @@ function authEndpoint(path, options) {
 async function authenticated(response) {
   assert.equal(response.status, 200)
   const headers = response.headers.get('Set-Cookie') ?? ''
-  const cookie = /^vasu-school-token=([^;]+)/u.exec(headers)?.[1]
+  const cookie = headers?.startsWith(sessionCookie + '=') ? headers.slice(sessionCookie.length + 1).split(';')[0] : undefined
   assert.ok(cookie, 'Expected the native session cookie.')
   assert.ok(/;\s*HttpOnly(?:=true)?(?:;|$)/iu.test(headers))
   const body = await response.json()

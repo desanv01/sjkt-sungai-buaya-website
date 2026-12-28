@@ -34,8 +34,15 @@ export async function recordVisit(settings: VisitSettings, input: unknown, refer
     || typeof input.key !== "string" || !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/u.test(input.key)
     || typeof input.pathname !== "string" || input.pathname.length > 512
     || input.pathname !== new URL(referrer).pathname) return;
-  const [index, archive] = await Promise.all([readReleaseIndex("ms"), readPublishedArchive()]);
-  if (!visiblePublicPathnames(index, archive?.pages ?? []).has(input.pathname) && input.pathname !== "/carian") return;
+  const path = input.pathname;
+  if (path.startsWith("/khabar/")) {
+    const { readEdition } = await import("../../cms/family");
+    const board = await readEdition();
+    if (!board?.stories.some(item => "/khabar/" + item.id === path)) return;
+  } else {
+    const [index, archive] = await Promise.all([readReleaseIndex("ms"), readPublishedArchive()]);
+    if (!visiblePublicPathnames(index, archive?.pages ?? []).has(path) && path !== "/carian" && path !== "/galeri") return;
+  }
 
   const pool = await getPool();
   const digest = createHmac("sha256", settings.secret).update(settings.mode + ":" + input.key).digest("hex");

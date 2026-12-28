@@ -1,71 +1,133 @@
-import { textAt, type CanvasDraft, type Lang, type Point } from './model'
+import { studioLabels } from './labels'
+import { photoPosition, resolvePoint, reference, textAt, type CanvasDraft, type Lang, type Point } from './model'
 
-export function bindCanvas(doc: Document, draft: CanvasDraft, lang: Lang,
-  select: (p: Point) => void, input: (p: Point, value: string) => void, follow: (path: string) => void) {
+// Source IDs are rendered by the archive. Record, revision, grants and action
+// metadata are attached only to the authenticated, same-origin editing frame.
+export function bindCanvas(doc: Document, current:()=>CanvasDraft, lang: Lang,
+  select: (p: Point, open:boolean) => void, input: (p: Point, value: string) => void,
+  follow: (path: string, placement?:string) => void, escape:()=>void) {
+  delete doc.documentElement.dataset.studioUi
   const style = doc.createElement('style')
   style.textContent = [
-    '[data-studio]{cursor:text!important;outline-offset:4px;border-radius:2px}',
-    '[data-studio]:hover{outline:1px solid #4088eb}',
+    '[data-studio]{cursor:pointer;outline-offset:3px;border-radius:2px;scroll-margin:80px}',
+    '[data-studio][contenteditable]{cursor:text!important}',
+    '[data-studio]:hover:not(:has([data-studio]:hover)){outline:1px solid #4088eb}',
     '[data-studio]:focus,[data-studio][data-selected]{outline:2px solid #226bda;background:#5095ff12}',
-    '[data-studio]:empty:after{content:"Tambah teks";opacity:.6}',
-    '.school-notices li:has([data-studio]) time{cursor:pointer}',
+    '[data-studio][contenteditable]:empty:after{content:attr(data-studio-placeholder);opacity:.6}',
   ].join('')
   doc.head.appendChild(style)
-  const bind = (el: HTMLElement | null, point: Point) => {
-    if (!el || el.dataset.studio) return
-    el.dataset.studio = point.type + point.index
-    el.contentEditable = 'plaintext-only'
-    el.setAttribute('role','textbox')
-    el.setAttribute('aria-label', ({ title: 'Tajuk', notice: 'Pengumuman', section: 'Teks', archive: 'Arkib' })[point.type] + ' ' + (point.index + 1))
-    el.spellcheck = false
-    el.addEventListener('focus', () => select(point))
-    el.addEventListener('input', event => {
-      if (!(event as InputEvent).isComposing) input(point, el.innerText)
-    })
-    el.addEventListener('compositionend', () => input(point, el.innerText))
-    el.addEventListener('keydown', e => {
-      if (e.key === 'Escape') el.blur()
-      if (e.key === 'Enter' && point.type !== 'section' && !e.isComposing) { e.preventDefault(); el.blur() }
+  const bind = (el:HTMLElement|null, ref:string, text=false) => {
+    if(!el||el.dataset.studio||!resolvePoint(current(),ref))return
+    const draft=current()
+    el.dataset.studio=ref
+    el.dataset.record=String(draft.id)
+    el.dataset.revision=doc.querySelector<HTMLElement>('[data-preview-ready]')?.dataset.revision
+    el.dataset.language=lang
+    el.dataset.scope=draft.path
+    el.dataset.operations=text?'select edit':'select'
+    el.tabIndex=0
+    const point=resolvePoint(draft,ref)!
+    const activate=()=>{
+      const target=resolvePoint(current(),ref)
+      if(target)select(target,!text)
+    }
+    el.addEventListener('focus',activate)
+    if(text){
+      el.contentEditable='plaintext-only'
+      el.setAttribute('role','textbox')
+      el.spellcheck=false
+      const change=()=>{
+        const target=resolvePoint(current(),ref)
+        if(target) input(target,el.innerText)
+      }
+      el.addEventListener('input',event=>{if(!(event as InputEvent).isComposing)change()})
+      el.addEventListener('compositionend',change)
+    }
+    el.addEventListener('keydown',event=>{
+      if(event.target!==el || event.isComposing)return
+      if(event.key==='Escape'){el.blur();escape()}
+      if(!text && (event.key==='Enter'||event.key===' ')){event.preventDefault();activate()}
+      if(text && event.key==='Enter' && ['title','notice'].includes(point.type)){event.preventDefault();el.blur()}
     })
   }
-  const targets = [...doc.querySelectorAll<HTMLElement>('.school-source-archive p, .school-source-archive h2, .school-source-archive h3, .school-source-gallery-title, .school-source-archive figcaption, .school-inner-content p, .school-inner-content h2, .school-inner-banner h1, [id="arkib-sekolah"] p')]
-  draft.archive.forEach(({value}, index) => {
-    if (!value.trim()) return
-    const matches = targets.filter(el => el.innerText.trim() === value.trim() && !el.querySelector('a,img,button'))
-    if (matches.length === 1 && draft.archive.filter(row => row.value === value).length === 1) bind(matches[0], {type:'archive', index})
-  })
-  const heading = doc.querySelector<HTMLElement>('.school-inner-banner h1')
-  if (heading?.innerText.trim() === textAt(draft,{type:'title',index:0},lang).trim()) bind(heading, { type:'title', index:0 })
-  doc.querySelectorAll<HTMLElement>('.school-authored-section').forEach((section,index) => {
-    const el = section.querySelector<HTMLElement>(':scope > [data-copy]')
-    if (draft.sections[index]) bind(el,{type:'section',index})
-  })
-  const sources = new Map([...doc.querySelectorAll<HTMLElement>('[data-notice-id]')]
-    .map(el => [el.dataset.noticeId, Number(el.dataset.noticeIndex)] as const))
-  doc.querySelectorAll<HTMLElement>('.school-notices li[id]').forEach(item => {
-    const index = sources.get(item.id)
-    if (index === undefined || !draft.notices[index]) return
-    bind(item.querySelector('a,span'),{type:'notice',index})
-    item.querySelector('time')?.addEventListener('click', () => select({type:'notice',index}))
-  })
-  doc.addEventListener('click', e => {
-    const target = e.target as HTMLElement
-    const link = target.closest('a')
-    if (!link) return
-    e.preventDefault()
-    e.stopPropagation()
-    if (target.closest('[data-studio]')) return
-    if (link.origin === doc.location.origin && !link.hash) follow(link.pathname)
+  bind(doc.querySelector('.school-inner-banner h1'),'title',true)
+  for(const el of doc.querySelectorAll<HTMLElement>('.school-source-archive [data-source-id]')){
+    const key=el.dataset.sourceId
+    if(el.matches('figure'))bind(el,'photo:'+key)
+    else if(el.matches('.school-source-section'))bind(el,'source:'+key)
+    else if(!el.matches('details,a')){
+      const target=el.matches('[data-widget=countdown]')?el.querySelector<HTMLElement>('strong'):el.querySelector<HTMLElement>('a')??el
+      bind(target,'archive:text:'+key,true)
+    }
+  }
+  for(const el of doc.querySelectorAll<HTMLElement>('[data-source-caption]'))bind(el,'archive:caption:'+el.dataset.sourceCaption,true)
+  for(const el of doc.querySelectorAll<HTMLElement>('[data-editor-key]')){
+    const ref='section:'+el.dataset.editorKey
+    bind(el,ref)
+    bind(el.querySelector('[data-copy]'),ref,true)
+  }
+  const sources=new Map([...doc.querySelectorAll<HTMLElement>('[data-notice-id]')].map(el=>[el.dataset.noticeId,el.dataset.noticeKey]))
+  for(const el of doc.querySelectorAll<HTMLElement>('.school-notices li[id]')){
+    const ref='notice:'+sources.get(el.id)
+    bind(el.querySelector('a,span'),ref,lang!=='en')
+    bind(el.querySelector('time'),ref)
+  }
+  doc.addEventListener('click',event=>{
+    const target=event.target as HTMLElement
+    const item=target.closest<HTMLElement>('[data-studio]')
+    const link=target.closest('a')
+    if(item){
+      const point=resolvePoint(current(),item.dataset.studio)
+      if(!point)return
+      if(link||item.matches('figure')||target.closest('summary')&&item.isContentEditable)event.preventDefault()
+      event.stopPropagation()
+      select(point,!item.isContentEditable)
+      if(item.isContentEditable&&item!==doc.activeElement)item.focus()
+    }else if(link){
+      event.preventDefault()
+      event.stopPropagation()
+      if(link.origin===doc.location.origin&&!link.hash)follow(link.pathname,target.closest<HTMLElement>('[data-source-placement]')?.dataset.sourcePlacement)
+    }
   },true)
 }
 
-export function paintCanvas(doc: Document, draft: CanvasDraft, lang: Lang, selection?: Point) {
-  for (const el of doc.querySelectorAll<HTMLElement>('[data-studio]')) {
-    const match = /^(title|section|notice|archive)(\d+)$/.exec(el.dataset.studio ?? '')
-    if (!match) continue
-    const point = { type: match[1] as Point['type'], index: Number(match[2]) }
-    const text = textAt(draft,point,lang)
-    if (el !== doc.activeElement && el.innerText !== text) el.textContent = text
-    el.toggleAttribute('data-selected', point.type === selection?.type && point.index === selection.index)
+export function paintCanvas(doc:Document,draft:CanvasDraft,lang:Lang,ui:Lang,selection?:Point){
+  const relabel=doc.documentElement.dataset.studioUi!==ui
+  const t=studioLabels(ui)
+  if(relabel)doc.documentElement.dataset.studioUi=ui
+  for(const el of doc.querySelectorAll<HTMLElement>('[data-studio]')){
+    const point=resolvePoint(draft,el.dataset.studio)
+    if(!point)continue
+    if(relabel){
+      const label=({title:'Tajuk',notice:'Pengumuman',section:'Bahagian',source:'Bahagian asal',archive:'Arkib',photo:'Gambar'})[point.type]
+      if(point.type!=='photo')el.setAttribute('aria-label',t(label)+' '+(point.index+1))
+      if(el.isContentEditable)el.dataset.studioPlaceholder=t('Tambah teks')
+    }
+    if(point.type==='photo'){
+      const {section,gallery,index,count}=photoPosition(draft,draft.outline.photos[point.index].key)
+      const position=gallery?t('Galeri')+' '+gallery:t('Gambar bahagian')
+      el.setAttribute('aria-label',t('Bahagian')+' '+section+' · '+position+' · '+t('Gambar')+' '+index+' / '+count)
+    }
+    if(el.isContentEditable && el!==doc.activeElement){
+      const text=textAt(draft,point,lang)
+      if(el.textContent!==text)el.textContent=text
+    }
+    el.toggleAttribute('data-selected',point.type===selection?.type && point.index===selection.index)
   }
+}
+
+export function reveal(doc:Document|undefined|null,draft:CanvasDraft,p:Point){
+  if(!doc)return
+  const ref=reference(draft,p)
+  const matches=[...doc.querySelectorAll<HTMLElement>('[data-studio]')].filter(el=>el.dataset.studio===ref)
+  const target=matches.find(el=>el.isContentEditable)??matches[0]
+  if(!target)return
+  for(let node=target.parentElement;node;node=node.parentElement)if(node.tagName==='DETAILS')(node as HTMLDetailsElement).open=true
+  // Scroll only the inner document. An outer scrollIntoView can move the
+  // inspector or browser viewport when the software keyboard is visible.
+  const view=doc.defaultView
+  if(!view)return
+  const box=target.getBoundingClientRect()
+  const top=Math.max(12,(view.innerHeight-box.height)/2)
+  view.scrollBy({top:box.top-top,behavior:'instant'})
 }

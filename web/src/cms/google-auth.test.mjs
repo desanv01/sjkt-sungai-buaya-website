@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { googleAuthorizationUrl, hashToken, randomToken, verifiedGoogleAccount, verifyGoogleIdToken } from './google-oidc.ts'
-import { cookieToken, googleStaffStrategy, revokeGoogleSession, staffGoogleCookie } from './google-session.ts'
+import { cookieToken, googleStaffStrategy, readGoogleSession, revokeGoogleSession, staffGoogleCookie } from './google-session.ts'
 
 const config = {
   clientId: 'synthetic-client', clientSecret: 'synthetic-secret',
@@ -56,6 +56,10 @@ test('Google auth rejects legacy and ambiguous cookies and revokes the opaque se
     } } },
     find: async () => ({ docs: [staff] }),
   }
+  const probe = await readGoogleSession(payload, session, false)
+  assert.equal(probe.user.id, staff.id)
+  assert.equal(operations.length, 1)
+  assert.match(operations[0].statement, /^SELECT/)
   const getUser = async () => (await googleStaffStrategy.authenticate({ headers: session, payload })).user
   assert.equal((await getUser()).collection, 'school-staff')
   staff.active = false

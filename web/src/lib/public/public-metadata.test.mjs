@@ -70,6 +70,7 @@ test("sitemap includes published and archive-only paths and honors withdrawal", 
   for (const pathname of ["/", "/ekosistem/fizikal", replacement, fallback]) {
     assert(urls.includes("https://school.example" + pathname), pathname);
     assert(urls.includes("https://school.example" + pathname + "?lang=ta"), pathname);
+    assert(urls.includes("https://school.example" + pathname + "?lang=en"), pathname);
   }
   for (const pathname of [old, "/carian", "/utama", "/takwim", "/hubungi", "/staff/preview", "/aktiviti/draf"]) {
     assert(!urls.includes("https://school.example" + pathname), pathname);
@@ -82,7 +83,7 @@ test("canonical variants match sitemap alternates and crawler rules", () => {
   const ms = "https://school.example" + route;
   const ta = ms + "?lang=ta";
   assert.deepEqual(publicPageMetadata(origin, route, "ta"), {
-    alternates: { canonical: ta, languages: { ms, ta, "x-default": ms } },
+    alternates: { canonical: ta, languages: { ms, en: ms + "?lang=en", ta, "x-default": ms } },
   });
   assert.equal(publicPageMetadata(origin, route, "ms").alternates.canonical, ms);
   for (const pathname of ["/carian", "/admin/login", "/staff/preview", "/api/school-content", "/utama"]) {

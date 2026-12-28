@@ -80,6 +80,14 @@
 .fs-alert{justify-content:center;background:#eaf4ff;color:#194272;padding:6px 16px;max-height:28dvh;overflow:auto}
 .fs-alert[role=alert]{background:#fff2e7;color:#923505}
 .fs-alert button{text-decoration:underline;flex:none}
+.fs-alert>span{min-width:0;overflow-wrap:anywhere}
+.fs-scroll [aria-invalid=true]{border-color:#af4027;box-shadow:0 0 0 1px #af4027;scroll-margin:24px}
+.family-studio dialog strong{overflow-wrap:anywhere}
+@media(max-width:500px){
+  .fs-alert{flex-wrap:wrap;justify-content:flex-start}
+  .fs-alert>span{flex:1 1 160px}
+  .fs-alert button{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
 
 .fs-workspace{display:flex;flex:1;min-height:0;position:relative;background:#edf1f6}
 .fs-canvas{flex:1;min-width:0;padding:clamp(12px,1.7vw,30px);overflow:hidden}

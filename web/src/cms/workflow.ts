@@ -1,3 +1,4 @@
+import type { PageDesign, SectionDesign } from '../domain/page-design'
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, Forbidden, NotFound, type Endpoint, type PayloadRequest } from 'payload'
 import type { Localized } from '../domain/public'
@@ -48,7 +49,10 @@ export async function readWorkflowRecord(req: PayloadRequest, id: number) {
     kind: string
     pathname?: string
     date?: string
-    sections?: { id?: string; text?: Partial<Localized>; photos?: unknown[] }[]
+    pageDesign?: PageDesign
+    archiveSource?: unknown
+    parent?: unknown
+    sections?: { id?: string; design?:SectionDesign; text?: Partial<Localized>; photos?: unknown[] }[]
     profile?: unknown
     home?: Record<string, unknown>
     archiveSourceId?: string
@@ -70,12 +74,19 @@ function getCommand(input: unknown) {
   const restoreVersion = relationshipId(data.restoreVersion)
   if (action === 'restore' && restoreVersion === undefined) throw new APIError('Choose a revision to restore.', 400)
 
-  const patch: { name?: string; title?: { ms: string; ta?: string } } = {}
-  if (action === 'save') {
+  const patch: { en?: string; name?: string; title?: { ms: string; ta?: string } } = {}
+  // API callers may request review of an unchanged revision. If any field
+  // is submitted, validate and write all title edits in the same locked update.
+  const hasEdits = ['name', 'titleMs', 'titleTa', 'titleEn'].some(key => Object.hasOwn(data, key))
+  if (action === 'save' || (action === 'request-review' && hasEdits)) {
     if (typeof data.name !== 'string' || !data.name.trim() || data.name.length > 180 ||
         typeof data.titleMs !== 'string' || !data.titleMs.trim() || data.titleMs.length > 240 ||
         (data.titleTa !== undefined && (typeof data.titleTa !== 'string' || data.titleTa.length > 240))) {
       throw new APIError('Enter a name and a Malay title within the allowed length.', 400)
+    }
+    if (data.titleEn !== undefined) {
+      if (typeof data.titleEn !== 'string' || data.titleEn.length > 240) throw new APIError('Check the English title.', 400)
+      patch.en = data.titleEn.trim()
     }
     patch.name = data.name.trim()
     patch.title = { ms: data.titleMs.trim(), ta: typeof data.titleTa === 'string' ? data.titleTa.trim() : '' }
@@ -106,6 +117,21 @@ export async function runEditorialWorkflow(
     if (Number(revisionId) !== expectedRevision) {
       throw new APIError('This record changed. Reload the saved revision before submitting again.', 409)
     }
+    // Only Home in the family pilot depends on the independently published board.
+    // Hold both locks until commit, in the same order as editionSession().
+    if (process.env.SCHOOL_V3_FAMILY === 'true' && action === 'publish' && doc.kind === 'home') {
+      await lock(req, 14819159, id)
+      const transaction = await editorialTransaction(req)
+      const result = await transaction.execute(sql`
+        SELECT coalesce(max(revision),0) AS latest,
+          coalesce(max(revision) FILTER (WHERE state='published'),0) AS live
+        FROM school_home_editions WHERE record_id=${id}
+      `) as {rows: {latest:number;live:number}[]}
+      const {latest,live} = result.rows[0]
+      if ((input as Record<string,unknown>).companion !== [id,latest,live].join('.')) {
+        throw new APIError('Home sources changed. Review both drafts again.',409)
+      }
+    }
     workflowAuditAction(req, action)
 
     if (action === 'restore' && restoreVersion !== undefined) {
@@ -122,6 +148,11 @@ export async function runEditorialWorkflow(
         ['name', 'title', 'date', 'sections', 'event', 'profile']
           .filter(field => Object.hasOwn(source, field)).map(field => [field, source[field]]),
       )
+      const previous = (source.pageDesign ?? {}) as PageDesign
+      restoredFields.pageDesign = {
+        ...previous, parentPath:doc.pageDesign?.parentPath, archived:doc.pageDesign?.archived,
+        hideFromNavigation:doc.pageDesign?.hideFromNavigation,
+      }
       if (doc.kind === 'home' && Object.hasOwn(source, 'home')) {
         restoredFields.home = restoreHomeFields(doc.home, source.home, staff.role)
       }
@@ -141,11 +172,13 @@ export async function runEditorialWorkflow(
       })
       if (restored._status !== 'draft') throw new APIError('A private restore is required.', 409)
     } else {
+      const { en, ...fields } = patch
       const draft = action === 'save' || action === 'request-review'
       await req.payload.update({
         collection: CONTENT, id, req, overrideAccess: false, depth: 0, draft, overrideLock: false,
         data: {
-          ...patch,
+          ...fields,
+          ...(en !== undefined && en !== (doc.pageDesign?.en ?? '') ? {pageDesign: {...doc.pageDesign, en}} : {}),
           ...(action === 'save' && draftPatch ? await draftPatch(doc) : {}),
           _status: action === 'publish' ? 'published' : 'draft',
           review: action === 'request-review' ? 'requested' : 'working',

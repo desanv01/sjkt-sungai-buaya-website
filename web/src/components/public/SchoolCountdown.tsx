@@ -28,9 +28,10 @@ export function SchoolCountdown({ at, sourceTime, locale }: { at: string; source
   return (
     <p>
       <time dateTime={at}>{sourceTime ?? at} (MYT)</time>
-      {remaining === 0 && <span>{locale === "ta" ? " நிகழ்வு முடிந்தது" : " · Acara telah berlalu"}</span>}
+      {remaining === 0 && <span>{locale === "ta" ? " நிகழ்வு முடிந்தது" : locale === "en" ? " · Event ended" : " · Acara telah berlalu"}</span>}
       {duration && <span>{locale === "ta"
         ? " · " + duration[0] + " நாட்கள் " + duration[1] + " மணி " + duration[2] + " நிமிடம்"
+        : locale === "en" ? " · " + duration[0] + " d " + duration[1] + " h " + duration[2] + " min"
         : " · " + duration[0] + " hari " + duration[1] + " jam " + duration[2] + " minit"}</span>}
     </p>
   );

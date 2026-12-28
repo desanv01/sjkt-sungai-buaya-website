@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react'
+import { useLayoutEffect, useRef, type ReactNode, type ButtonHTMLAttributes } from 'react'
 import { originalSrc } from '@/domain/family'
 
 const paths = {
@@ -40,13 +40,29 @@ export function Tool({icon, label, ...props}: ButtonHTMLAttributes<HTMLButtonEle
   return <button type="button" className="fs-tool" title={label} aria-label={label} {...props}><Icon name={icon}/></button>
 }
 
-export function Modal({title, close, children}: {title: string; close: () => void; children: ReactNode}) {
+export function Modal({title, close, children, opener}: {
+  title: string; close: () => void; children: ReactNode; opener?: HTMLElement
+}) {
   const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
+  useLayoutEffect(() => {
     const node = dialog.current!
+    const trigger = opener ?? document.activeElement
+    const studio = node.closest('.family-studio')
     node.showModal()
-    return () => node.close()
-  }, [])
+    return () => {
+      // Close while still attached so the browser can return focus. After a
+      // commit the trigger may have been replaced, disabled, or navigated away.
+      node.close()
+      queueMicrotask(() => {
+        if (!studio?.isConnected || document.activeElement !== document.body) return
+        if (trigger instanceof HTMLElement && trigger.isConnected) trigger.focus()
+        if (document.activeElement === document.body) {
+          const next = studio.querySelector<HTMLElement>('.fs-scroll [data-review-field="title"]:enabled, .fs-panel-header button:enabled')
+          ;(next ?? studio.querySelector<HTMLElement>('.fs-preview'))?.focus()
+        }
+      })
+    }
+  }, [opener])
   return <dialog ref={dialog} aria-label={title} onCancel={event => { event.preventDefault(); close() }}>
     <h2>{title}</h2>{children}
   </dialog>

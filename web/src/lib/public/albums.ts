@@ -4,9 +4,37 @@ import { contentTitle, releasedContent, type ReleaseIndex } from "./release-rout
 
 export type Album = { key: string; title: string; page: string; date?: string; gallery: ArchiveGallery };
 
+const months = ["januari", "februari", "mac", "april", "mei", "jun", "julai", "ogos", "september", "oktober", "november", "disember"];
+
+function captionDate(caption: string) {
+  // Only the full date at the end of the published caption, never a school year or a partial date.
+  const match = /(?:^|\s)(\d{1,2})(?:\s+([a-z]+)\s+|\.(\d{1,2})\.)(\d{4})$/iu.exec(caption);
+  if (!match) return;
+  const [, day, word, digits, year] = match;
+  const month = word ? months.indexOf(word.toLowerCase()) + 1 : Number(digits);
+  const iso = year + "-" + String(month).padStart(2, "0") + "-" + day.padStart(2, "0");
+  const timestamp = Date.parse(iso + "T00:00:00Z");
+  if (Number.isFinite(timestamp) && new Date(timestamp).toISOString().slice(0, 10) === iso) return iso;
+}
+
+export function includesAlbumDate(title: string, date: string, formatted: string) {
+  return captionDate(title) === date || title.toLowerCase().includes(formatted.toLowerCase()) || title.includes(date);
+}
+
+function reportDate(page: ArchivePage) {
+  if (!page.date || page.pathname === "/") return;
+  const items = page.sections.flatMap(section => section.items);
+  if (items.filter(item => item.kind === "gallery").length !== 1) return;
+  const dates = items.flatMap(item => item.kind === "text"
+    ? item.text.match(/\b\d{1,2}(?:\s+[a-z]+\s+|\.\d{1,2}\.)\d{4}\b/giu) ?? [] : []);
+  const confirmed = new Set(dates.map(captionDate).filter(Boolean));
+  return confirmed.size === 1 && confirmed.has(page.date) ? page.date : undefined;
+}
+
 export function albumsFor(pages: ArchivePage[]): Album[] {
   const albums: Album[] = [];
   for (const page of pages) {
+    const verifiedDate = reportDate(page);
     let ordinal = 0;
     for (const section of page.sections) {
       section.items.forEach((item, index) => {
@@ -16,7 +44,7 @@ export function albumsFor(pages: ArchivePage[]): Album[] {
         const number = ++ordinal;
         albums.push({
           key: encodeURIComponent(item.id), title: caption || page.title + (number > 1 ? " · " + number : ""),
-          page: page.pathname, date: page.date, gallery: item,
+          page: page.pathname, date: captionDate(caption) ?? verifiedDate, gallery: item,
         });
       });
     }
@@ -50,7 +78,7 @@ export function portalStories(pages: ArchivePage[], releases: ReleaseIndex, loca
     const record = releasedContent(releases, href);
     const { text, lang } = localize(record ? contentTitle(record) : { ms: page.title }, locale);
     return [{
-      title: text, lang, href, date: record?.date ?? page.date,
+      title: text, lang, href, placementId:placement.id, date: record?.date ?? page.date,
       image: { src: selected.src, width: selected.width, height: selected.height, alt: placement.alt || placement.caption || text },
     }];
   });

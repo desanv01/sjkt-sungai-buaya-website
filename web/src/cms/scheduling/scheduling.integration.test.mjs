@@ -63,6 +63,8 @@ try {
       secret: randomUUID(),
       admin: { user: STAFF },
       collections: [...collections, PublicationSchedules],
+      globals: cmsSchema.globals,
+      typescript: { autoGenerate: false },
       db: postgresAdapter({ pool: { connectionString: base.href }, push }),
       editor: lexicalEditor(),
       graphQL: { disable: true },

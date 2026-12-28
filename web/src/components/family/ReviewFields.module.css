@@ -1,0 +1,7 @@
+.errors { display: grid; gap: 12px; min-width: 0; }
+.group { border-left: 3px solid #a63d27; padding: 10px 12px; background: #fff7f2; }
+.group strong { min-width: 0; }
+.issue { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-block: 10px; }
+.issue + .issue { border-top: 1px solid #edd8ce; }
+.issue > span:not(:global(.fs-thumb)) { flex: 1 1 145px; min-width: 0; }
+.issue button { max-width: 100%; }

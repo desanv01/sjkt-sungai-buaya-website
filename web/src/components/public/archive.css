@@ -167,3 +167,26 @@
     opacity: 1;
   }
 }
+
+@container school (width < 480px) {
+  .school-ui .school-source-gallery > summary { flex-wrap:wrap; gap:6px; overflow-wrap:anywhere; }
+  .school-ui .school-source-archive { grid-template-columns:minmax(0,1fr); overflow-wrap:anywhere; }
+  .school-ui .school-source-portraits { grid-template-columns:minmax(0,1fr); }
+}
+
+/* Home disclosures, dedicated albums and teacher frames share the same crops. */
+.school-ui .school-source-gallery > summary { color: var(--link); }
+.school-ui .school-source-image img{max-height:78dvh;object-fit:contain;border-radius:9px}
+.school-ui .school-source-gallery img{height:auto;max-height:none;aspect-ratio:4/3;object-fit:cover}
+.school-ui .school-source-gallery a{border-radius:9px;overflow:hidden;cursor:zoom-in}
+.school-ui .school-source-gallery a:hover img{transform:scale(1.035)}
+.school-ui .school-source-gallery ol{gap:12px}
+.school-ui .school-source-gallery summary{padding:14px}
+.school-ui .school-source-background img{max-height:420px}
+.school-ui .school-source-portraits img{max-height:380px}
+@media (prefers-reduced-motion: no-preference) {
+  .school-ui .school-source-gallery img { transition: transform .2s ease; }
+}
+@container school (max-width: 650px) {
+  .school-ui .school-source-gallery ol { padding-inline: 0; gap: 6px; }
+}

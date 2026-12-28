@@ -1,0 +1,143 @@
+.family-studio .fs-jumps{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.family-studio .fs-jumps button{border:1px solid var(--line);text-align:start;justify-content:start;font-size:13px;padding:9px;line-height:1.4;overflow-wrap:anywhere;min-height:46px;background:#f8fafc}
+.family-studio .fs-jumps button:hover,.family-studio .fs-palette[aria-pressed=true]{color:#124c9a;background:#edf5ff;border-color:#98b8e2}
+.fs-jumps svg{color:#175ba6;flex:none}
+/* Let the longest post type set its column width. Stack the actions in
+   narrow panels or at enlarged text sizes before whole words would split. */
+.family-studio .fs-post-types {
+  container:post-types / inline-size;
+  grid-template-columns:repeat(2,minmax(min-content,1fr));
+}
+.family-studio .fs-post-types button {grid-column:1 / -1}
+@container post-types (min-width:20em) {
+  .family-studio .fs-post-types button {grid-column:auto;overflow-wrap:break-word;min-width:min-content}
+}
+/* Two long Tamil labels share the same row. Allow room for both icons. */
+@container post-types (width < 22.4em) {
+  .family-studio[lang=ta] .fs-post-types button {grid-column:1 / -1;min-width:0;overflow-wrap:anywhere}
+}
+/* A native select cannot reflow its active label. Let either filter move
+   to a new row when their intrinsic widths no longer fit together. */
+.fs-panel .fs-post-filters {display:flex;flex-wrap:wrap}
+.fs-panel .fs-scroll .fs-post-filters select {flex:1 1 auto;width:auto}
+.family-studio .fs-choice{display:flex;align-items:center;gap:10px;line-height:1.4;min-height:36px}
+.family-studio .fs-choice input[type=checkbox]{width:19px;height:19px;min-height:19px;flex:none;accent-color:#185abc}
+.fs-scroll .fs-fold{border-block:1px solid var(--line);margin:3px 0;padding:2px 0 8px}
+.fs-fold summary{padding:10px 0;font-size:14px;font-weight:700;cursor:pointer;color:#215799}
+.fs-fold[open]>*+*{display:grid;margin-block:10px}
+.fs-fold[open] .fs-choice{display:flex}
+.fs-palette i{width:30px;height:18px;background:linear-gradient(115deg,#191657 60%,#c91c2d 61%);border-radius:4px}
+.fs-palette[data-shade=navy] i{background:linear-gradient(115deg,#0e3055 60%,#07888f 61%)}
+.fs-palette[data-shade=green] i{background:linear-gradient(115deg,#105543 60%,#d8a03a 61%)}
+.fs-sequence span{flex:1;min-width:0;overflow-wrap:anywhere}
+.fs-panel .fs-entry[draggable=true]{cursor:grab}
+.fs-panel .fs-entry[draggable=true]:active{cursor:grabbing}
+.family-studio .fs-jumps button,.fs-panel .fs-action{white-space:normal;height:auto}
+.family-studio .fs-panel-header h2{overflow-wrap:anywhere;line-height:1.3}
+.family-studio .fs-panel-header{height:auto;flex-shrink:0}
+.fs-panel .fs-entry .fs-list-item{width:100%}
+.fs-panel .fs-fields select{min-width:0}
+@media(max-width:365px){.family-studio .fs-shortcuts button{flex-direction:column;align-items:start}}
+
+
+.fs-site-index{display:grid;gap:6px}
+.fs-site-index .fs-list-item,.fs-origin .fs-list-item{width:100%;padding:13px 11px;text-align:start;border:1px solid var(--line)}
+.family-studio .fs-site-index svg,.family-studio .fs-origin svg{flex:none;color:#1559a8}
+.family-studio .fs-site-index button:hover,.family-studio .fs-origin button:hover{background:var(--pale);border-color:#93b7ee}
+.fs-panel .fs-setting-switch{border-bottom:1px solid var(--line);padding-bottom:15px;color:var(--muted)}
+.fs-setting-switch select{font-weight:700;color:var(--ink);width:100%}
+/* A native select cannot wrap the active Tamil setting. Keep its keyboard
+   and touch behaviour over a multiline rendering of the same choice. */
+.fs-panel .fs-setting-switch:has(>span) {grid-template-columns:minmax(0,1fr)}
+.fs-panel .fs-setting-switch>span,.fs-panel .fs-setting-switch>span+select {grid-area:2/1}
+.fs-panel .fs-setting-switch>span {
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  color:var(--ink);font-size:15px;line-height:1.6;min-height:44px;
+  border:1px solid #bbc8d9;border-radius:8px;padding:7px 10px;
+}
+.fs-panel .fs-setting-switch>span+select {opacity:0;min-width:0;height:100%}
+.fs-panel .fs-setting-switch:has(select:focus-visible)>span {outline:3px solid #1562b7;outline-offset:2px}
+@media(forced-colors:active){
+  .fs-panel .fs-setting-switch>span {display:none}
+  .fs-panel .fs-setting-switch>span+select {opacity:1}
+}
+.fs-panel .fs-field-error{margin:2px 0;padding:10px 12px;border-inline-start:3px solid #b12b16;background:#fff2ed;color:#892911;font-size:14px;line-height:1.6}
+.fs-preview-date{flex:none;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 12px;background:#f1f6ff;border-block-end:1px solid var(--line);padding:6px 12px;font-size:13px}
+.fs-preview-date label{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px 12px;font-weight:700}
+.family-studio .fs-preview-date input{padding:6px 8px;font:inherit;min-width:136px;background:white;border:1px solid #a8b8d0;border-radius:6px;color:var(--ink)}
+.family-studio .fs-preview-date button{color:#124c9a;border:1px solid #b7cbea;min-height:34px}
+.fs-preview-date small{font-size:12px;color:var(--muted)}
+@media(max-width:480px){.fs-preview-date{padding:4px 8px;gap:4px 9px}.fs-preview-date label{gap:4px 8px}}
+
+/* Preserve the real page canvas. Expanded media tasks have room for preview and selection. */
+.family-studio .fs-workspace:is([data-work="albums"],[data-work="library"]) .fs-panel{
+  width:min(670px,54vw);
+}
+.family-studio .fs-workspace[data-work="settings"] .fs-site-index button{min-height:54px}
+.fs-motion-test{display:grid;gap:5px;padding:10px 12px;background:#eff6fd;border-left:3px solid #2776c9;border-radius:4px 10px 10px 4px}
+.fs-motion-test strong{font-size:13px;color:#1d4d83}
+.fs-motion-test small{font-size:12px}
+.fs-album-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(168px,100%),1fr));gap:12px}
+.family-studio .fs-album-grid button{
+  display:flex;align-items:stretch;justify-content:start;flex-direction:column;text-align:start;
+  gap:5px;min-width:0;padding:0 0 12px;border-radius:11px;border:1px solid var(--line);overflow:hidden;background:#fff
+}
+.family-studio .fs-album-grid button:hover{background:#f4f8ff;border-color:#6092d3}
+.fs-album-grid :is(strong,small){margin-inline:11px;line-height:1.4;overflow-wrap:anywhere}
+.fs-album-grid strong{padding-top:6px;font-size:13px}
+.fs-album-grid small{font-size:12px}
+.fs-album-cover{width:100%;aspect-ratio:1.55;display:grid;place-items:center;background:#e8eff8;overflow:hidden}
+.fs-album-cover img{width:100%;height:100%;object-fit:cover;min-height:0}
+.fm-shelf{display:grid;gap:10px;container-type:inline-size}
+.fm-filters{display:flex;flex-wrap:wrap;gap:5px;border-bottom:1px solid var(--line);padding-bottom:8px}
+.family-studio .fm-filters button{padding:7px 10px;line-height:1.4;font-size:13px}
+.family-studio .fm-filters button[aria-pressed="true"]{background:#153e79;color:white}
+.fm-split{display:grid;grid-template-columns:minmax(0,.95fr) minmax(0,1.15fr);gap:12px;align-items:start}
+.fm-results{display:grid;gap:5px;overflow-y:auto;max-height:min(376px,43dvh);overscroll-behavior:contain;scrollbar-width:thin;padding:3px}
+.family-studio .fm-results button{display:grid;grid-template-columns:52px minmax(0,1fr);justify-content:start;text-align:start;
+  gap:9px;padding:6px;font-size:12px;line-height:1.45;overflow-wrap:anywhere;border:1px solid transparent;min-width:0}
+.fm-results .fs-thumb{width:52px;height:46px}
+.fm-results small{font-size:11px}
+.family-studio .fm-results button[aria-pressed=true]{background:#eef5ff;border-color:#5089d0}
+.fm-info{min-width:0;display:grid;grid-template-columns:minmax(0,1fr);gap:7px;border:1px solid var(--line);padding:12px;border-radius:12px}
+.fm-info .fs-picture{height:clamp(110px,17dvh,200px);background:#f2f5f8}
+.fm-info .fs-picture img{object-fit:contain;width:100%;height:100%}
+.fm-info strong,.fm-info small{overflow-wrap:anywhere}
+.fm-info a{color:#1255aa}
+.fm-picker[data-drop=true] .fm-actions{background:#e8f6ef;outline:2px dashed #14765e;outline-offset:2px}
+.fm-queue{list-style:none;padding:0;margin:0;max-height:116px;overflow:auto}
+.fm-queue li{display:grid;grid-template-columns:36px 1fr auto;gap:8px;padding:4px;align-items:center;font-size:12px}
+.fm-queue li[aria-current]{background:white;border-radius:5px}
+.fm-queue img{object-fit:cover;border-radius:5px}
+.fs-quick{display:flex;gap:5px;flex-wrap:wrap}
+.family-studio .fs-quick button{padding:6px 9px;font-size:12px;color:#174a89;line-height:1.45;background:#f0f5fb;min-height:36px}
+.family-studio .fs-quick button:hover{background:#dfecfc}
+.fs-diff{padding:10px;border-radius:10px;background:#f4f7fa;max-height:190px;overflow:auto}
+.fs-diff p{font-size:13px;padding:4px 0}
+.fs-diff del{color:#9d2924}
+.fs-diff ins{color:#006648;text-decoration:none}
+@container (max-width:455px){
+ .fm-split{grid-template-columns:minmax(0,1fr)}
+ .fm-results{max-height:174px}
+}
+@media(max-width:960px){
+ .family-studio .fs-workspace:is([data-work="albums"],[data-work="library"]) .fs-panel{width:min(648px,100%)}
+}
+@media(max-width:600px),(max-height:480px){
+ .family-studio .fs-workspace:is([data-work="albums"],[data-work="library"]) .fs-panel{inset:0;width:100%;height:100%;max-height:none}
+ .fs-album-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .fs-album-grid :is(strong,small){margin-inline:7px;font-size:12px}
+ .fs-preview-date{flex-wrap:wrap}
+}
+@media(prefers-reduced-motion:no-preference){
+ .family-studio .fs-album-grid button,.fm-results button{transition:background-color .14s,border-color .14s}
+ .fm-info .fs-picture img{animation:fm-appear .16s ease-out}
+ @keyframes fm-appear{from{opacity:.4}to{opacity:1}}
+}
+
+.fm-new{display:grid;gap:6px}
+.fm-new-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.family-studio .fm-new .fm-actions button{min-height:44px;height:auto;line-height:1.3;overflow-wrap:anywhere}
+.fm-new small{font-size:12px}
+.fs-quick{gap:6px}
+@media(max-width:440px){.fm-new-actions .fm-actions button{padding-inline:5px;white-space:normal}}

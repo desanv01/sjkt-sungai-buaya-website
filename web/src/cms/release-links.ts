@@ -1,3 +1,4 @@
+import { sectionDesign } from '../domain/page-design'
 import { APIError, type PayloadRequest } from 'payload'
 import { findPublicPage } from '../lib/public/routes'
 import { readPublishedArchive } from '../lib/public/published-archive'
@@ -29,17 +30,23 @@ export function releaseTargets(doc: Fields) {
     }
     paths.add(path.replace(/\/$/u, '') || '/')
   }
-  for (const row of rows(doc.sections)) if (row.layout === 'button') target(row.destination, true)
+  for (const row of rows(doc.sections)) {
+    if (row.layout === 'button') target(row.destination, true)
+    for (const marks of Object.values(sectionDesign(row.design).marks ?? {})) {
+      for (const mark of marks) if (mark.kind==='link') target(mark.href, true)
+    }
+  }
   if (doc.kind === 'home') {
     const home = asFields(doc.home)
     for (const row of [...rows(home.notices), ...rows(home.shortcuts)]) target(row.href)
     target(asFields(home.activity).href)
   }
   if (doc.customNavigation === true) for (const row of rows(doc.navigation)) {
+    if (row.hidden === true) continue
     target(row.href)
-    for (const child of rows(row.children)) target(child.href)
+    for (const child of rows(row.children)) if (child.hidden !== true) target(child.href)
   }
-  if (doc.customShortcuts === true) for (const row of rows(doc.shortcuts)) target(row.href)
+  if (doc.customShortcuts === true) for (const row of rows(doc.shortcuts)) if (row.hidden !== true) target(row.href)
   return paths
 }
 

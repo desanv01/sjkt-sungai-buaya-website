@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import type { Locale, PublicImage } from "../../lib/public/content";
 import { PortalIcon } from "./PortalIcon";
 import { SchoolImage } from "./SchoolImage";
@@ -10,7 +10,7 @@ export function PortalBanner({ image, locale }: { image: PublicImage; locale: Lo
   const title = useId();
   const [zoomed, setZoomed] = useState(false);
   const tamil = locale === "ta";
-  const enlarge = tamil ? "பள்ளிப் பதாகையை பெரிதாக்கு" : "Besarkan panji sekolah";
+  const enlarge = tamil ? "பள்ளிப் பதாகையை பெரிதாக்கு" : locale === "en" ? "Enlarge school banner" : "Besarkan panji sekolah";
 
   return (
     <>
@@ -26,8 +26,8 @@ export function PortalBanner({ image, locale }: { image: PublicImage; locale: Lo
         onClose={() => setZoomed(false)}>
         <div className="portal-home-banner-content">
           <header className="portal-home-banner-tools">
-            <h2 id={title}>{tamil ? "பள்ளிப் பதாகை" : "Panji sekolah"}</h2>
-            <button type="button" onClick={() => dialog.current?.close()}>{tamil ? "மூடு" : "Tutup"}</button>
+            <h2 id={title}>{tamil ? "பள்ளிப் பதாகை" : locale === "en" ? "School banner" : "Panji sekolah"}</h2>
+            <button type="button" onClick={() => dialog.current?.close()}>{tamil ? "மூடு" : locale === "en" ? "Close" : "Tutup"}</button>
           </header>
           <div className="portal-home-banner-image" data-zoomed={zoomed} tabIndex={zoomed ? 0 : undefined}
             role={zoomed ? "region" : undefined} aria-labelledby={zoomed ? title : undefined}>
@@ -35,7 +35,7 @@ export function PortalBanner({ image, locale }: { image: PublicImage; locale: Lo
           </div>
           <div className="portal-home-banner-tools">
             <button type="button" aria-pressed={zoomed} onClick={() => setZoomed(!zoomed)}>
-              {tamil ? "பெரிதாக்கு" : "Zum"}
+              {tamil ? "பெரிதாக்கு" : locale === "en" ? "Zoom" : "Zum"}
             </button>
           </div>
         </div>
@@ -45,20 +45,8 @@ export function PortalBanner({ image, locale }: { image: PublicImage; locale: Lo
 }
 
 export function PortalHomeDetails({ id, label, children }: { id: string; label: ReactNode; children: ReactNode }) {
-  const detail = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    function revealAnchor() {
-      if (window.location.hash !== "#" + id || !detail.current) return;
-      detail.current.open = true;
-      detail.current.scrollIntoView();
-    }
-    revealAnchor();
-    window.addEventListener("hashchange", revealAnchor);
-    return () => window.removeEventListener("hashchange", revealAnchor);
-  }, [id]);
-
   return (
-    <details className="portal-home-details" id={id} ref={detail}>
+    <details className="portal-home-details" id={id}>
       <summary>{label}</summary>
       <div className="portal-home-details-copy">{children}</div>
     </details>

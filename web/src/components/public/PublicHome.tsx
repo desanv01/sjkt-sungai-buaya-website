@@ -1,24 +1,29 @@
+import { groupHomeStories } from "../../domain/home-rotation";
+import { noticeDestinations } from "../../lib/public/archive-links";
 import { HomeEdition, type EditionView } from './HomeEdition';
+import { EditionNoticeRows } from "./EditionLinks";
 import type { AuthorBlock } from "../../cms/author-projection";
 import type { SiteLinksHome } from "../../lib/public/site-links";
 import { AuthoredSections } from "./AuthoredSections";
 import Link from "next/link";
 import type { ReactNode } from "react";
-import type { PublicNavigationItem, PublicShortcut } from "../../domain/public";
-import { defaultPublicNavigation, defaultPublicSiteLinks, formatActivityDate, labels, localize, localizedHref, type Locale, type Localized, type PublicNotice, type PublicSiteLinks } from "../../lib/public/content";
+import { homeLabels, portalHomeLinks, type Shortcut } from "../../lib/public/portal-links";
+import { defaultPublicSiteLinks, formatActivityDate, labels, localize, localizedHref, type Locale, type PublicNotice, type PublicSiteLinks } from "../../lib/public/content";
 import { readPublishedArchive, type ArchivePage } from "../../lib/public/published-archive";
 import { PortalBanner, PortalHomeAnchor, PortalHomeDetails } from "./PortalHomeControls";
 import { PortalIcon } from "./PortalIcon";
 import { PortalStories, type PortalStory } from "./PortalStories";
+import { SchoolBulletin } from "./SchoolSettings";
 import { PublicPage } from "./PublicPage";
 import { PublishedArchive } from "./PublishedArchive";
 import { SchoolImage } from "./SchoolImage";
 import { Words } from "./PublicChrome";
 import "./portal-home.css";
 
-export function NoticeRows({ notices, locale, seasonal = false }: { notices: PublicNotice[]; locale: Locale; seasonal?: boolean }) {
+export function NoticeRows({ notices, locale, seasonal = false, children }: { notices: PublicNotice[]; locale: Locale; seasonal?: boolean | "archive"; children?: ReactNode }) {
   return (
     <ul className="school-notices">
+      {children}
       {notices.map((notice) => (
         <li key={notice.id} id={notice.id}>
           <time dateTime={notice.date ?? String(notice.year)}>{notice.date ? formatActivityDate(notice.date, locale) : notice.year}</time>
@@ -29,67 +34,31 @@ export function NoticeRows({ notices, locale, seasonal = false }: { notices: Pub
       ))}
       {seasonal && (
         <li>
-          <small>{locale === "ta" ? "பண்டிகைக் காப்பகம்" : "Arkib perayaan"}</small>
-          <PortalHomeAnchor id="ucapan"><Words value={labels.deepavali} locale={locale} /></PortalHomeAnchor>
+          <small>{locale === "ta" ? "பண்டிகைக் காப்பகம்" : locale === "en" ? "Festival archive" : "Arkib perayaan"}</small>
+          {seasonal === "archive"
+            ? <Link href={localizedHref("/#ucapan", locale)}><Words value={labels.deepavali} locale={locale} /></Link>
+            : <PortalHomeAnchor id="ucapan"><Words value={labels.deepavali} locale={locale} /></PortalHomeAnchor>}
         </li>
       )}
     </ul>
   );
 }
 
-const homeLabels = {
-  information: { ms: "Maklumat Sekolah dan Takwim Persekolahan", ta: "பள்ளித் தகவலும் கல்வி நாட்காட்டியும்" },
-  calendar: { ms: "Takwim Persekolahan", ta: "கல்வி நாட்காட்டி" },
-  ecosystem: { ms: "Ekosistem Sekolah dan Amalan Terbaik", ta: "பள்ளிச் சூழலும் சிறந்த நடைமுறைகளும்" },
-  profile: { ms: "Profil Sekolah", ta: "பள்ளி விவரம்" },
-  panitia: { ms: "Panitia", ta: "பாடக் குழுக்கள்" },
-  association: { ms: "Persatuan Ibu Bapa dan Guru (PIBG)", ta: "பெற்றோர் ஆசிரியர் சங்கம் (PIBG)" },
-  pibg: { ms: "PIBG", ta: "பெற்றோர் ஆசிரியர் சங்கம்" },
-  directory: { ms: "Direktori", ta: "பள்ளித் தொடர்புகள்" },
-  allNotices: { ms: "Lihat Semua Pengumuman", ta: "அனைத்து அறிவிப்புகளையும் பார்க்க" },
-  activities: { ms: "Aktiviti Sekolah", ta: "பள்ளிச் செயல்பாடுகள்" },
-  news: { ms: "Berita Sekolah", ta: "பள்ளிச் செய்திகள்" },
-  archive: { ms: "Arkib sekolah", ta: "பள்ளிக் காப்பகம்" },
-} satisfies Record<string, Localized>;
-
-type HomeLink = { label: Localized; href?: string };
-type Shortcut = HomeLink & { icon: "school" | "calendar" | "book" | "people" | "photo" | "contact" | "file" };
-
-function navHref(items: PublicNavigationItem[], id: string): string | undefined {
-  for (const item of items) {
-    if (item.id === id) return item.href;
-    const child = navHref(item.children, id);
-    if (child) return child;
-  }
-}
-
-function HomeLinkText({ href, locale, children }: { href: string; locale: Locale; children: ReactNode }) {
+function HomeLinkText({ href, locale, children, newTab }: { href: string; locale: Locale; children: ReactNode; newTab?: boolean }) {
   if (href.startsWith("#")) return <PortalHomeAnchor id={href.slice(1)}>{children}</PortalHomeAnchor>;
-  return <Link href={localizedHref(href, locale)}>{children}</Link>;
+  return <Link href={localizedHref(href, locale)} target={newTab ? "_blank" : undefined}
+    rel={newTab ? "noopener noreferrer" : undefined}>{children}{newTab && " ↗"}</Link>;
 }
 
-function HomeShortcuts({ shortcuts, custom, replaceDefaults, locale, information }: {
-  shortcuts: Shortcut[]; custom: PublicShortcut[]; replaceDefaults?: boolean; locale: Locale; information: HomeLink[];
-}) {
-  const links: Shortcut[] = replaceDefaults
-    ? custom.map(item => ({ ...item, icon: shortcuts.find(({ href }) => href === item.href)?.icon ?? "file" }))
-    : [...shortcuts];
-  if (!replaceDefaults) {
-    const seen = new Set([...shortcuts, ...information].map(({ href }) => href));
-    for (const item of custom) {
-      if (seen.has(item.href)) continue;
-      links.push({ ...item, icon: "file" });
-      seen.add(item.href);
-    }
-  }
-  if (!links.some(({ href }) => href)) return null;
+function HomeShortcuts({ links, locale }: { links: Shortcut[]; locale: Locale }) {
+  if (!links.length) return null;
 
   return (
     <nav className="portal-home-panel portal-home-shortcuts" aria-label={localize(labels.services, locale).text}>
       <ul>
-        {links.flatMap(({ href, label, icon }, index) => href ? [(
+        {links.flatMap(({ href, label, icon, newTab }, index) => href ? [(
           <li key={href + ":" + index}>
-            <HomeLinkText href={href} locale={locale}>
+            <HomeLinkText href={href} locale={locale} newTab={newTab}>
               <PortalIcon name={icon} size={48} />
               <Words value={label} locale={locale} />
             </HomeLinkText>
@@ -102,12 +71,13 @@ function HomeShortcuts({ shortcuts, custom, replaceDefaults, locale, information
 
 type PublicHomeProps = {
   edition?: EditionView;
+  review?: boolean;
   data: SiteLinksHome;
   locale?: Locale;
   archive?: ArchivePage | null;
   featuredHref?: string | null;
   siteLinks?: PublicSiteLinks;
-  /** Published stories alternate between activities and news in display order. */
+  /** Released sources are assigned by permanent school path. */
   motto?: string;
   stories?: PortalStory[];
   authorBlocks?: AuthorBlock[];
@@ -115,59 +85,33 @@ type PublicHomeProps = {
 
 export async function PublicHome({
   data, locale = data.locale, archive: suppliedArchive, featuredHref = data.activity.href,
-  siteLinks = defaultPublicSiteLinks, motto, stories = [], authorBlocks, edition,
+  siteLinks = defaultPublicSiteLinks, motto, stories = [], authorBlocks, edition, review,
 }: PublicHomeProps) {
   const archive = suppliedArchive === undefined
     ? (await readPublishedArchive())?.pages.find(({ pathname }) => pathname === "/")
     : suppliedArchive;
-  const navigation = data.standardNavigation ?? data.navigation ?? defaultPublicNavigation;
-  const history = navHref(navigation, "history");
-  const environment = navHref(navigation, "environment");
-  const panitia = navHref(navigation, "panitia");
-  const pibg = navHref(navigation, "pibg");
-  const contact = navHref(navigation, "contact");
-  const calendar = siteLinks.calendar;
+  const { history, information, shortcuts } = portalHomeLinks(data, siteLinks, !!archive, featuredHref);
   const { activity } = data;
   const [lead] = activity.photos;
-  const featureGallery = featuredHref && lead ? "#galeri-sekolah" : undefined;
-  const gallery = siteLinks.activities ? "/galeri" : archive ? "#arkib-sekolah" : featureGallery;
   const seasonal = Boolean(data.seasonalGreeting.ms || data.seasonalGreeting.ta);
 
-  const information: HomeLink[] = [
-    { label: homeLabels.calendar, href: calendar },
-    { label: labels.history, href: history },
-    { label: homeLabels.ecosystem, href: environment },
-    { label: homeLabels.association, href: pibg },
-    { label: labels.archive, href: siteLinks.activities },
-  ];
-  const shortcuts: Shortcut[] = [
-    { label: homeLabels.profile, icon: "school", href: "#profil-sekolah" },
-    { label: labels.calendar, icon: "calendar", href: calendar },
-    { label: homeLabels.panitia, icon: "book", href: panitia },
-    { label: homeLabels.pibg, icon: "people", href: pibg },
-    { label: labels.gallery, icon: "photo", href: gallery },
-    { label: homeLabels.directory, icon: "contact", href: contact },
-  ];
-
-  const activityStories = stories.filter((_, index) => index % 2 === 0);
-  const newsStories = stories.filter((_, index) => index % 2 === 1);
+  const {gallery:activityStories,news:newsStories} = groupHomeStories(stories);
   if (!newsStories.length && featuredHref && lead) {
     const { text, lang } = localize(activity.title, locale);
     newsStories.push({ title: text, lang, href: featuredHref, date: activity.date, image: lead });
   }
 
-  return (
-    <PublicPage editionLang={edition?.lang} schoolName={data.schoolName} locale={locale} pathname="/" navigation={data.navigation} customNavigation={data.standardNavigation !== undefined} siteLinks={siteLinks} motto={motto}>
-      <div className="portal-home">
-        <h1 className="portal-home-visually-hidden" id="school-home-heading"><Words value={data.schoolName} locale={locale} /></h1>
-        <div className="portal-home-wrap">{edition ? <HomeEdition initial={edition} original={data.banner.src} /> : <PortalBanner image={data.banner} locale={locale} />}</div>
-
+  const sections = (
+    <>
+        <SchoolBulletin locale={locale} />
         <div className="portal-home-band">
           <div className="portal-home-wrap">
             <div className="portal-home-panels">
               <section className="portal-home-panel portal-home-notices" aria-labelledby="school-notice-heading">
                 <h2 id="school-notice-heading"><Words value={labels.notices} locale={locale} /></h2>
-                <NoticeRows notices={data.notices} locale={locale} seasonal={seasonal} />
+                <NoticeRows notices={noticeDestinations(data.notices, archive)} locale={locale} seasonal={seasonal}>
+                  {edition && <EditionNoticeRows locale={locale} />}
+                </NoticeRows>
                 {siteLinks.notices && (
                   <Link className="portal-home-all-notices" href={localizedHref(siteLinks.notices, locale)}>
                     <Words value={homeLabels.allNotices} locale={locale} />
@@ -189,14 +133,14 @@ export async function PublicHome({
                 </ul>
               </section>
             </div>
-            <HomeShortcuts shortcuts={shortcuts} custom={data.shortcuts} replaceDefaults={data.customShortcuts} locale={locale} information={information} />
+            <HomeShortcuts links={shortcuts} locale={locale} />
           </div>
         </div>
 
-        {(activityStories.length > 0 || newsStories.length > 0) && (
+        {(edition || activityStories.length > 0 || newsStories.length > 0) && (
           <div className="portal-home-wrap portal-home-stories" id="school-news-heading">
-            <PortalStories stories={activityStories} locale={locale} title={localize(homeLabels.activities, locale).text} />
-            <PortalStories stories={newsStories} locale={locale} title={localize(homeLabels.news, locale).text} />
+            <PortalStories category="gallery" stories={activityStories} locale={locale} title={localize(homeLabels.activities, locale).text} />
+            <PortalStories category="news" stories={newsStories} locale={locale} title={localize(homeLabels.news, locale).text} />
           </div>
         )}
 
@@ -228,6 +172,16 @@ export async function PublicHome({
           )}
         </div>
         {authorBlocks?.length ? <div className="portal-home-wrap"><AuthoredSections blocks={authorBlocks} locale={locale} /></div> : null}
+    </>
+  );
+  return (
+    <PublicPage reviewBoard={review ? edition?.board : undefined} frame={edition?.frame} editionLang={edition?.lang} schoolName={data.schoolName} locale={locale} pathname="/" navigation={data.navigation} customNavigation={data.standardNavigation !== undefined} siteLinks={siteLinks} motto={motto}>
+      <div className="portal-home">
+        <h1 className="portal-home-visually-hidden" id="school-home-heading"><Words value={data.schoolName} locale={locale} /></h1>
+        {edition ? <HomeEdition initial={edition} original={data.banner.src}>{sections}</HomeEdition> : <>
+          <div className="portal-home-wrap"><PortalBanner image={data.banner} locale={locale} /></div>
+          {sections}
+        </>}
       </div>
     </PublicPage>
   );

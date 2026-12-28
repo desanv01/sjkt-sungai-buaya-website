@@ -4,11 +4,14 @@ import { privateAuthHeaders, sameOriginPost } from '@/cms/google-auth-flow'
 import { revokeGoogleSession, staffCookieOptions, staffGoogleCookie } from '@/cms/google-session'
 import { REST_DELETE, REST_GET, REST_OPTIONS, REST_PATCH, REST_POST, REST_PUT } from '@payloadcms/next/routes'
 import { getPayload } from 'payload'
+import { localSessionWriter } from '@/cms/local-session-writes'
 import { STAFF } from '@/cms/access'
 import { canRegisterFirstUserLocally } from '@/cms-settings'
 import { canServeSchoolCms } from '../../school-schema'
 
 export const dynamic = 'force-dynamic'
+
+const writeSession = localSessionWriter()
 
 function withCms(factory: typeof REST_GET) {
   return async (request: Request, context: { params: Promise<{ slug: string[] }> }) => {
@@ -48,7 +51,10 @@ function withCms(factory: typeof REST_GET) {
       const payload = await getPayload({ config })
       return requestStaffRecovery(payload, request)
     }
-    const response = await factory(config)(request, context)
+    const handle = () => factory(config)(request, context)
+    const response = !googleMode && staffPath && request.method === 'POST' && slug.length === 2
+      ? await writeSession(endpoint, handle)
+      : await handle()
     response.headers.set('Cache-Control', 'private, no-store')
     return response
   }

@@ -1,0 +1,89 @@
+.editor,.comparison {
+  display:grid; gap:9px; min-width:0; grid-template-columns:minmax(0,1fr);
+  color:#123045; font-size:15px; line-height:1.5; overflow-wrap:anywhere;
+}
+.editor h3 { font-size:22px; letter-spacing:-.025em; margin:0; }
+.editor small { font-size:14px; color:#455d70; }
+.editor :is(.title,details),.comparison { border-top:1px solid #d4e0e5; padding-top:10px; margin-top:5px; }
+.editor .title,.editor .saved { display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:6px; }
+.editor .title button,.editor .saved button,.editor .action {
+  min-height:40px; color:#00675f; padding:5px 2px; text-align:start; font-weight:750; font-size:15px;
+}
+.editor button:disabled { color:#576877; }
+.editor button:focus-visible,.editor summary:focus-visible { outline:3px solid #995012; outline-offset:2px; }
+.editor .presets {
+  display:grid;
+  /* Let the grid fit the available width without containing the entire form.
+     In a fieldset, size containment can collapse siblings after a live alert changes. */
+  grid-template-columns:repeat(auto-fit,minmax(min(100%,max(103px,calc((100% - 16px) / 3))),1fr));
+  gap:8px;
+}
+@media(max-width:480px) {
+  .editor .presets { grid-template-columns:repeat(auto-fit,minmax(min(100%,max(124px,calc((100% - 8px) / 2))),1fr)); }
+}
+.editor .presets button {
+  display:flex; flex-direction:column; justify-content:flex-start; align-items:stretch;
+  padding:6px; border:1px solid #bdceda; font-size:14px; line-height:1.45;
+  font-weight:650; white-space:normal; text-wrap:balance; color:#163448;
+  overflow-wrap:anywhere; word-break:normal;
+}
+.editor .presets button[data-shade][aria-pressed] {font-size:14px;padding-inline:4px}
+.editor .presets button[aria-pressed=true] {
+  border-color:#00675f; box-shadow:inset 0 0 0 1px #00675f; background:#e9f7f4; color:#004942;
+}
+.editor .presets button[aria-pressed=true] i { position:relative; }
+.editor .presets button[aria-pressed=true] i::after {
+  content:""; position:absolute; right:5px; top:5px; width:18px; height:18px;
+  border-radius:50%; background:white url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 18 18'%3E%3Cpath d='M4 9l3 3 7-7' fill='none' stroke='%23005d51' stroke-width='2'/%3E%3C/svg%3E") center/contain;
+}
+.editor .presets button:hover,.editor .saved button:hover,.editor .action:not(:disabled):hover { background:#e9f7f4; }
+.editor i,.comparison i { display:block; height:28px; border-radius:4px; box-shadow:inset 0 0 0 1px #0001; }
+.editor .row { display:grid; align-items:center; grid-template-columns:42px minmax(0,1fr) 96px; gap:9px; }
+.editor .row label,.editor details label { font-size:15px; font-weight:650; color:#123045; }
+.editor .row input[type=color] { padding:1px; width:42px; height:42px; cursor:pointer; border-radius:7px; }
+.editor .row input[type=color]::-webkit-color-swatch-wrapper { padding:0; }
+.editor .row input[type=color]::-webkit-color-swatch { border:0; border-radius:5px; }
+.editor .row input[type=text] { font:15px/1.4 Consolas,monospace; padding:6px; text-align:center; }
+.editor .pass { color:#005d51; font-weight:700; }
+.editor .warning { display:grid; gap:6px; background:#fff2e6; color:#803105; padding:10px; border-radius:6px; }
+.editor .warning button { background:white; border:1px solid; min-height:42px; }
+.editor details summary { cursor:pointer; font-size:16px; font-weight:750; padding:7px 0; }
+.editor details label { margin:8px 0; }
+/* A wrapped current value keeps Tamil readable on narrow panels. The select
+   remains the actual keyboard, pointer and screen reader control. */
+.editor label.layout { display:grid; grid-template-columns:minmax(0,1fr); gap:4px; margin-block:12px; }
+.editor .layout > :is(span,select) { grid-area:2 / 1; min-height:44px; min-width:0; }
+.editor .layout > span {
+  display:flex; gap:8px; justify-content:space-between; align-items:center; font-weight:550;
+  border:1px solid #aebfce; border-radius:8px; padding:7px 12px; background:white;
+}
+.editor .layout > span::after {
+  content:""; flex:none; height:7px; width:7px; margin-block-end:4px;
+  border:solid currentColor; border-width:0 2px 2px 0; transform:rotate(45deg);
+}
+.editor label.layout select { opacity:0; width:100%; height:100%; font-size:16px; padding-inline:6px; }
+.editor .layout:has(select:focus-visible) > span { outline:3px solid #1562b7; outline-offset:2px; }
+.editor .layout:hover > span { border-color:#00675f; }
+@media(forced-colors:active) {
+  .editor .layout > span { display:none; }
+  .editor label.layout select { opacity:1; }
+}
+.editor .sample {
+  display:grid; grid-template-columns:minmax(0,1fr); min-width:0; margin-block:8px; padding:12px;
+  border:1px solid #bacbd4; border-radius:var(--scheme-radius); overflow-wrap:anywhere;
+  font-family:var(--scheme-body); font-size:var(--scheme-size); font-synthesis:none;
+  font-weight:var(--scheme-weight); line-height:var(--scheme-leading); letter-spacing:var(--scheme-tracking);
+}
+.editor .sample strong {
+  font-family:var(--scheme-heading); font-weight:var(--scheme-heading-weight);
+  font-size:calc(1.333em * var(--scheme-scale)); line-height:1.4; margin-bottom:.35em;
+}
+.editor .sample :lang(ta) { letter-spacing:normal; line-height:max(1.6,var(--scheme-leading)); }
+.editor .action,.editor .saved button,.editor .title button { white-space:normal; height:auto; overflow-wrap:anywhere; }
+.editor details summary { min-height:44px; }
+.editor details,.editor .row { min-width:0; }
+.editor .saved button { text-align:left; line-height:1.5; max-width:100%; }
+.editor .saved i { flex:none; width:28px; }
+.editor .action { border:1px solid #bdceda; padding:8px; width:100%; }
+.comparison { grid-template-columns:minmax(0,1fr) 60px; }
+.comparison p { grid-column:1/-1; margin:0; }

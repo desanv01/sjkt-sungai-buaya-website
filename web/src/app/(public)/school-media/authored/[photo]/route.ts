@@ -1,3 +1,4 @@
+import { replacements, type PageDesign } from '@/domain/page-design'
 import { createLocalReq, getPayload, type Payload } from 'payload'
 import { CONTENT, MEDIA, relationshipId } from '@/cms/access'
 import { authorizePhotoAfterScheduling, hasSectionPhoto } from '@/cms/author-photo'
@@ -19,7 +20,7 @@ async function releasedRecordUses(
     select: {
       pathname: true, kind: true, title: true, date: true, event: true,
       sections: { text: true, photos: true }, home: { banner: true, activity: { photos: true } },
-      archiveSourceId: true, archiveSource: true, archiveEdits: true,
+      pageDesign:true, archiveSourceId: true, archiveSource: true, archiveEdits: true,
     },
   })
   const pathname = record?.pathname
@@ -30,6 +31,7 @@ async function releasedRecordUses(
       (record.archiveSourceId && !projectReleasedArchive(record, pathname))) return false
 
   return Boolean(hasSectionPhoto(record, id) ||
+    (record.archiveSourceId && replacements(record.pageDesign as PageDesign|undefined).includes(id)) ||
     (pathname === '/' && projected.kind === 'home' && homeMediaIds(record).includes(id)))
 }
 
