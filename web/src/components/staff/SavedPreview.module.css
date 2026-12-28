@@ -1,0 +1,77 @@
+.saved .options :global(.staff-preview-heading) {
+  padding:16px clamp(12px,2vw,32px) 0;
+}
+.saved :global(.staff-preview) {padding-top:0}
+.saved .toolbar {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:4px;
+  padding:6px 8px;
+  background:white;
+  border-bottom:1px solid var(--sw-line);
+}
+.toolbar>div {display:flex;background:var(--sw-bg);border-radius:8px}
+.saved .toolbar :is(a,button,select),.saved .options :global(.staff-preview-heading)>button,.saved .exit {
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  min-width:44px;
+  min-height:44px;
+  padding:0;
+  border:0;
+  border-radius:8px;
+  background:transparent;
+  color:var(--sw-ink);
+  font:inherit;
+  font-weight:750;
+}
+.saved .toolbar select {
+  border:1px solid var(--sw-line);
+  font-size:16px;
+  padding:0 6px;
+  min-width:58px;
+}
+.saved .toolbar :is(a,button):hover,.saved .toolbar button[aria-expanded=true] {background:var(--sw-tint)}
+.saved .toolbar button[aria-pressed=true],.saved .options :global(.staff-preview-heading)>button,.saved .exit {
+  padding-inline:10px;
+  background:var(--sw-accent);
+  color:white;
+}
+.saved .toolbar button[aria-pressed=true] {padding:0}
+.saved .toolbar :focus-visible {outline-offset:-3px}
+.saved .toolbar [aria-pressed=true]:focus-visible {outline-color:white}
+
+@media(max-width:699px) {
+  .saved:global(.staff-workspace) {
+    position:fixed;
+    inset:0;
+    min-height:0;
+    margin:0;
+    display:flex;
+    flex-direction:column;
+  }
+  .saved .options {max-height:55dvh;overflow:auto;overscroll-behavior:contain}
+  .saved .options :global(.staff-preview-heading) {padding:10px 12px}
+  .saved .options h2 {font-size:17px}
+  .saved :global(.staff-preview) {flex:1;min-height:0;padding:0}
+  /* The shared staff canvas also sets a 70dvh height. Keep this override
+     independent of the order Next loads CSS during client navigation. */
+  .saved:global(.staff-workspace) :global(.staff-preview) :global(.staff-canvas) {height:100%;border-radius:0}
+}
+.saved[data-focus=true] .toolbar {display:none}
+.saved[data-focus=true] :global(.staff-preview) {
+  position:fixed;
+  inset:0;
+  padding:0;
+}
+.saved[data-focus=true] :global(.staff-canvas) {height:100%;border-radius:0}
+.saved .exit {
+  position:absolute;
+  z-index:2;
+  left:max(12px,env(safe-area-inset-left));
+  bottom:max(12px,env(safe-area-inset-bottom));
+  gap:8px;
+  border:1px solid white;
+  box-shadow:0 2px 10px #132a4633;
+}

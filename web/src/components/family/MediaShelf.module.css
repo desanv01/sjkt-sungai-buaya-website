@@ -1,0 +1,55 @@
+.tray {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 8px;
+  padding: 12px;
+  color: var(--ink, #1b2b42);
+  background: var(--pale, #e9f1ff);
+  border: 1px solid #bdd5fa;
+  border-radius: 12px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+.tray button, .actions button {
+  white-space: normal;
+  line-height: 1.55;
+  min-height: 44px;
+}
+.files {
+  list-style: none;
+  margin: 0;
+  padding: 4px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 4px;
+  overflow: auto;
+  min-width: 0;
+  max-height: max(90px, 40dvh);
+}
+.tray .files { max-height: clamp(90px, 21dvh, 178px); }
+.files li {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  background: white;
+  border-radius: 8px;
+  padding: 6px;
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.files .thumb { width: 48px; height: 48px; }
+.files small { display: block; }
+.files li button { width: 44px; min-height: 44px; }
+.pending { color: #8a3f07; font-weight: 700; }
+@container (max-width: 455px) {
+  .tray { padding: 8px; }
+  .tray .actions button { flex-grow: 1; }
+}

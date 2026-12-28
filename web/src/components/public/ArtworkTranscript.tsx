@@ -10,6 +10,7 @@ export type ArtworkTranscriptData = {
 };
 
 const transcriptLabels = {
+  en: { summary: "Text in the image", partial: "Excerpt from the image." },
   ms: {
     summary: "Teks dalam imej",
     partial: "Petikan daripada imej.",
@@ -25,7 +26,7 @@ export function ArtworkTranscript({
   locale,
 }: {
   transcript?: ArtworkTranscriptData | null;
-  locale: "ms" | "ta";
+  locale: "ms" | "ta" | "en";
 }) {
   if (!transcript?.passages.length) return null;
 

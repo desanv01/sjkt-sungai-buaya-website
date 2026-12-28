@@ -1,0 +1,43 @@
+name: vasu-school-v3
+services:
+  postgres:
+    image: postgres:17.12-bookworm@sha256:1eff563f6c868b9b433566e9f3cf6e5c79fbd3b95bf70ec7277d376cdbfc50d7
+    environment:
+      POSTGRES_USER: school_admin
+      POSTGRES_DB: school_v3
+      POSTGRES_PASSWORD: ${SCHOOL_V3_PG_PASSWORD:?Missing private credentials}
+    ports:
+      - "127.0.0.1:${SCHOOL_V3_PG_PORT:-35466}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "school_admin", "-d", "school_v3"]
+      interval: 3s
+      timeout: 3s
+      retries: 25
+    restart: "on-failure:5"
+  objects:
+    image: chrislusf/seaweedfs:4.57@sha256:ac75168c58bd25cb9a01ae7e41647373c53a20894ed5696f3aa2d17f12a29e6f
+    command: ["mini", "-dir=/data", "-admin.allowInsecureBind=false", "-webdav.allowInsecureBind=false"]
+    environment:
+      AWS_ACCESS_KEY_ID: ${SCHOOL_V3_S3_ID:?Missing private credentials}
+      AWS_SECRET_ACCESS_KEY: ${SCHOOL_V3_S3_KEY:?Missing private credentials}
+      S3_BUCKET: school-v3-private
+    ports:
+      - "127.0.0.1:${SCHOOL_V3_S3_PORT:-38366}:8333"
+    volumes:
+      - object_data:/data
+    healthcheck:
+      test: ['CMD', 'curl', '-fsS', '--max-time', '3', '-o', '/dev/null', 'http://127.0.0.1:8333/status']
+      interval: 3s
+      timeout: 4s
+      retries: 25
+    restart: "on-failure:5"
+volumes:
+  postgres_data:
+  object_data:
+networks:
+  default:
+    ipam:
+      config:
+        - subnet: ${SCHOOL_V3_SUBNET:-10.252.226.0/28}

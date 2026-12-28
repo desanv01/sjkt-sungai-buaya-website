@@ -1,0 +1,7 @@
+.staff-session-check { display: none; }
+html[data-staff-check] body > :not(.staff-session-check) { display: none !important; }
+html[data-staff-check] .staff-session-check {
+  display: block;
+  margin: 2rem;
+  font: 1rem/1.6 system-ui, sans-serif;
+}

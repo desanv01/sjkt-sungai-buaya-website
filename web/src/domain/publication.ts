@@ -37,8 +37,9 @@ export function canPerformEditorialAction(
 
   switch (action) {
     case "create-draft":
-    case "upload-private":
       return target?.kind === "navigation" ? owner : owner || staff.mayCreateDrafts;
+    case "upload-private":
+      return owner || (target ? assigned : staff.assignedRecordIds.size > 0);
     case "edit-draft":
     case "preview-draft":
     case "request-review":

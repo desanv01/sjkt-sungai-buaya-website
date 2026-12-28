@@ -14,6 +14,7 @@ export type ArchivePlacement = {
   image: ArchiveImage | null;
   alt?: string;
   caption?: string;
+  crop?: { x: number; y: number };
 };
 export type ArchiveGallery = ArchiveItemBase & { kind: "gallery"; slides: ArchivePlacement[] };
 export type ArchiveWidget = ArchiveItemBase & { kind: "marquee" | "countdown"; text: string; at?: string; sourceTime?: string };

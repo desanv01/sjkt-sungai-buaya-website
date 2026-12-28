@@ -1,13 +1,15 @@
-import type { EventTiming, Locale } from "../../domain/content";
+import type { Locale } from "../../domain/public";
+import type { EventTiming } from "../../domain/content";
 import { schoolCalendarDay, schoolCalendarZone, shiftCalendarDay, type PublicEvent } from "../../domain/event";
 
 const wording = {
+  en: { historicYear: "Year", unknown: "Date to be confirmed", venue: "Venue", timeZone: "Malaysia time (MYT)" },
   ms: { historicYear: "Tahun", unknown: "Tarikh belum diketahui", venue: "Tempat", timeZone: "Waktu Malaysia (MYT)" },
   ta: { historicYear: "ஆண்டு", unknown: "தேதி இன்னும் தெரியவில்லை", venue: "இடம்", timeZone: "மலேசிய நேரம் (MYT)" },
 } as const;
 
 function Day({ day, locale }: { day: string; locale: Locale }) {
-  const display = new Intl.DateTimeFormat(locale === "ta" ? "ta-MY" : "ms-MY", {
+  const display = new Intl.DateTimeFormat(locale + "-MY", {
     dateStyle: "long",
     timeZone: "UTC",
   }).format(new Date(day + "T00:00:00Z"));
@@ -15,7 +17,7 @@ function Day({ day, locale }: { day: string; locale: Locale }) {
 }
 
 function clock(value: string, locale: Locale, date: boolean) {
-  return new Intl.DateTimeFormat(locale === "ta" ? "ta-MY" : "ms-MY", {
+  return new Intl.DateTimeFormat(locale + "-MY", {
     timeZone: schoolCalendarZone,
     ...(date ? { dateStyle: "long" } : {}),
     timeStyle: "short",

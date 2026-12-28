@@ -1,0 +1,492 @@
+/* Staff chrome stays independent of visitor and draft palettes. */
+:is(.family-studio,.studio,.staff-workspace) {
+  --sw-rail:225px;
+  --sw-ink:#142c42;
+  --sw-accent:#0b6666;
+  --sw-tint:#e2f2ef;
+  --sw-muted:#506579;
+  --sw-line:#dce2e9;
+  --sw-bg:#f3f5f8;
+  --sw-gap:16px;
+}
+:is(.family-studio,.studio,.staff-workspace):has(.sw-rail[data-compact=true]) {
+  --sw-gap:8px;
+}
+:is(.family-studio,.studio,.staff-workspace) .sw-rail {
+  box-sizing:border-box;
+  display:flex;
+  flex-direction:column;
+  align-items:stretch;
+  gap:var(--sw-gap);
+  position:fixed;
+  inset:0 auto 0 0;
+  z-index:10;
+  width:var(--sw-rail);
+  overflow:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#6b899d #102c43;
+  padding:0 16px max(12px,env(safe-area-inset-bottom));
+  background:#102c43;
+  color:#fff;
+  font-size:15px;
+  line-height:1.5;
+  text-align:left;
+  overflow-wrap:anywhere;
+  white-space:normal;
+}
+.sw-brand {
+  display:flex;
+  align-items:center;
+  gap:11px;
+  font-weight:800;
+  border-bottom:1px solid #ffffff29;
+  padding-block:14px;
+}
+.sw-brand img {
+  flex:none;
+  border-radius:7px;
+  padding:4px;
+  background:white;
+  object-fit:contain;
+}
+.sw-rail .sw-brand small {
+  display:block;
+  color:#c3d5e0;
+  font-size:14px;
+  font-weight:550;
+}
+:is(.family-studio,.studio,.staff-workspace) .sw-rail .sw-links {
+  display:grid;
+  gap:2px;
+  padding:0;
+  margin:0;
+  background:none;
+  justify-content:stretch;
+}
+.sw-group {
+  color:#afcbd9;
+  font-size:13px;
+  text-transform:uppercase;
+  letter-spacing:.09em;
+  font-weight:760;
+  padding:var(--sw-gap) 10px 6px;
+}
+.sw-group:lang(ta) {letter-spacing:normal}
+.sw-rail .sw-links :is(button,a).sw-item {
+  display:flex;
+  align-items:center;
+  justify-content:flex-start;
+  gap:11px;
+  width:100%;
+  min-width:0;
+  min-height:44px;
+  padding:calc(var(--sw-gap) * .75) 10px;
+  text-decoration:none;
+  text-align:left;
+  font:inherit;
+  font-weight:620;
+  border-radius:6px;
+  color:#e5eef6;
+  background:none;
+  white-space:normal;
+}
+.sw-item svg {flex:none}
+.sw-rail .sw-links .sw-item[aria-current=page] {
+  color:white;
+  background:#264960;
+  font-weight:800;
+  box-shadow:inset 3px 0 #86ded2;
+}
+.sw-rail .sw-links .sw-item:hover:not(:disabled) {color:white;background:#34566c;text-decoration:none}
+.sw-rail .sw-links .sw-item.sw-create {
+  justify-content:center;
+  padding:10px;
+  margin-bottom:8px;
+  color:#0a4145;
+  background:#c8ede6;
+  font-weight:780;
+}
+.sw-rail .sw-links .sw-item.sw-create:hover:not(:disabled) {background:#a4e4da;color:#073c3c}
+:is(.family-studio,.studio,.staff-workspace) .sw-rail .sw-density {
+  background:none;
+  border:0;
+  border-radius:0;
+  text-align:left;
+  justify-content:flex-start;
+  display:flex;
+  align-items:center;
+  min-height:48px;
+  gap:9px;
+  margin-top:auto;
+  border-top:1px solid #ffffff30;
+  padding:10px 6px 0;
+  cursor:pointer;
+  font-size:14px;
+  font-weight:640;
+  color:#d5e5ee;
+}
+.sw-rail .sw-density::before {content:"";display:block;box-sizing:border-box;width:30px;height:18px;border-radius:20px;border:3px solid #678196;background:#fff;box-shadow:inset -12px 0 #678196;flex:none}
+.sw-rail .sw-density[aria-checked=true]::before {background:#102c43;border-color:#8de6d8;box-shadow:inset 12px 0 #8de6d8}
+.sw-rail .sw-density:hover:not(:disabled) {color:white;background:#264960}
+.sw-rail :is(a,button,input):focus-visible {outline:3px solid #f7cd6a;outline-offset:1px}
+:is(.family-studio,.studio,.staff-workspace) .sw-drawer {
+  position:fixed;
+  inset:0 auto 0 0;
+  margin:0;
+  padding:0;
+  width:min(314px,92vw);
+  max-width:100%;
+  height:100dvh;
+  max-height:none;
+  border:0;
+  border-radius:0;
+  background:#102c43;
+  color:white;
+  overflow:hidden;
+}
+:is(.family-studio,.studio,.staff-workspace) .sw-drawer::backdrop {background:#0c253d86}
+:is(.family-studio,.studio,.staff-workspace) .sw-drawer .sw-rail {position:static;width:100%;height:100%}
+:is(.family-studio,.studio,.staff-workspace) :is(.sw-open,.sw-dismiss) {
+  display:inline-flex;
+  flex:none;
+  align-items:center;
+  justify-content:center;
+  width:44px;
+  height:44px;
+  padding:0;
+  border:0;
+  border-radius:7px;
+  background:#102c43;
+  color:white;
+  cursor:pointer;
+}
+:is(.family-studio,.studio,.staff-workspace) :is(.sw-open,.sw-dismiss):hover:not(:disabled) {background:#264960}
+
+@media(min-width:1180px) {
+  .family-studio[data-full=false],.studio.st-edit,.staff-workspace:has(.staff-header>.sw-rail) {
+    padding-left:var(--sw-rail);
+  }
+}
+@media(max-width:1179px) {
+  :is(.fs-header,.staff-header,.st-bar)>.sw-rail {display:none}
+}
+
+/* Shared readable scale. Scope to the editor, leaving the public iframe intact. */
+.family-studio[data-full],.studio[class],.staff-workspace:has(.staff-header) {
+  --blue:var(--sw-accent);
+  --staff-accent:var(--sw-accent);
+  --pale:var(--sw-tint);
+  --ink:var(--sw-ink);
+  --muted:var(--sw-muted);
+  --rule:var(--sw-line);
+  --line:var(--sw-line);
+  color:var(--sw-ink);
+  font-size:15px;
+  line-height:1.52;
+  background:var(--sw-bg);
+}
+.family-studio[data-full] :is(button,input:not([type=checkbox]),select,textarea),
+.studio[class] :is(button,input:not([type=checkbox]),select,textarea),
+.staff-workspace .staff-header :is(a,button,select,label),
+.staff-dashboard .dashboard-layout :is(a,button,input),
+.staff-workspace .author-main :is(a,button,label),
+.staff-workspace .sl-workspace .link-editor :is(button,select,label) {
+  font-size:15px;
+  line-height:1.5;
+}
+:is(.family-studio,.studio,.staff-workspace)[lang=ta] :is(button,a,label,input,textarea,select) {
+  line-height:1.65;
+  letter-spacing:normal;
+}
+.family-studio[data-full] :is(small,.fs-muted,.fs-status,.fs-scroll label),
+.studio[class] :is(.st-name span,.st-scroll small,.st-footer label),
+.staff-dashboard .dashboard-records :is(.dashboard-status,.dashboard-kind,.dashboard-match) {
+  font-size:14px;
+  line-height:1.55;
+}
+.family-studio .fs-panel :is(h2,.fs-panel-header h2),.family-studio .fs-school h1,
+.studio .st-bar .st-name strong,.staff-workspace .staff-header h1 {
+  font-size:20px;
+  font-weight:800;
+  line-height:1.35;
+}
+:is(.family-studio,.studio,.staff-workspace) :is(button,a,input,textarea,select,summary):focus-visible {
+  outline:3px solid #1562b7;
+  outline-offset:2px;
+}
+:is(.family-studio,.studio,.staff-workspace) .sw-rail :focus-visible {outline-color:#f4d77a}
+:is(.family-studio,.studio) :is(.fs-primary,.fs-blue,.st-primary):hover:not(:disabled) {background:#085051}
+:is(.family-studio,.studio) :is(.fs-panel,.fs-toolbar,.st-panel) button[aria-pressed=true] {
+  background:var(--sw-tint);
+  color:#075956;
+}
+
+/* Homepage editor */
+.family-studio .fs-header,.studio .st-bar {
+  min-height:72px;
+  gap:8px;
+  padding:calc(var(--sw-gap) * .6) 20px;
+  background:white;
+}
+.family-studio .fs-header {justify-content:space-between}
+.family-studio .fs-header .fs-school {flex:1}
+.family-studio .fs-school small {font-size:14px;color:var(--sw-muted)}
+.family-studio .fs-save {margin:0}
+.family-studio .fs-save button:first-child {font-size:15px;color:var(--sw-accent)}
+.family-studio .fs-account span {background:#d8eee9;color:#0b4351}
+.family-studio .fs-account b {font-size:14px}
+.family-studio .fs-header-actions {gap:6px}
+.family-studio .fs-header-actions button {min-height:44px}
+.family-studio .fs-toolbar {
+  padding:calc(var(--sw-gap) * .5) 20px;
+  gap:8px;
+  background:#fafbfd;
+  font-size:15px;
+}
+.family-studio .fs-devices {
+  position:static;
+  transform:none;
+  gap:2px;
+  border:1px solid #d6dee6;
+  background:white;
+  border-radius:8px;
+  padding:2px;
+}
+.family-studio .fs-devices button:last-child {font-size:14px}
+.family-studio .fs-language {font-size:14px;font-weight:650}
+.family-studio .fs-language select {font-size:15px}
+.family-studio .fs-workspace {background:var(--sw-bg)}
+.family-studio .fs-canvas {padding:calc(var(--sw-gap) + 6px)}
+.family-studio .fs-panel {width:clamp(360px,26vw,420px);min-width:0}
+.family-studio[data-tools=false] .fs-workspace .fs-panel {display:none}
+.family-studio .fs-panel-header {min-height:56px;padding:6px var(--sw-gap)}
+.family-studio .fs-panel .fs-scroll {gap:calc(var(--sw-gap) * .8);padding:var(--sw-gap) 18px 36px}
+.family-studio .fs-scroll .fs-tabs button {white-space:normal;overflow-wrap:anywhere;min-width:0}
+.family-studio .fs-scroll .fs-quick button {font-size:14px;background:#eff6f6;color:#0b575c}
+.family-studio .fs-scroll .fs-jumps button {font-size:15px}
+.family-studio .fs-scroll .fs-action {color:#0b6060;border-color:#c7dcda}
+.family-studio .fs-scroll .fs-action.fs-blue {color:white}
+.family-studio .sw-summary {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  border-block:1px solid var(--sw-line);
+  padding-block:5px;
+}
+.family-studio .sw-summary button {
+  flex-direction:column-reverse;
+  justify-content:flex-end;
+  color:var(--sw-muted);
+  font-size:14px;
+  font-weight:630;
+  gap:1px;
+  padding:5px;
+}
+.family-studio .sw-summary b {font-size:20px;color:var(--sw-ink)}
+.sw-recent summary {color:var(--sw-accent);cursor:pointer;font-weight:740}
+.family-studio .sw-recent button {text-align:left;justify-content:flex-start;width:100%}
+
+/* Records filters share the content area. The rail remains the only site navigation. */
+.staff-workspace:has(.staff-header) {font-family:"Staff Manrope","Staff Tamil",sans-serif}
+.staff-workspace .staff-header:has(.sw-rail) {
+  border-top:0;
+  min-height:76px;
+  padding:calc(var(--sw-gap) * .75) 24px;
+  gap:8px 16px;
+}
+.staff-workspace .staff-header>div:not(.sw-rail) {margin-right:auto;min-width:0}
+.staff-workspace .staff-header>nav a,.staff-workspace .staff-header>div:not(.sw-rail)>a {color:var(--sw-accent)}
+.staff-dashboard .dashboard-layout {grid-template-columns:minmax(0,1fr);grid-template-rows:auto 1fr}
+.staff-dashboard .dashboard-main {padding:var(--sw-gap) 24px}
+.staff-dashboard .dashboard-sidebar {background:#fff;border-bottom:1px solid var(--sw-line);padding:6px 24px}
+.staff-dashboard .dashboard-sidebar :is(a,.dashboard-toggle) {
+  color:var(--sw-ink);
+  border-radius:6px;
+  min-height:44px;
+  padding:7px 10px;
+  gap:6px;
+}
+.staff-dashboard .dashboard-sidebar a:is(:hover,[aria-current=page]) {color:#095555;background:var(--sw-tint)}
+.staff-dashboard .dashboard-sidebar :is(button,a):focus-visible {outline-color:#1562b7}
+.staff-dashboard .dashboard-row-actions a {color:var(--sw-accent)}
+.staff-dashboard .dashboard-records li {padding-block:var(--sw-gap)}
+.staff-workspace .author-main,.staff-workspace .sl-workspace .staff-main {padding-block:var(--sw-gap)}
+@media(min-width:961px) {
+  .staff-dashboard .dashboard-sidebar nav {display:flex;flex-wrap:wrap;gap:3px}
+}
+@media(min-width:1180px) and (max-width:1330px) {
+  .staff-workspace .author-main {grid-template-columns:minmax(12rem,.63fr) minmax(0,1.6fr)}
+  .staff-workspace .author-main .author-preview {grid-column:2;position:static}
+}
+
+.studio .st-bar .st-state {color:#11615f}
+.studio .st-bar .st-family {color:#0c5656;background:var(--sw-tint)}
+.studio .st-panel nav button[aria-pressed=true] {background:var(--sw-tint)}
+.studio .st-panel nav button[aria-pressed=true]::after {background:var(--sw-accent)}
+.studio .st-panel .st-scroll {padding-block:calc(var(--sw-gap) * .25)}
+.studio .st-panel .st-side-title {font-size:18px}
+.studio .st-panel .st-footer label {font-size:14px}
+.studio .st-panel .st-scroll .st-inspector {gap:calc(var(--sw-gap) * .7)}
+.studio .st-panel .st-list small {font-size:14px}
+@media(min-width:1180px) and (max-width:1420px) {
+  .studio .st-bar {flex-wrap:wrap;gap:4px;padding:6px 10px}
+  .studio .st-bar .st-name {min-width:120px}
+  .studio .st-bar .st-family {max-width:104px;white-space:normal;padding:6px}
+  .studio .st-bar .st-primary {max-width:175px;padding-inline:10px}
+  .studio .st-bar .st-avatar {margin:0}
+  .studio .st-bar .st-cluster {gap:1px}
+  .studio .st-bar .st-tool {width:36px}
+  .family-studio .fs-header {gap:4px;padding:8px 14px}
+  .family-studio .fs-account b {display:none}
+}
+@media(max-width:1179px) {
+  .family-studio .fs-header,.studio .st-bar {gap:6px;min-height:62px;padding:6px 10px}
+  .family-studio .fs-toolbar {padding:5px 12px}
+  .family-studio .fs-account b {display:none}
+  .family-studio .fs-canvas {padding:12px}
+}
+@media(min-width:800px) and (max-width:959px) {
+  .family-studio .fs-workspace .fs-panel {position:static;width:350px;box-shadow:none}
+  .family-studio .fs-workspace:is([data-work="albums"],[data-work="library"]) .fs-panel {width:50%}
+}
+@media(max-width:960px) {
+  .staff-dashboard .dashboard-main {padding:10px}
+  .staff-dashboard .dashboard-sidebar {padding:4px 12px}
+  .staff-dashboard .dashboard-sidebar .dashboard-toggle {background:white}
+  .studio.st-edit .st-bar .sw-open {grid-row:1;grid-column:1}
+  .studio.st-edit .st-bar .st-brand {display:none}
+  .studio.st-edit .st-bar .st-name strong {font-size:16px}
+  .studio.st-edit .st-bar .st-state {font-size:14px}
+  .studio.st-edit .st-bar>.st-primary {font-size:15px}
+  .studio.st-edit .st-bar .st-history .st-tool {width:40px}
+  .studio .st-bar>.st-tool {width:40px}
+}
+/* On phones the canvas remains mounted but the property sheet owns the
+   entire workspace while editing. No scaled strip behind a floating tray. */
+@media(max-width:800px) {
+  .family-studio .fs-header {
+    display:grid;
+    grid-template-columns:44px minmax(0,1fr) 44px 44px;
+    gap:2px 4px;
+    padding:4px 8px;
+  }
+  .family-studio .fs-header .fs-header-actions {display:contents}
+  .family-studio .fs-header .fs-save {display:flex;grid-area:2/1/3/3;gap:0;order:initial}
+  .family-studio .fs-header .fs-save button:first-child {flex:1}
+  .family-studio .fs-header .fs-save button:first-child svg {display:none}
+  .family-studio[data-full=true] .fs-header .fs-school {grid-column:1/3}
+  .family-studio[data-full=true] .fs-header .fs-preview {grid-column:2/4;justify-self:end}
+  .family-studio[data-full=true] .fs-header .fs-preview span {display:inline}
+  .family-studio[data-full=true] .fs-header .fs-school {visibility:hidden}
+  .family-studio .fs-header .sw-open {grid-area:1/1}
+  .family-studio .fs-header .fs-school {grid-area:1/2;display:block;width:auto;min-width:0}
+  .family-studio .fs-header .fs-school small {display:none}
+  .family-studio .fs-header .fs-school h1 {
+    font-size:17px;
+    white-space:normal;
+    text-wrap:balance;
+  }
+  .family-studio .fs-header .fs-school>div {display:block;min-width:0}
+  .family-studio .fs-header .fs-account {grid-area:1/4}
+  .family-studio .fs-header .fs-preview {grid-area:1/3}
+  .family-studio .fs-header .fs-primary {
+    grid-area:2/3/3/5;
+    padding:6px 4px;
+    font-size:14px;
+    max-width:none;
+  }
+  .family-studio .fs-header .fs-save button:first-child {
+    grid-area:2/1/3/3;
+    justify-self:start;
+    min-height:44px;
+    text-align:left;
+    gap:5px;
+    padding:4px;
+    font-size:14px;
+  }
+  .family-studio .fs-header .fs-save span {display:inline}
+  .family-studio .fs-toolbar {
+    padding:3px 8px;
+    gap:3px;
+    flex-wrap:wrap;
+    min-height:0;
+  }
+  .family-studio .fs-toolbar>.fs-row {margin-left:auto;gap:4px}
+  .family-studio .fs-toolbar>.fs-language {margin-left:0}
+  .family-studio .fs-language select {max-width:90px}
+  .family-studio .fs-toolbar .fs-toggle {font-size:14px;gap:4px;padding:6px}
+  .family-studio .fs-devices {order:3;width:100%;justify-content:center;padding:0}
+  .family-studio .fs-devices button:last-child {padding-inline:5px}
+  .family-studio .fs-canvas {padding:0}
+  .family-studio .fs-paper {border-radius:0}
+  .family-studio[data-tools=true] .fs-workspace .fs-canvas {visibility:hidden}
+  .family-studio[data-tools=true] .fs-workspace .fs-panel {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    max-height:none;
+    box-shadow:none;
+    border:0;
+  }
+  .family-studio[data-tools=true] .fs-devices {display:none}
+  .family-studio .fs-panel .fs-panel-header {min-height:50px;padding:3px 10px}
+  .family-studio .fs-panel .fs-panel-header h2 {font-size:18px}
+  .family-studio[lang=ta] :is(.fs-header .fs-school h1,.fs-panel .fs-panel-header h2) {
+    font-size:16px;
+    letter-spacing:normal;
+    line-height:1.55;
+  }
+  .family-studio .fs-panel .fs-scroll {padding:12px 14px max(36px,env(safe-area-inset-bottom))}
+  .family-studio .fs-panel .fs-scroll :is(input:not([type=checkbox]),textarea,select) {font-size:16px}
+  .family-studio .fs-scroll :is(button,summary),.family-studio .fs-toolbar :is(button,select) {min-height:44px}
+  .family-studio .fs-header .fs-tool,.family-studio .fs-devices .fs-tool {width:44px;min-height:44px}
+  .family-studio .fs-preview-date {flex-wrap:wrap;padding:3px 8px;gap:4px 8px}
+  .family-studio .fs-preview-date label {font-size:14px}
+  .family-studio .fs-preview-date small {font-size:14px}
+  .studio.st-edit .st-panel.open .st-footer label {font-size:14px}
+  .studio .st-panel .st-scroll :is(input,select,textarea) {font-size:16px}
+  .staff-workspace .staff-header:has(.sw-rail) {padding:8px 12px;gap:4px 10px}
+  .staff-workspace .staff-header>div:not(.sw-rail) {flex:1}
+  .staff-workspace .staff-header>nav {width:100%;gap:4px 12px}
+}
+
+@media(min-width:801px) and (max-width:1120px) {
+  .family-studio[lang=ta] .fs-header .fs-school h1{font-size:16px;line-height:1.55;letter-spacing:normal}
+  .family-studio[lang=ta] .fs-short-review{display:inline}
+  .family-studio[lang=ta] .fs-long-review{display:none}
+}
+@media(min-width:801px) {
+  .family-studio[lang=ta] .fs-panel .fs-panel-header h2 {font-size:17px;letter-spacing:normal;line-height:1.55}
+}
+@media(max-width:359px) and (min-height:531px) {
+  .family-studio[lang=ta][data-full=false] .fs-header {padding-inline:3px;column-gap:0}
+  .family-studio[lang=ta][data-full=false] .fs-header .fs-school h1 {font-size:15px}
+}
+.family-studio .fs-short-review {display:none}
+@media(max-width:800px) {
+  .family-studio .fs-short-review {display:inline}
+  .family-studio .fs-long-review {display:none}
+}
+@media(max-height:530px) and (max-width:960px) {
+  .family-studio .fs-header {display:flex;min-height:48px;padding-block:2px;flex-wrap:nowrap}
+  .family-studio .fs-header .fs-school {display:none}
+  .family-studio .fs-header .fs-save {flex:1;min-width:124px}
+  .family-studio .fs-header .fs-save button:first-child {white-space:normal}
+  .family-studio .fs-header .fs-preview span {display:none}
+  .family-studio .fs-toolbar {min-height:44px;padding-block:0}
+  .family-studio .fs-toolbar .fs-devices {width:auto;order:0}
+  .family-studio .fs-devices button:last-child {display:inline-flex}
+  .family-studio .fs-panel .fs-scroll {scroll-padding-block:14px}
+  .family-studio .fs-preview-date {max-height:18dvh;overflow:auto}
+}
+.staff-workspace .author-fold summary {
+  padding-block:10px;
+  min-height:44px;
+  cursor:pointer;
+  color:var(--sw-accent);
+  font-weight:750;
+}
+.family-studio[data-keyboard] .fs-toolbar {display:none}
+.family-studio[data-keyboard] .fs-panel {overflow:auto}
+.family-studio[data-keyboard] .fs-panel .fs-scroll {overflow:visible}

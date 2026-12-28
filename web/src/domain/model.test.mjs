@@ -54,6 +54,11 @@ test("contributors cannot release and publisher grants stay within record scope"
   const navigation = { id: "page-a", kind: "navigation" };
   assert.equal(canPerformEditorialAction(null, "preview-draft", assignedPage), false);
   assert.equal(canPerformEditorialAction(contributor, "upload-private"), true);
+  const editor = { ...contributor, mayCreateDrafts: false };
+  assert.equal(canPerformEditorialAction(editor, "upload-private", assignedPage), true);
+  assert.equal(canPerformEditorialAction(editor, "upload-private", unassignedPage), false);
+  assert.equal(canPerformEditorialAction(editor, "create-draft"), false);
+  assert.equal(canPerformEditorialAction({ ...contributor, assignedRecordIds: new Set() }, "upload-private"), false);
   assert.equal(canPerformEditorialAction(contributor, "preview-draft", assignedPage), true);
   assert.equal(canPerformEditorialAction(contributor, "preview-draft", unassignedPage), false);
   for (const action of ["publish", "schedule", "unpublish", "restore"]) {

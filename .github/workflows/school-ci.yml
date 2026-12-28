@@ -104,6 +104,21 @@ jobs:
       - name: Exercise staff invitations and recovery with canonical SMTP
         run: node --env-file=.school-local/ci-cms.env --import ./web/node_modules/tsx/dist/loader.mjs web/src/cms/staff-recovery.integration.test.mjs
 
+      - name: Check V3 publishing, photo holds and account recovery
+        env:
+          SCHOOL_V3_FAMILY: 'true'
+          TSX_TSCONFIG_PATH: web/tsconfig.json
+        run: |
+          node --env-file=.school-local/ci-cms.env --import ./web/node_modules/tsx/dist/loader.mjs web/src/cms/access.integration.test.mjs
+          node --env-file=.school-local/ci-cms.env --import ./web/node_modules/tsx/dist/loader.mjs web/src/cms/staff-recovery.integration.test.mjs
+          node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/cms/home-photo-consent.test.mjs web/src/lib/public/archive-listings.test.mjs ops/laptop/connection-check.test.cjs
+
+      - name: Check scheduled publication and withdrawal in a disposable database
+        env:
+          SCHOOL_PUBLICATION_SCHEDULING: 'true'
+          TSX_TSCONFIG_PATH: web/tsconfig.json
+        run: node --env-file=.school-local/ci-cms.env --import ./web/node_modules/tsx/dist/loader.mjs web/src/cms/scheduling/scheduling.integration.test.mjs
+
       - name: Exercise record-scoped authoring projections
         run: node --import ./web/node_modules/tsx/dist/loader.mjs --test web/src/cms/authoring.test.mjs
 

@@ -1,11 +1,16 @@
 import Link from "next/link";
-import type { Locale } from "../../domain/content";
+import type { Locale } from "../../domain/public";
 import { groupCalendarEntries, type CalendarEntry } from "../../domain/event";
 import { localizedHref } from "../../lib/public/content";
 import { CalendarEventDetails } from "./CalendarEventDetails";
 import { Words } from "./PublicChrome";
 
 const wording = {
+  en: {
+    upcoming: "Upcoming and ongoing events", past: "Past events and activities", incomplete: "Dates to be confirmed",
+    noUpcoming: "No upcoming events have been published.", noPast: "No past events or activities have been recorded.",
+    archive: "Archived activity",
+  },
   ms: {
     upcoming: "Akan datang atau sedang berlangsung", past: "Acara dan aktiviti terdahulu", incomplete: "Tarikh belum lengkap",
     noUpcoming: "Tiada acara akan datang yang telah diterbitkan.", noPast: "Tiada acara atau aktiviti terdahulu yang telah direkodkan.",

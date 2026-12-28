@@ -199,6 +199,8 @@ body:has(.portal-home-banner-view[open]) { overflow: hidden; }
   font-weight: 750;
 }
 
+.portal-home-information a > span { overflow-wrap: anywhere; }
+
 .portal-home-information svg,
 .portal-home-shortcuts svg { color: var(--home-head); flex: none; }
 
@@ -354,4 +356,11 @@ body:has(.portal-home-banner-view[open]) { overflow: hidden; }
 @media (forced-colors: active) {
   .portal-home-dot[aria-current="true"]::before { border: 5px solid Highlight; }
   .portal-home-expand { border-color: ButtonText; }
+}
+
+@container school (width < 320px) {
+  .school-ui .portal-home { --home-gap:12px; --home-edge:8px; }
+  .school-ui .portal-home-panel h2 { font-size:1.1em; overflow-wrap:anywhere; }
+  .school-ui .portal-home-shortcuts ul { grid-template-columns:minmax(0,1fr); }
+  .school-ui .portal-home :is(.portal-home-details-copy,.portal-home-slide-copy) { padding-inline:10px; min-width:0; overflow-wrap:anywhere; }
 }

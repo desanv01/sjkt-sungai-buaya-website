@@ -1,248 +1,122 @@
-import Link from 'next/link'
-import type { Where } from 'payload'
-import { CONTENT } from '@/cms/access'
-import { schoolDraftPreviewPath } from '@/cms/fields'
+import { archiveOutline, type PageDesign } from '@/domain/page-design'
+import { projectReleasedArchive } from '@/cms/archive-projection'
+import { releaseTargets } from '@/cms/release-links'
+import { contentLocale } from '@/lib/public/release-routing'
+import { StaffAccess } from '@/components/staff/StaffAccess'
+import { readLatestSchedule } from '@/cms/scheduling/service'
+import { SCHEDULES } from '@/cms/scheduling/collection'
+import { notFound, redirect } from 'next/navigation'
+import { createLocalReq } from 'payload'
+import { CONTENT, MEDIA, relationshipId } from '@/cms/access'
 import { requireStaff } from '@/cms/session'
-import { PortalIcon } from '@/components/public/PortalIcon'
-import { canPerformEditorialAction } from '@/domain/publication'
-import '@/components/staff/staff.css'
-import '@/components/staff/dashboard.css'
+import { staffLanguages } from '@/cms/staff-routing'
+import { readWorkflowRecord } from '@/cms/workflow'
+import { managedSchoolPath, schoolDraftPreviewPath } from '@/cms/fields'
+import { privateMediaImages } from '@/cms/media'
+import { heldHomeMedia } from '@/cms/home-photo-consent'
+import { projectHomeDraft } from '@/cms/home-preview'
+import { readPublishedHome } from '@/lib/public/published-home'
+import type { CanvasDraft, Row } from '@/components/staff/studio/model'
+import { historyDetail } from '@/components/staff/studio/history'
+import { Studio } from '@/components/staff/studio/Studio'
+import '@/components/staff/studio/studio.css'
+
+export const metadata = { title: 'Penyunting laman' }
 
 export const dynamic = 'force-dynamic'
+const pair = (t?: { ms?: string; ta?: string | null }) => ({ ms: t?.ms || '', ta: t?.ta || '' })
 
-const statuses = [
-  { key: 'all', label: 'Semua' },
-  { key: 'draft', label: 'Draf' },
-  { key: 'review', label: 'Dalam semakan' },
-  { key: 'published', label: 'Diterbitkan' },
-] as const
-
-const kinds = [
-  { key: 'notice', label: 'Pengumuman', icon: 'bell', values: ['notice'] },
-  { key: 'activity', label: 'Berita dan Aktiviti', icon: 'book', values: ['activity'] },
-  { key: 'page', label: 'Halaman', icon: 'home', values: ['home', 'page', 'profile'] },
-  { key: 'event', label: 'Acara kalendar', icon: 'calendar', values: ['event'] },
-] as const
-
-const recordTypes = {
-  home: 'Laman utama',
-  page: 'Halaman',
-  notice: 'Pengumuman',
-  activity: 'Aktiviti',
-  event: 'Acara kalendar',
-  profile: 'Profil',
-}
-
-const roleLabels = {
-  contributor: 'Guru',
-  publisher: 'Penerbit',
-  owner: 'Pentadbir',
-}
-
-const quickActions = [
-  { href: '/staff/author?new=notice', label: 'Tambah pengumuman', icon: 'bell', create: true },
-  { href: '/staff/author?new=activity', label: 'Tulis berita atau aktiviti', icon: 'book', create: true },
-  { href: '/staff/author', label: 'Sunting halaman dan gambar', icon: 'photo' },
-  { href: `/admin/collections/${CONTENT}/create`, label: 'Cipta kandungan lain', icon: 'file', create: true },
-]
-
-const pageSize = 15
-
-type Query = { q?: string; kind?: string; status?: string; page?: string }
-
-function queryText(value: string | undefined) {
-  return typeof value === 'string' ? value.trim().slice(0, 100) : ''
-}
-
-function staffHref(query: Query, hash = '') {
+export default async function StaffPage({ searchParams }: { searchParams: Promise<{ id?: string; pages?: string; field?:string; lang?:string; ui?:string }> }) {
+  const query = await searchParams
   const params = new URLSearchParams()
-  for (const [key, value] of Object.entries(query)) {
-    if (value && (key !== 'status' || value !== 'all')) params.set(key, value)
+  for(const [k,v] of Object.entries(query))if(typeof v==='string')params.set(k,v)
+  const { payload, staff, user } = await requireStaff('/staff'+(params.size?'?'+params:''))
+  if (staff.role !== 'owner' && !staff.assignedRecordIds.size) {
+    return <StaffAccess role={staff.role} canCreate={staff.mayCreateDrafts} next="/staff" />
   }
-  const search = params.toString()
-  return '/staff' + (search ? '?' + search : '') + hash
-}
-
-function statusFor(doc: Record<string, unknown>) {
-  if (doc.review === 'requested') return statuses[2]
-  return doc._status === 'published' ? statuses[3] : statuses[1]
-}
-
-export default async function StaffPage({ searchParams }: { searchParams: Promise<Query> }) {
-  const [{ payload, user, staff }, query] = await Promise.all([requireStaff(), searchParams])
-  const keyword = queryText(query.q)
-  const kind = kinds.find(({ key }) => key === query.kind)
-  const status = statuses.find(({ key }) => key === query.status) ?? statuses[0]
-  const page = typeof query.page === 'string' && /^[1-9]\d{0,4}$/.test(query.page) ? Number(query.page) : 1
-  const mayCreate = canPerformEditorialAction(staff, 'create-draft')
-
-  const filters: Where[] = []
-  if (keyword) {
-    filters.push({ or: [
-      { name: { contains: keyword } },
-      { 'title.ms': { contains: keyword } },
-      { 'title.ta': { contains: keyword } },
-    ] })
+  if (process.env.SCHOOL_V3_FAMILY === 'true' && !query.id && query.pages !== '1') {
+    const languages = staffLanguages(query)
+    redirect('/staff/family'+(languages ? '?'+languages : ''))
   }
-  if (kind) filters.push({ kind: { in: [...kind.values] } })
-  if (status.key === 'review') filters.push({ review: { equals: 'requested' } })
-  if (status.key === 'draft' || status.key === 'published') {
-    filters.push(
-      status.key === 'draft'
-        ? { or: [{ _status: { equals: 'draft' } }, { _status: { exists: false } }] }
-        : { _status: { equals: 'published' } },
-      { or: [{ review: { equals: 'working' } }, { review: { exists: false } }] },
-    )
-  }
-
-  const options = { collection: CONTENT, draft: true, depth: 0, user, overrideAccess: false } as const
-  const [records, { docs: [home] }] = await Promise.all([
+  const req = await createLocalReq({ user }, payload)
+  const opts = { req, overrideAccess: false, depth: 0 } as const
+  const canCreate = staff.role === 'owner' || !!staff.mayCreateDrafts
+  const [{ docs }, published] = await Promise.all([
     payload.find({
-      ...options,
-      where: filters.length ? { and: filters } : undefined,
-      select: { name: true, kind: true, pathname: true, archiveSourceId: true, review: true, _status: true },
-      limit: pageSize,
-      page,
-      sort: ['-updatedAt', '-id'],
+      ...opts, collection: CONTENT, draft: true, pagination: false, sort: 'name',
+      select: { name: true, kind: true, parent: true, pathname: true, review: true, _status: true,
+        pageDesign:true, sections:{layout:true,destination:true,design:true},home:{notices:true,shortcuts:true,activity:{href:true}} },
     }),
     payload.find({
-      ...options, where: { kind: { equals: 'home' } },
-      select: { id: true }, limit: 1, sort: '-updatedAt',
+      ...opts, collection: CONTENT, draft: false, pagination: false, where: { _status: { equals: 'published' } },
+      select: { pathname: true },
     }),
   ])
-
-  const activeQuery = { q: keyword, kind: kind?.key, status: status.key }
-  const filtered = Boolean(keyword || kind || status.key !== 'all')
-
-  return (
-    <div className="staff-workspace staff-dashboard">
-      <a className="dashboard-skip" href="#kandungan">Langkau ke kandungan</a>
-      <header className="dashboard-masthead">
-        <Link className="dashboard-brand" href="/staff" prefetch={false}>
-          <PortalIcon name="school" size={48} />
-          <span>
-            Portal Rasmi
-            <strong>SJK(T) Sungai Buaya</strong>
-            <b lang="ta">சுங்கை புவாயா தமிழ்ப்பள்ளி</b>
-          </span>
-        </Link>
-        <nav aria-label="Pautan portal dan akaun">
-          <Link href="/" prefetch={false}><PortalIcon name="world" /> Lihat portal</Link>
-          <Link href="/admin/account" prefetch={false} aria-label={`Akaun saya · ${roleLabels[staff.role]}`}>
-            <PortalIcon name="contact" /> {roleLabels[staff.role]}
-          </Link>
-        </nav>
-      </header>
-      <div className="dashboard-layout">
-        <aside className="dashboard-sidebar">
-          <nav aria-label="Ruang kerja">
-            <Link href="/staff" prefetch={false} aria-current={!kind ? 'page' : undefined}>
-              <PortalIcon name="grid" /> Papan Pemuka
-            </Link>
-            {kinds.map(({ key, label, icon }) => (
-              <Link key={key} href={staffHref({ kind: key })} prefetch={false}
-                aria-current={kind?.key === key ? 'page' : undefined}>
-                <PortalIcon name={icon} /> {label}
-              </Link>
-            ))}
-            <Link href="/staff/author" prefetch={false}><PortalIcon name="tree" /> Halaman dan draf</Link>
-            {staff.role === 'owner' && (
-              <Link href="/staff/site-links" prefetch={false}><PortalIcon name="tree" /> Navigasi dan pautan laman</Link>
-            )}
-            {staff.role === 'owner' && <Link href="/staff/invitations" prefetch={false}>
-              <PortalIcon name="people" /> Jemput kakitangan
-            </Link>}
-            <Link href="/admin" prefetch={false}><PortalIcon name="contact" /> Pentadbiran</Link>
-          </nav>
-        </aside>
-
-        <main className="dashboard-main" id="kandungan" tabIndex={-1}>
-          <div className="dashboard-heading">
-            <h1>Papan Pemuka</h1>
-            {home && (
-              <Link className="dashboard-primary" href={`/staff/preview/${home.id}`} prefetch={false}>
-                Pratonton portal <PortalIcon name="arrow" size={16} />
-              </Link>
-            )}
-          </div>
-
-          <section aria-labelledby="staff-quick-heading">
-            <h2 className="dashboard-quick-heading" id="staff-quick-heading">Tindakan Pantas</h2>
-            <ul className="dashboard-quick">
-              {quickActions.filter((action) => !action.create || mayCreate).map(({ href, label, icon }) => (
-                <li key={href}>
-                  <Link href={href} prefetch={false}>
-                    <PortalIcon name={icon} size={27} />
-                    <span>{label}</span>
-                    <PortalIcon name="next" size={15} />
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </section>
-
-          <section className="dashboard-content" aria-labelledby="staff-records-heading">
-            <div className="dashboard-heading">
-              <h2 id="staff-records-heading">{kind?.label ?? 'Kandungan Sekolah'}</h2>
-              <form className="dashboard-search" action="/staff" method="get" role="search" aria-label="Kandungan sekolah">
-                {kind && <input type="hidden" name="kind" value={kind.key} />}
-                {status.key !== 'all' && <input type="hidden" name="status" value={status.key} />}
-                <label className="dashboard-sr-only" htmlFor="staff-search">Carian kandungan</label>
-                <input id="staff-search" name="q" type="search" maxLength={100} placeholder="Carian kandungan" defaultValue={keyword} />
-                <button type="submit" aria-label="Cari"><PortalIcon name="search" size={18} /></button>
-              </form>
-            </div>
-            <nav className="dashboard-filters" aria-label="Status versi tersimpan">
-              {statuses.map(({ key, label }) => (
-                <Link key={key} href={staffHref({ ...activeQuery, status: key }, '#kandungan')}
-                  aria-current={status.key === key ? 'page' : undefined} prefetch={false}>
-                  {label}
-                </Link>
-              ))}
-            </nav>
-
-            {records.docs.length ? (
-              <ul className="staff-records dashboard-records">
-                {records.docs.map((doc) => {
-                  const { key, label } = statusFor(doc)
-                  const name = typeof doc.name === 'string' ? doc.name : 'Kandungan tanpa tajuk'
-                  const type = typeof doc.kind === 'string' && Object.hasOwn(recordTypes, doc.kind)
-                    ? recordTypes[doc.kind as keyof typeof recordTypes] : 'Kandungan'
-                  return (
-                    <li key={doc.id}>
-                      <strong>{name}</strong>
-                      <span className="dashboard-kind">{type}</span>
-                      <span className="dashboard-status" data-status={key}>{label}</span>
-                      <div className="dashboard-row-actions">
-                        <Link href={`/staff/content/${doc.id}`} aria-label={`Sunting ${name}`} prefetch={false}>
-                          Sunting <PortalIcon name="next" size={12} />
-                        </Link>
-                        <Link href={`/staff/media/${doc.id}`} aria-label={`Media ${name}`} prefetch={false}>Media</Link>
-                        {schoolDraftPreviewPath(doc) && (
-                          <Link href={`/staff/preview/${doc.id}`} aria-label={`Pratonton ${name}`} prefetch={false}>Pratonton</Link>
-                        )}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            ) : <p className="dashboard-empty">{filtered ? 'Tiada kandungan yang sepadan dengan tapisan ini.' : 'Belum ada kandungan untuk anda pada halaman ini.'}</p>}
-            {(filtered || records.totalPages > 1 || page > 1) && (
-              <nav className="dashboard-pagination" aria-label="Halaman kandungan">
-                {filtered && <Link href="/staff#kandungan" prefetch={false}>Kosongkan tapisan</Link>}
-                {page > 1 && (
-                  <Link href={staffHref({ ...activeQuery, page: String(Math.min(page - 1, Math.max(records.totalPages, 1))) }, '#kandungan')}
-                    rel="prev" prefetch={false}>Sebelumnya</Link>
-                )}
-                {records.hasNextPage && (
-                  <Link href={staffHref({ ...activeQuery, page: String(page + 1) }, '#kandungan')}
-                    rel="next" prefetch={false}>Seterusnya</Link>
-                )}
-              </nav>
-            )}
-          </section>
-        </main>
-      </div>
-    </div>
-  )
+  const paths = new Map(published.docs.map(row => [row.id, managedSchoolPath(row.pathname)]))
+  const references=new Map<string,string[]>()
+  for(const source of docs){
+    try{
+      for(const path of releaseTargets(source))references.set(path,[...references.get(path)??[],String(source.name)])
+    }catch { /* An unfinished link cannot resolve to a page yet. */ }
+  }
+  const pages: Row[] = docs.map(doc => ({
+    archived:(doc.pageDesign as PageDesign|undefined)?.archived===true, inbound:references.get(String(doc.pathname)),
+    id: Number(doc.id), name: String(doc.name), parent: relationshipId(doc.parent),
+    path: schoolDraftPreviewPath(doc) ?? '', publicPath: paths.get(doc.id), kind: String(doc.kind),
+    state: doc.review === 'requested' ? 'Semakan' : doc._status === 'published' ? 'Diterbitkan' : 'Draf',
+  }))
+  const current = query.id ? pages.find(p => p.id === relationshipId(query.id))
+    : pages.find(p => p.kind === 'home') ?? pages.find(p => p.path)
+  if (query.id && !current) notFound()
+  if (!current) return <StaffAccess role={staff.role} canCreate={canCreate} next="/staff" />
+  const { id } = current
+  // Only start record-specific reads after the access-filtered index has
+  // identified this page. All reads stay inside the signed-in request.
+  const schedulingEnabled=Boolean(payload.collections[SCHEDULES])
+  const [{ doc, revisionId }, { docs: photos }, latest, held] = await Promise.all([
+    readWorkflowRecord(req, id),
+    payload.find({ ...opts, collection: MEDIA, pagination: false,
+      where: { and: [{ record: { equals: id } }, privateMediaImages] }, select: { alt: true, filename:true },
+    }),
+    staff.role!=='contributor' && schedulingEnabled ? readLatestSchedule(payload,id,req) : undefined,
+    current.kind==='home' && process.env.SCHOOL_V3_FAMILY==='true' ? heldHomeMedia(payload.db.pool,id) : undefined,
+  ])
+  const sections = doc.sections ?? []
+  const library=photos.filter(p=>!held?.has(Number(p.id))).map(p=>({
+    id:Number(p.id), alt:String(p.alt??'Gambar'),
+    src:typeof p.filename==='string'&&p.filename?'/api/'+MEDIA+'/file/'+encodeURIComponent(p.filename):undefined,
+  }))
+  const schedule=latest && (latest.state==='pending'||latest.state==='awaiting-expiry')
+    ? { dueAt:latest.dueAt, withdraw:latest.action==='unpublish'||latest.state==='awaiting-expiry' } : undefined
+  const source=doc.archiveSourceId?projectReleasedArchive({...doc,pageDesign:undefined},current.path):undefined
+  const design:PageDesign=doc.pageDesign??{}
+  const noticeRows=Array.isArray(doc.home?.notices)?doc.home.notices:[]
+  const headline=source && (source.headlineId?'text:'+source.headlineId:'title:'+source.id)
+  const home = current.kind === 'home'
+    ? await projectHomeDraft(payload, user, doc, 'ms', (await readPublishedHome()).home) : undefined
+  const draft: CanvasDraft = {
+    ...current, revision: Number(revisionId), title: {...pair(doc.title),ms:current.kind!=='home'&&source?.title||doc.title?.ms||'',en:design.en??''},
+    date: design.date||doc.date||source?.date||'', design, outline:archiveOutline(source), headline,
+    sections: sections.map((row, i) => ({
+      layout: (row as {layout?:string}).layout || 'plain', destination: (row as {destination?:string}).destination || '',
+      id: row.id ?? undefined, key: row.id || String(i), design:row.design??{},text: {...pair(row.text),en:row.design?.en??''},
+      photos: (row.photos ?? []).flatMap(value => {
+        const id = relationshipId(value)
+        return id ? [library.find(p=>p.id===id)??{id,alt:'Gambar'}] : []
+      }),
+    })),
+    notices: (home?.notices ?? []).map((n,i) => ({ key:noticeRows[i]?.id??n.id, title: pair(n.title), year: n.year, date: n.date || '', href: n.href || '' })),
+    archive: (doc.archiveEdits ?? []).map(row => ({ key:row.sourceKey, label: row.label, value: row.value ?? '' })),
+    canUpload: staff.role === 'owner' || staff.assignedRecordIds.has(String(id)), canPreview: !!current.path,
+  }
+  const history = (await payload.findVersions({ ...opts, collection: CONTENT,
+    where: { parent: { equals: id } }, limit: 50, sort: '-id',
+  })).docs.map((v,i,versions) => ({ id: Number(v.id), time: String(v.createdAt), published: v.version?._status === 'published',
+    title:v.version?.title?.ms || v.version?.name || '', count:v.version?.sections?.length??0,
+    ...historyDetail(v.version,versions[i+1]?.version),
+  }))
+  return <Studio key={id} initial={draft} language={contentLocale(query.lang)} editorLanguage={contentLocale(query.ui)} field={query.field??(query.pages==='1'?'pages':undefined)}
+    library={library} schedulingEnabled={schedulingEnabled} schedule={schedule} pages={pages} history={history} role={staff.role}
+    family={process.env.SCHOOL_V3_FAMILY === 'true'} canSchedule={Boolean(payload.collections[SCHEDULES] && managedSchoolPath(doc.pathname))}
+    label={staff.role === 'owner' ? 'Pentadbir' : staff.role === 'publisher' ? 'Penerbit' : 'Guru'} canCreate={canCreate} />
 }

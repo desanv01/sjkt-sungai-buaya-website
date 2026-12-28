@@ -1,0 +1,9 @@
+.school-ui .school-bulletin,.school-ui .school-banner-line {margin:1rem auto;padding:.8rem 1.25rem;max-width:min(94%,80rem);text-align:center;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}
+.school-ui .school-bulletin {border-inline-start:4px solid currentColor;background:color-mix(in srgb,currentColor 6%,transparent);font-weight:700}
+.school-ui .school-banner-line {margin-block:0}
+.school-ui .edition-stage .edition-slide picture img {object-fit:var(--desktop-fit,contain);object-position:var(--desktop-position,50% 50%)}
+@media(max-width:640px){.school-ui .edition-stage .edition-slide picture img {object-fit:var(--phone-fit,contain);object-position:var(--phone-position,50% 50%)}}
+.school-social {display:flex;gap:.7rem;flex-wrap:wrap}
+.school-social:empty {display:none}
+.school-ui .portal-footer {overflow-wrap:anywhere}
+.school-frame-edit :is(.portal-home-notices,.portal-home-information,.portal-home-shortcuts,nav,[data-shared],.edition-stage,.school-banner-line):hover {outline:2px solid #237bcc;outline-offset:-2px;cursor:pointer}

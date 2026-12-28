@@ -1,3 +1,4 @@
+import type { PageDesign } from '../domain/page-design'
 import { cache } from 'react'
 import { createLocalReq, type Payload } from 'payload'
 import type { Locale, Localized, PublicHomeData } from '../domain/public'
@@ -19,6 +20,8 @@ import { readPublishedSiteLinks, type SiteLinkOverrides } from './site-links'
 const kinds = ['home', 'page', 'notice', 'activity', 'event', 'profile'] as const
 
 export type SchoolPublicContent = {
+  hideFromNavigation?:boolean
+  parentPathname?:string
   pathname: string
   kind: typeof kinds[number]
   title: Localized
@@ -47,12 +50,15 @@ function text(value: unknown): Localized | undefined {
 export function projectPublicContent(doc: Record<string, unknown>, pathname: string): SchoolPublicContent | undefined {
   const kind = kinds.find((candidate) => candidate === doc.kind)
   const title = text(doc.title)
+  const design = doc.pageDesign as PageDesign | undefined
   if (!kind || !title || (pathname === '/' && kind !== 'home')) return
   const event = kind === 'event' ? projectEvent(doc.event, doc.date) : undefined
   return {
     pathname,
     kind,
-    title,
+    title: design?.en ? {...title,en:design.en} : title,
+    ...(design?.hideFromNavigation ? {hideFromNavigation:true} : {}),
+    ...(design?.parentPath ? {parentPathname:design.parentPath} : {}),
     ...(event ? { event } : {}),
     ...(kind === 'profile' ? { profile: projectPublicProfile(doc.profile) } : {}),
     date: kind === 'event'
@@ -60,7 +66,7 @@ export function projectPublicContent(doc: Record<string, unknown>, pathname: str
       : typeof doc.date === 'string' && isCalendarDay(doc.date) ? doc.date : undefined,
     sections: Array.isArray(doc.sections) ? doc.sections.flatMap((section) => {
       const body = text(section?.text)
-      return body ? [body] : []
+      return body ? [section.design?.en ? {...body,en:section.design.en} : body] : []
     }) : [],
   }
 }
@@ -90,8 +96,8 @@ export const readSchoolPublicSnapshot = cache(async (
       collection: CONTENT, req, overrideAccess: true, draft: false, depth: 0, pagination: false,
       where: { and: [{ pathname: { exists: true } }, { _status: { equals: 'published' } }] },
       select: {
-        id: true, pathname: true, kind: true, title: true, date: true, sections: { text: true, photos: true }, home: homeProjectionSelection, event: true, profile: true,
-        archiveSourceId: true, archiveSource: true, archiveEdits: true,
+        id: true, pathname: true, kind: true, title: true, date: true, sections: { text: true, photos: true, design:true, layout: true, destination: true }, home: homeProjectionSelection, event: true, profile: true,
+        pageDesign: true, archiveSourceId: true, archiveSource: true, archiveEdits: true,
       },
     })
     const projectBlocks = await authorBlockProjection(payload, released, 'published', req)
@@ -106,7 +112,7 @@ export const readSchoolPublicSnapshot = cache(async (
       const pathname = managedSchoolPath(doc.pathname)
       if (!pathname) continue
       const entry = projectPublicContent(doc, pathname)
-      const archive = doc.archiveSourceId ? projectReleasedArchive(doc, pathname) : undefined
+      const archive = doc.archiveSourceId ? projectReleasedArchive(doc, pathname, locale, projectBlocks.pictures(doc)) : undefined
       if (!entry || (entry.kind === 'event' && !entry.event) || (doc.archiveSourceId && !archive)) {
         routes.set(pathname, { state: 'withdrawn' })
         continue

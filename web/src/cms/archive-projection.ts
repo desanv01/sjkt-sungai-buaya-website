@@ -1,3 +1,5 @@
+import { applyArchiveDesign, type PageDesign } from '../domain/page-design'
+import type { Locale, PublicImage } from '../domain/public'
 import type { ArchiveImage, ArchiveItem, ArchivePage, ArchivePlacement, ArchiveSection } from '../lib/public/published-archive'
 import { isCalendarDay } from '../domain/publication'
 import { isSchoolPath } from './fields'
@@ -117,7 +119,7 @@ function section(value: unknown, read: ReadEdit): ArchiveSection {
   }
 }
 
-export function projectReleasedArchive(doc: Row, pathname: string): ArchivePage | undefined {
+export function projectReleasedArchive(doc: Row, pathname: string, locale: Locale = 'ms', images?: ReadonlyMap<number,PublicImage>): ArchivePage | undefined {
   try {
     const source = object(doc.archiveSource)
     const page = object(source.page)
@@ -135,12 +137,12 @@ export function projectReleasedArchive(doc: Row, pathname: string): ArchivePage 
     }
     const read: ReadEdit = (key, original) => values.get(key) ?? original
     const headlineId = optionalText(page.headlineId)
-    return {
+    return applyArchiveDesign({
       id: sourceId, pathname, parentPathname: page.parentPathname,
       title: read(headlineId ? `text:${headlineId}` : `title:${sourceId}`, text(page.title)),
       headlineId, date: typeof page.date === 'string' && isCalendarDay(page.date) ? page.date : undefined,
       sections: list(page.sections).map((value) => section(value, read)),
-    }
+    }, (doc.pageDesign ?? {}) as PageDesign, locale, images)
   } catch {
     return undefined
   }

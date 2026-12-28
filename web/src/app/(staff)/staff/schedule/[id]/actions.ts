@@ -10,7 +10,7 @@ import { requireStaff } from '@/cms/session'
 export async function submitSchedule(rawId: number, form: FormData) {
   const id = relationshipId(rawId)
   if (id === undefined) notFound()
-  const { payload, user } = await requireStaff()
+  const { payload, user } = await requireStaff('/staff/schedule/' + id)
   if (!payload.collections[SCHEDULES]) notFound()
   let result = 'saved'
   try {

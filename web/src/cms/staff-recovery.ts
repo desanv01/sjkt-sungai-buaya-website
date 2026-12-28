@@ -1,3 +1,4 @@
+import { isStaffGoogleEnabled } from './google-auth-config'
 import { randomBytes } from 'node:crypto'
 import { APIError, Forbidden, type CollectionBeforeOperationHook, type CollectionConfig, type Payload, type TypedUser } from 'payload'
 import { STAFF, staffScope } from './access'
@@ -173,7 +174,7 @@ export async function inviteStaff(payload: Payload, actor: TypedUser, data: Staf
     },
     user: actor, context: { [inviteContext]: true }, overrideAccess: false,
   })
-  return { id: account.id, delivery: await sendStaffInvitation(payload, actor, account.id) }
+  return { id: account.id, delivery: isStaffGoogleEnabled() ? 'code' : await sendStaffInvitation(payload, actor, account.id) }
 }
 
 export async function requestStaffRecovery(payload: Payload, request: Request) {

@@ -1,6 +1,8 @@
-import type { Locale, Localized } from "./content";
+import type { Locale as SourceLocale, Localized as SourceText } from "./content";
 
-export type { Locale, Localized } from "./content";
+// The portal supports English without changing the original bilingual archive schema.
+export type Locale = SourceLocale | "en";
+export type Localized = SourceText & { en?: string };
 
 export type PublicImage = {
   src: string;
@@ -26,9 +28,10 @@ export type PublicActivity = {
   photos: PublicImage[];
 };
 
-export type PublicShortcut = { label: Localized; href: string };
+type LinkOptions = { icon?: import("../cms/link-options").LinkIcon; newTab?: boolean };
+export type PublicShortcut = LinkOptions & { label: Localized; href: string };
 
-export type PublicNavigationItem = {
+export type PublicNavigationItem = LinkOptions & {
   id: string;
   label: Localized;
   href?: string;

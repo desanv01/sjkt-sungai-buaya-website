@@ -1,6 +1,6 @@
 'use server'
 
-import { redirect } from 'next/navigation'
+import { revalidatePath } from 'next/cache'
 import { APIError, createLocalReq } from 'payload'
 import { relationshipId } from '@/cms/access'
 import { createTeacherDraft, saveTeacherDraft } from '@/cms/author-draft'
@@ -24,22 +24,23 @@ export async function createAuthorDraft(input: unknown) {
     const draft = await createTeacherDraft(req, input)
     id = draft.id
   } catch (error) {
-    return authorError(error)
+    return {error: authorError(error)} as const
   }
-  redirect(`/staff/author?id=${id}&created=1`)
+  return { id: Number(id) } as const
 }
 
 export async function saveAuthorDraft(rawId: number, input: unknown) {
   const { payload, user } = await requireStaff()
   const id = relationshipId(rawId)
-  if (id === undefined) return 'Kandungan ini tidak tersedia untuk anda.'
+  if (id === undefined) return {error:'Kandungan ini tidak tersedia untuk anda.'} as const
   const req = await createLocalReq({ user }, payload)
   let revision: number | string
   try {
     const saved = await saveTeacherDraft(req, id, input)
     revision = saved.revisionId
   } catch (error) {
-    return authorError(error)
+    return {error: authorError(error)} as const
   }
-  redirect(`/staff/author?id=${id}&saved=${revision}`)
+  revalidatePath('/staff/author')
+  return { revision: Number(revision) } as const
 }

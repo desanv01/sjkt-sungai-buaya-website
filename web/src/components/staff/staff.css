@@ -1,3 +1,20 @@
+@font-face {
+  font-family: "Staff Manrope";
+  src: url("../../fonts/manrope.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: "Staff Tamil";
+  src: url("../../fonts/notosanstamil.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 800;
+  font-display: swap;
+  unicode-range: U+0B80-0BFF, U+200C-200D, U+20B9, U+25CC;
+}
+
 .staff-workspace {
   --staff-ink: #12243d;
   --staff-accent: #075b56;
@@ -95,3 +112,97 @@
 }
 .staff-editor button { background: white; cursor: pointer; }
 .staff-editor button:hover { border-color: var(--staff-accent); }
+
+.link-editor {display:grid;grid-template-columns:minmax(280px,32%) minmax(0,1fr);gap:1rem}
+.link-editor fieldset {min-width:0;border:1px solid #c2d0de;padding:.75rem;border-radius:6px;margin-bottom:.75rem}
+.link-editor label {display:block;margin:.7rem 0}
+.link-editor input:not([type=checkbox]) {display:block;width:100%;box-sizing:border-box}
+.link-editor button {margin:3px}
+.link-editor summary {cursor:pointer;padding:.6rem 0}
+.link-editor > div:last-child {position:sticky;top:0;align-self:start}
+@media(max-width:840px){.link-editor {grid-template-columns:1fr}}
+
+.staff-workspace {
+  font: 500 .9375rem/1.55 "Staff Manrope","Staff Tamil",system-ui,sans-serif;
+  background:#f3f6fa;
+  --staff-ink:#152f50;
+  --staff-accent:#0c5982;
+  --staff-border:#ccd9e5;
+  overflow-wrap:anywhere;
+}
+.staff-workspace *, .staff-workspace *::after, .staff-workspace *::before {box-sizing:border-box}
+.staff-workspace :is(input,select,textarea,button,fieldset,legend) { min-width:0;max-width:100% }
+.staff-workspace :is(button,select,summary):not(:disabled) {cursor:pointer}
+.staff-workspace :is(button,a,summary,input,textarea,select) {scroll-margin-block:9rem}
+.staff-workspace .staff-header {background:white;color:var(--staff-ink);border-bottom:1px solid #dae4ed;padding:1rem clamp(.85rem,3vw,2.5rem);gap:.6rem}
+.staff-header h1 {font-size:clamp(1.1rem,2vw,1.4rem);line-height:1.45}
+.staff-workspace .staff-header a {color:#174f8b;text-decoration:none}
+.staff-header nav {align-items:center;gap:.65rem 1.25rem}
+.staff-header nav a,.staff-header nav label {display:inline-flex;align-items:center;gap:.5rem;flex-wrap:wrap;min-height:42px}
+.staff-header select,.staff-decision button,.author-tree input {
+  background:white;border:1px solid var(--staff-border);border-radius:.55rem;padding:.55rem .7rem;
+  color:var(--staff-ink);font:inherit;min-height:42px;
+}
+.staff-workspace .staff-canvas {height:clamp(26rem,70dvh,58rem);overflow:hidden;background:#e2e9f2;border-radius:.7rem}
+.staff-preview-controls fieldset {min-width:0}
+.staff-preview-controls button {margin-bottom:.25rem}
+.staff-workspace .staff-editor {max-width:58rem;padding-block:1.5rem}
+.staff-editor form {border-radius:.9rem;border-color:#dae4ed;padding:clamp(.8rem,3vw,1.6rem);box-shadow:0 6px 22px #142e5007}
+.staff-editor fieldset {padding:0;margin:0;border:0}
+.staff-editor legend {font-weight:800;margin-bottom:1rem}
+.staff-editor :is(input,select) {width:100%;background:#f8fafd}
+.staff-editor .staff-primary:not(:disabled),.staff-decision button:first-of-type {background:#1453a3;color:white;border-color:#1453a3}
+.staff-editor button:disabled,.staff-workspace button:disabled {opacity:.6;cursor:default}
+.staff-save-bar,.sl-workspace .link-editor .staff-save-bar {
+  position:sticky;top:0;z-index:3;background:#edf5fe;color:#173e6d;
+  padding:.6rem;display:flex;gap:.5rem;align-items:center;flex-wrap:wrap;border-radius:.65rem;
+  box-shadow:0 2px 5px #152f5010
+}
+.staff-save-bar span,.sl-workspace .staff-save-bar [role=status] {position:static;padding:0;background:transparent;font-weight:650}
+.staff-decision {
+  max-width:min(31rem,94vw);max-height:90dvh;overflow:auto;border:0;border-radius:1rem;color:var(--staff-ink);
+  padding:clamp(1rem,3vw,1.75rem);box-shadow:0 12px 55px #142e5030
+}
+.staff-decision::backdrop {background:#0c1e37a6}
+.staff-decision h2 {margin-top:0}
+.staff-decision button {margin:0 .35rem .5rem 0}
+.staff-workspace [role=alert] {color:#92273c}
+@media(max-width:45rem){
+  .staff-workspace .staff-header {padding:.75rem 1rem;gap:.25rem}
+  .staff-header nav {font-size:.86rem;gap:.2rem .85rem}
+  .staff-header nav select {padding:.3rem;min-height:36px}
+  .staff-header nav a {min-height:36px}
+  .staff-editor .staff-preview-heading {gap:.65rem}
+  .staff-editor nav {gap:.6rem 1rem}
+  .staff-workspace :is(input,textarea,select) {font-size:1rem}
+}
+
+.staff-editor details {margin-block:1rem}
+.staff-editor .staff-check {display:flex;gap:.75rem;align-items:center;margin:0}
+.staff-editor .staff-check input {flex:0 0 1.25rem;width:1.25rem;accent-color:var(--staff-accent)}
+
+.staff-workspace {--staff-accent:#1453a3}
+.staff-workspace .staff-header {border-top:4px solid #163762}
+.staff-workspace .staff-header a:hover {text-decoration:underline}
+.staff-workspace .staff-queued-file {
+  margin:.6rem 0;display:grid;gap:.35rem;grid-template-columns:minmax(0,1fr);align-items:center;
+  padding:.65rem;background:#f1f6fd;border:1px solid #cbdff3;border-radius:.65rem;
+}
+.staff-queued-file img {border-radius:.4rem;max-width:100%}
+.staff-queued-file button {width:fit-content;white-space:normal;overflow-wrap:anywhere}
+.staff-editor summary {padding:.6rem 0;color:var(--staff-accent);font-weight:750}
+.staff-editor form [role=alert] {padding:.6rem .8rem;background:#fff3f1;border-left:3px solid currentColor}
+.staff-editor .staff-records {border-radius:.7rem;overflow:hidden}
+.staff-editor button:not(:disabled):hover {box-shadow:0 0 0 1px var(--staff-accent)}
+.staff-editor label {grid-template-columns:minmax(0,1fr)}
+.staff-editor legend {max-width:100%}
+@media(max-width:45rem) {
+  .staff-workspace .staff-header {padding:.5rem .75rem}
+  .staff-header nav {gap:.1rem .7rem}
+  .staff-header nav label {gap:.25rem}
+  .staff-header h1 {font-size:1.05rem}
+  .staff-workspace .staff-editor {padding:.8rem}
+  .staff-editor form {margin-block:.75rem}
+  .staff-editor-actions {gap:.5rem}
+  .staff-editor-actions button {flex:1 1 auto}
+}

@@ -1,0 +1,21 @@
+.fm-permission {
+  display:grid;
+  grid-template-columns:minmax(0,1fr);
+  gap:8px;
+  padding:10px;
+  border:1px solid #d6983c;
+  border-radius:8px;
+  background:#fff8e8;
+  color:#693900;
+  font-size:13px;
+  line-height:1.5;
+  overflow-wrap:anywhere;
+}
+.fm-permission > div:first-child {
+  display:flex;
+  gap:8px;
+  align-items:center;
+}
+.fm-permission .fs-thumb {width:54px;height:48px}
+.fm-permission .fs-thumb img {object-fit:contain}
+.fm-permission .fs-action {white-space:normal;height:auto}

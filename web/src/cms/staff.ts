@@ -1,9 +1,14 @@
 import { Forbidden, type CollectionConfig } from 'payload'
+import { isStaffGoogleEnabled } from './google-auth-config'
+import { googleStaffStrategy } from './google-session'
 import { CONTENT, STAFF, ownerOnly, staffScope } from './access'
+
+const googleMode = isStaffGoogleEnabled()
 
 export const StaffAccounts: CollectionConfig = {
   slug: STAFF,
   auth: {
+    ...(googleMode ? { disableLocalStrategy: { enableFields: true, optionalPassword: true }, strategies: [googleStaffStrategy] } : {}),
     depth: 0,
     useSessions: true,
     tokenExpiration: 60 * 60 * 4,
@@ -13,7 +18,7 @@ export const StaffAccounts: CollectionConfig = {
   },
   admin: { useAsTitle: 'email', defaultColumns: ['email', 'role', 'active'] },
   access: {
-    admin: ({ req }) => staffScope(req.user) !== null,
+    admin: ({ req }) => staffScope(req.user)?.role === 'owner',
     create: ownerOnly,
     read: ({ req }) => {
       const staff = staffScope(req.user)
@@ -28,7 +33,11 @@ export const StaffAccounts: CollectionConfig = {
   },
   hooks: {
     beforeChange: [async ({ data, operation, originalDoc, req }) => {
-      if (operation === 'create' && !req.user) {
+      if (googleMode && (operation === 'create' || data.email !== undefined)) {
+        if (typeof data.email === 'string') data.email = data.email.trim().toLowerCase()
+        if (operation === 'create' && (typeof data.name !== 'string' || !data.name.trim())) throw new Forbidden()
+      }
+      if (!googleMode && operation === 'create' && !req.user) {
         const existing = await req.payload.db.findOne({ collection: STAFF, req, where: {} })
         if (!existing) return { ...data, role: 'owner', active: true }
       }

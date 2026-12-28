@@ -18,7 +18,7 @@ export async function openCms() {
   ])
   const payload = await getPayload({ config })
   return {
-    payload, config, handleEndpoints,
+    payload, config, createLocalReq, handleEndpoints,
     async storeFor(ownerId) {
       const owner = await payload.findByID({
         collection: 'school-staff', id: ownerId, overrideAccess: true, depth: 0,

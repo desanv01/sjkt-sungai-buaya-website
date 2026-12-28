@@ -1,14 +1,17 @@
+import { sql } from '@payloadcms/db-postgres'
 import { APIError, Forbidden, type CollectionConfig } from 'payload'
 import {
   CONTENT, MEDIA, STAFF, canCreateDraft, ownerOnly, protectContentOperation,
   readContent, readVersions, relationshipId, staffScope,
 } from './access'
+import { assertReleaseLinks } from './release-links'
+import { assertHomePhotoConsent } from './home-photo-consent'
 import { privateMediaImages } from './media'
 import { archiveFields, protectArchiveLayout } from './archive-fields'
 import { auditEditorialChange, workflowAuditAction } from './audit'
 import { calendarDay, localized, managedSchoolPath, pagePath, schoolDraftPreviewPath } from './fields'
 import { currentPublicPath, recordPublicationTransition, withdrawDeletedPublication } from './withdrawals'
-import { editorialEndpoints, lockEditorialRecord } from './workflow'
+import { editorialEndpoints, editorialTransaction, lockEditorialRecord } from './workflow'
 import { eventField } from './event-fields'
 import { projectEvent } from './event-projection'
 import { profileField } from './profile-fields'
@@ -88,12 +91,23 @@ export const SchoolContent: CollectionConfig = {
       }
       return args
     }],
-    afterChange: [recordPublicationTransition, auditEditorialChange],
+    afterChange: [async ({ doc, operation, req }) => {
+      const creator = staffScope(req.user)
+      if (operation !== 'create' || !creator || creator.role === 'owner') return doc
+      const transaction = await editorialTransaction(req)
+      await transaction.execute(sql`
+        INSERT INTO school_staff_rels ("order", parent_id, path, school_content_id)
+        SELECT coalesce(max("order"), 0) + 1, ${creator.id}, 'assignedRecords', ${doc.id}
+        FROM school_staff_rels
+        WHERE parent_id = ${creator.id} AND path = 'assignedRecords'
+      `)
+      return doc
+    }, recordPublicationTransition, auditEditorialChange],
     beforeDelete: [async ({ id: rawId, req }) => {
       const id = relationshipId(rawId)
       if (id !== undefined) await lockEditorialRecord(req, id)
     }, withdrawDeletedPublication],
-    beforeChange: [protectArchiveLayout, ({ data, operation, originalDoc, req }) => {
+    beforeChange: [protectArchiveLayout, async ({ data, operation, originalDoc, req }) => {
       const candidate = data.pathname === undefined ? originalDoc?.pathname : data.pathname
       if (candidate && (data.pathname !== undefined || data.kind !== undefined)) {
         const pathname = managedSchoolPath(candidate)
@@ -104,6 +118,12 @@ export const SchoolContent: CollectionConfig = {
       }
       const releasing = data._status === 'published'
         || (data._status === undefined && req.context.schoolReleaseWrite === true)
+      if (releasing) {
+        if((data.pageDesign??originalDoc?.pageDesign)?.archived)throw new APIError('Pulihkan halaman daripada arkib sebelum menerbitkan.',400)
+        const release = { ...originalDoc, ...data, home: { ...originalDoc?.home, ...data.home } }
+        await assertHomePhotoConsent(req, release)
+        await assertReleaseLinks(req, release)
+      }
       if ((data.kind ?? originalDoc?.kind) === 'event' && releasing) {
         const event = data.event === null ? null : { ...originalDoc?.event, ...data.event }
         const issue = eventPublicationIssue({
@@ -171,6 +191,7 @@ export const SchoolContent: CollectionConfig = {
     },
     calendarDay('date', 'Tarikh'),
     ...archiveFields,
+    { name: 'pageDesign', type: 'json', admin: { hidden: true } },
     localized('title', 'Tajuk', false, true),
     eventField,
     profileField,
@@ -178,6 +199,9 @@ export const SchoolContent: CollectionConfig = {
       name: 'sections', type: 'array', label: 'Bahagian halaman',
       fields: [
         localized('text', 'Teks', true, true),
+        { name: 'design', type: 'json', admin: { hidden: true } },
+        { name: 'layout', type: 'text', maxLength: 20 },
+        { name: 'destination', type: 'text', maxLength: 512 },
         { name: 'photos', type: 'upload', label: 'Gambar', relationTo: MEDIA, filterOptions: privateMediaImages, hasMany: true },
       ],
     },

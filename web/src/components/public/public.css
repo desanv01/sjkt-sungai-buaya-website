@@ -1,19 +1,4 @@
-@font-face {
-  font-family: "School Manrope";
-  src: url("../../fonts/manrope.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-}
-
-@font-face {
-  font-family: "School Tamil";
-  src: url("../../fonts/notosanstamil.woff2") format("woff2");
-  font-style: normal;
-  font-weight: 400 800;
-  font-display: swap;
-  unicode-range: U+0B80-0BFF, U+200C-200D, U+20B9, U+25CC;
-}
+@import './school-fonts.css';
 
 .school-ui {
   --brand: #122b43;
@@ -267,6 +252,9 @@
   text-underline-offset: .27em;
 }
 .school-inline-link:hover { text-decoration-thickness: 2px; }
+.school-ui .album-navigation { display:flex; flex-wrap:wrap; gap:0 24px; margin-block:12px; }
+.school-ui main > .album-navigation { margin-inline:auto; max-width:960px; padding-inline:24px; }
+.school-ui .album-navigation a { min-height:44px; color:var(--link); overflow-wrap:anywhere; }
 .school-arrow { flex: none; font-size: 1.16em; }
 .school-arrow-down { font-size: 1em; }
 .school-notices { border-block-start: 2px solid var(--accent); }
@@ -442,3 +430,135 @@ body:has(> .school-ui) { margin: 0; }
   font: inherit;
 }
 .school-archive-filter select:focus-visible { outline: 3px solid var(--focus); outline-offset: 3px; }
+
+/* Only adjacent banner faces travel, including the last-to-first wrap. */
+.school-ui .edition-stage { --travel:100%; touch-action:pan-y pinch-zoom; }
+.school-ui .edition-stage[data-direction="-1"] { --travel:-100%; }
+.school-ui .edition-stage .edition-slide[data-place] { transition:none; }
+.school-ui .edition-stage .edition-slide[aria-hidden="true"] { opacity:0; }
+.school-ui .edition-stage .edition-slide[data-place="hidden"] { visibility:hidden; }
+.school-ui .edition-controls button:not(.edition-dot) { min-width:44px; height:44px; }
+.school-ui .edition-controls span { font-size:.85rem; font-variant-numeric:tabular-nums; margin-inline:.5em; }
+.school-ui .edition-stage .portal-home-expand { z-index:1; }
+@keyframes school-arrive { from { transform:translateX(var(--travel)); } }
+@keyframes school-leave { from { transform:none; opacity:1; } to { transform:translateX(calc(-1 * var(--travel))); opacity:1; } }
+@keyframes school-fade-in { from { opacity:0; } }
+@keyframes school-fade-out { from { opacity:1; } }
+
+/* Stack slots on one grid cell, reserving a complete row for captions. */
+.school-ui .portal-home-carousel { container:stories / inline-size; }
+.school-ui .portal-home-carousel h2 a { text-decoration:none; }
+.school-ui .portal-home-carousel h2 a:is(:hover,:focus-visible) { text-decoration:underline; }
+.school-ui .portal-home-carousel-controls { align-items:center; row-gap:5px; margin-top:8px; }
+.school-ui .school-rotation-progress {
+  background:color-mix(in srgb, var(--link) 14%, transparent); height:4px; border-radius:4px;
+  overflow:hidden; margin-top:15px; flex:none;
+}
+.school-ui .school-rotation-progress span {
+  display:block; height:100%; background:var(--link); transform:scaleX(0); transform-origin:left;
+}
+.school-ui .school-rotation-position {
+  color:var(--head); font-weight:700; font-size:.875em; margin-inline:8px; font-variant-numeric:tabular-nums;
+}
+.school-ui :is(.portal-home-carousel-controls,.edition-controls) button.school-rotation-toggle {
+  display:inline-flex; gap:5px; align-items:center; justify-content:center;
+  width:auto; min-height:44px; height:auto; border-radius:24px; padding:6px 14px;
+  color:var(--link); background:var(--mist); font-size:.875em; font-weight:800;
+}
+.school-ui :is(.portal-home-carousel-controls,.edition-controls) button.school-rotation-toggle:is(:hover,:focus-visible) {
+  background:var(--link); color:white;
+}
+.school-ui .portal-home-slides {
+  --step:calc(100% + var(--home-gap)); --travel:var(--step); --columns:2;
+  overflow:clip; overflow-clip-margin:6px; grid-template-columns:repeat(var(--columns), minmax(0,1fr));
+}
+.school-ui .portal-home-slides[data-direction="-1"] { --travel:calc(-1 * var(--step)); }
+.school-ui .portal-home-slides[data-count="1"] { --columns:1; }
+.school-ui .portal-home-slides .portal-home-slide {
+  display:block; grid-area:1 / 1; min-width:0; overflow-wrap:anywhere;
+  transform:translateX(calc(var(--slot, 0) * var(--step)));
+}
+.school-ui .portal-home-slide[data-slot="-1"] { --slot:-1; }
+.school-ui .portal-home-slide[data-slot="1"] { --slot:1; }
+.school-ui .portal-home-slide[data-slot="2"] { --slot:2; }
+.school-ui .portal-home-slide[aria-hidden="true"] { pointer-events:none; }
+@container stories (width < 475px) {
+  .school-ui .portal-home-slides { --columns:1; }
+  .school-ui .portal-home-slides .portal-home-slide[data-slot="1"] { visibility:hidden; }
+  .school-ui .portal-home-slides .portal-home-slide[data-slot="2"] { display:none; }
+  .school-ui .portal-home-carousel-controls .portal-home-dot { width:25px; }
+}
+@keyframes school-lead {
+  from { box-shadow:inset 0 -5px var(--link); }
+  to { box-shadow:inset 0 -3px transparent; }
+}
+@keyframes school-story-step {
+  from { transform:translateX(calc(var(--slot, 0) * var(--step) + var(--travel))); visibility:visible; }
+  to { transform:translateX(calc(var(--slot, 0) * var(--step))); visibility:visible; }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .school-ui .edition-stage[data-motion="slide"] .edition-slide[data-place="current"] { animation:school-arrive 670ms cubic-bezier(.32,.72,.16,1); }
+  .school-ui .edition-stage[data-motion="slide"] .edition-slide[data-place="outgoing"] { animation:school-leave 670ms cubic-bezier(.32,.72,.16,1); }
+  .school-ui .edition-stage[data-motion="fade"] .edition-slide[data-place="current"] { animation:school-fade-in 670ms; }
+  .school-ui .edition-stage[data-motion="fade"] .edition-slide[data-place="outgoing"] { animation:school-fade-out 670ms; }
+  .school-ui .portal-home-slides:not([data-motion=none]) .portal-home-slide[data-slot="0"] > a { animation:school-lead 1.6s .35s ease-out; }
+  .school-ui .portal-home-slides[data-motion=slide] .portal-home-slide { animation:school-story-step 670ms cubic-bezier(.32,.72,.16,1); }
+  .school-ui .portal-home-slides[data-motion=fade] .portal-home-slide { animation:school-fade-in 670ms ease; }
+  .school-ui .portal-home-shortcuts a { transition:color 180ms, transform 180ms; }
+  .school-ui .portal-home-shortcuts a:is(:hover,:focus-visible) { transform:translateY(-3px); color:var(--link); }
+}
+
+.school-ui .photo-lightbox[open] { display:grid; grid-template-rows:auto minmax(0,1fr) auto; overflow:auto; }
+.school-ui .photo-lightbox .photo-controls > :is(output,button) { min-width:0; overflow-wrap:anywhere; }
+.school-ui .photo-lightbox .photo-controls button:focus-visible, .school-ui .photo-stage:focus-visible { outline:3px solid white; outline-offset:-3px; }
+.school-ui .photo-lightbox .photo-caption { min-width:0; display:grid; align-items:center; justify-items:center; }
+.school-ui .photo-lightbox .photo-caption > * { grid-area:1/1; min-width:0; }
+.school-ui .photo-lightbox .photo-caption span { max-height:max(1lh, 16dvh); overflow:hidden; }
+.school-ui .photo-lightbox .photo-caption span[aria-hidden=true] { visibility:hidden; height:1lh; }
+.school-ui .photo-lightbox .photo-caption-full {
+  min-height:0; overflow:auto; overscroll-behavior:contain; background:#060910; padding:12px 18px;
+  font-size:calc(15px * var(--page-scale,1)); line-height:1.6; overflow-wrap:anywhere;
+}
+.school-ui .photo-lightbox .photo-caption-full:focus-visible { outline:3px solid white; outline-offset:-4px; }
+.school-ui .photo-lightbox .photo-stage[data-zoom=false] { touch-action:pan-y pinch-zoom; }
+.school-ui .photo-lightbox .photo-stage[data-zoom=true] { cursor:grab; }
+.school-ui .photo-lightbox .photo-stage[data-zoom=true]:active { cursor:grabbing; }
+
+/* Edition stories can be opened from the homepage or on their own route. */
+.school-ui .edition-dialog .edition-zoom { width:auto; border-radius:20px; padding-inline:1em; margin:-48px auto 8px 0; }
+.school-ui .edition-dialog .portal-home-banner-image { outline-offset:-4px; }
+.school-ui .edition-dialog .portal-home-banner-image[data-zoomed=true] img { width:max(1200px,160%); max-width:none; }
+body:has(.school-ui dialog[open]) { overflow:hidden; }
+
+/* The same photo dialog is mounted on the homepage, album, report and edition pages. */
+.school-ui .school-photo-viewer .photo-lightbox {
+  width:min(1300px,96vw); max-width:96vw; max-height:96dvh; padding:0; border:0; border-radius:14px;
+  color:white; background:#101523; grid-template-columns:minmax(0,1fr); overscroll-behavior:contain;
+}
+.school-ui .school-photo-viewer .photo-lightbox::backdrop { background:#050a1bd9; }
+.school-ui .photo-lightbox .photo-controls {
+  display:flex; align-items:center; justify-content:space-between; text-align:center; gap:6px; padding:8px;
+  font-size:calc(15px * var(--page-scale,1)); overflow-wrap:anywhere;
+}
+.school-ui .photo-lightbox .photo-controls button {
+  color:white; border:1px solid #ffffff75; background:transparent; border-radius:24px;
+  min-height:44px; min-width:44px; padding:6px 10px;
+}
+.school-ui .photo-lightbox .photo-controls button:hover { background:white; color:#13233a; }
+.school-ui .photo-lightbox .photo-controls:last-child button { flex:none; }
+.school-ui .photo-lightbox .photo-controls output { flex:none; font-size:.85em; }
+.school-ui .photo-lightbox .photo-stage { overscroll-behavior:contain; overflow:auto; min-height:0; max-height:70dvh; }
+.school-ui .photo-lightbox .photo-stage[data-zoom=false] img {
+  height:100%; max-height:68dvh; object-fit:contain; background:#060910 center / contain no-repeat;
+}
+.school-ui .photo-lightbox .photo-stage[data-zoom=true] img { width:max(150%,1200px); height:auto; max-width:none; }
+.school-ui .school-photo-viewer .photo-lightbox[open] { height:min(92dvh,1200px); }
+@media (max-width:440px) {
+  .school-ui .photo-lightbox .photo-controls { padding:8px 6px; gap:5px; }
+  .school-ui .photo-lightbox .photo-controls button { padding:5px; }
+  .school-ui .photo-lightbox .photo-controls:first-child { display:grid; grid-template-columns:1fr 1fr; }
+  .school-ui .photo-lightbox .photo-controls output { grid-column:1/-1; grid-row:2; }
+}
+
+.school-ui .photo-lightbox .photo-stage img[data-loaded] { background-image:none !important; }
+.school-ui .portal-home-slide img { background:var(--mist); }

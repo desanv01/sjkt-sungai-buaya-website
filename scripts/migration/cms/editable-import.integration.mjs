@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { randomBytes } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { readSchoolPublicRoutes, readSchoolPublicSnapshot } from '../../../web/src/cms/published.ts'
+import { saveTeacherDraft } from '../../../web/src/cms/author-draft.ts'
 import { publicSample } from '../../../web/src/lib/public/content.ts'
 import { migrations } from '../../../web/src/migrations/index.ts'
 import { openCms } from './cms-runtime.mjs'
@@ -17,7 +18,7 @@ assert.equal(process.env.S3_BUCKET, database.pathname.slice(1).replaceAll('_', '
 assert.equal(process.env.SCHOOL_CMS_SCHEMA_PUSH, 'false', 'Apply reviewed migrations without schema push')
 const { raw, receipt } = fixtureIntake()
 const { pages, inventorySha256 } = verifyIntake(raw, receipt)
-const { payload, config, handleEndpoints, storeFor } = await openCms()
+const { payload, config, createLocalReq, handleEndpoints, storeFor } = await openCms()
 const options = { inventorySha256 }
 const password = randomBytes(24).toString('hex')
 const origin = process.env.SCHOOL_CMS_ORIGIN
@@ -214,28 +215,45 @@ try {
     }))
   }
 
-  const native = await ok(await request(recordPath + '?draft=true', {
-    method: 'PATCH', token: teacherToken,
-    data: { _status: 'draft', sections: [
-      { text: { ms: 'Perenggan galeri guru' }, photos: photos.map(({ id }) => id) },
-      { text: { ms: 'Catatan penerangan guru' }, photos: [] },
-    ] },
-  }), 'Save native teacher sections')
-  const reordered = native.doc.sections.toReversed().map((section) => ({
-    ...section, photos: section.photos.toReversed(),
-  }))
-  const before = await ok(await request(recordPath + '?draft=true', { token: teacherToken }), 'Read assigned draft')
-  const edits = before.archiveEdits.map((row) => ({
-    ...row, value: row.sourceKey === bodyKey ? bodyEdit : row.sourceKey === photoKey ? captionEdit : row.value,
-  }))
-  const denied = await request(recordPath + '?draft=true', {
-    method: 'PATCH', token: teacherToken, data: { archiveEdits: edits.slice(1), _status: 'draft' },
+  // The staff editor authenticates the session and saves only through the
+  // revision-checked workflow. A raw collection write must still be forbidden.
+  const initialSections = [
+    { text: { ms: 'Perenggan galeri guru' }, photos: photos.map(({ id }) => id) },
+    { text: { ms: 'Catatan penerangan guru' }, photos: [] },
+  ]
+  const rawWrite = await request(recordPath + '?draft=true', {
+    method: 'PATCH', token: teacherToken, data: { _status: 'draft', sections: initialSections },
   })
-  assert.equal(denied.status, 400)
-  const saved = await ok(await request(recordPath + '?draft=true', {
-    method: 'PATCH', token: teacherToken, data: { archiveEdits: edits, sections: reordered, _status: 'draft' },
-  }), 'Save text and caption')
-  assert.deepEqual(saved.doc.archiveEdits.map(({ id }) => id), before.archiveEdits.map(({ id }) => id))
+  assert.equal(rawWrite.status, 403, 'A teacher cannot bypass the editor through a raw draft write')
+  const readDraft = async () => ok(await request(recordPath + '?draft=true', { token: teacherToken }), 'Read assigned draft')
+  const initial = await readDraft()
+  const { revisionId } = await ok(await request(recordPath + '/workflow', { token: teacherToken }), 'Read assigned revision')
+  async function saveSections(expectedRevision, sections, archiveEdits) {
+    const headers = new Headers({ Cookie: 'vasu-school-token=' + teacherToken, Origin: origin })
+    const { user } = await payload.auth({ headers })
+    assert.equal(user?.id, teacher.id)
+    assert.equal(user.role, 'contributor')
+    const req = await createLocalReq({ user }, payload)
+    return saveTeacherDraft(req, id, {
+      expectedRevision, name: initial.name, title: initial.title, date: initial.date ?? '',
+      sections, archiveEdits,
+    })
+  }
+  const native = await saveSections(revisionId, initialSections)
+  assert.equal(native.status, 'draft')
+  const before = await readDraft()
+  const reordered = before.sections.toReversed().map(({ id, text, photos }) => ({
+    id, text, photos: photos.toReversed(),
+  }))
+  const edits = before.archiveEdits.map(({ sourceKey, value }) =>
+    sourceKey === bodyKey ? bodyEdit : sourceKey === photoKey ? captionEdit : value ?? '')
+  await assert.rejects(saveSections(native.revisionId, reordered, edits.slice(1)), { status: 400 })
+  await assert.rejects(saveSections(revisionId, reordered, edits), { status: 409 })
+  const result = await saveSections(native.revisionId, reordered, edits)
+  assert.equal(result.status, 'draft')
+  const saved = await readDraft()
+  assert.deepEqual(saved.archiveEdits.map(({ id }) => id), before.archiveEdits.map(({ id }) => id))
+  assert.deepEqual(saved.sections.map(({ id }) => id), reordered.map(({ id }) => id))
   assert.equal((await routes()).has(activityPath), false)
 
   async function command(action, token, extra = {}) {
@@ -261,7 +279,7 @@ try {
   const teacherDraft = await ok(await request(recordPath + '?draft=true', { token: teacherToken }),
     'Read a teacher draft after an unrelated source update')
   assert.deepEqual(teacherDraft.sections.map(({ id, text, photos }) => ({ id, text, photos })),
-    saved.doc.sections.map(({ id, text, photos }) => ({ id, text, photos })))
+    saved.sections.map(({ id, text, photos }) => ({ id, text, photos })))
   assert.deepEqual(teacherDraft.sections[1].photos, photos.map(({ id }) => id).toReversed())
   assert.equal(teacherDraft.archiveEdits.find(({ sourceKey }) => sourceKey === bodyKey).value, bodyEdit)
   assert.equal(teacherDraft.archiveEdits.find(({ sourceKey }) => sourceKey === photoKey).value, captionEdit)
@@ -283,7 +301,9 @@ try {
   })
   await ok(await command('unpublish', publisherToken), 'Withdraw release')
   assert.deepEqual((await routes()).get(activityPath), { state: 'withdrawn' })
-  await ok(await command('restore', publisherToken, { restoreVersion: release.id }), 'Restore release')
+  await ok(await command('restore', publisherToken, { restoreVersion: release.id }), 'Restore release as draft')
+  assert.deepEqual((await routes()).get(activityPath), { state: 'withdrawn' })
+  await ok(await command('publish', publisherToken), 'Publish reviewed restoration')
   assert.deepEqual((await routes()).get(activityPath), published)
   console.log('Synthetic CMS passed mounted homepage inheritance and removal, guarded adoption, transaction rollback, replay, caption publication, staff block and photo order, source conflict, withdrawal, and restore.')
 } finally {

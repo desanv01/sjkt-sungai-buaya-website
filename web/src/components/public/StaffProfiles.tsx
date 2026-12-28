@@ -3,15 +3,15 @@ import type { ProfileListing, PublicProfile } from "../../domain/profile";
 import { localize, localizedHref, type Locale, type Localized } from "../../lib/public/content";
 import { Words } from "./PublicChrome";
 
-const directoryTitle = { ms: "Profil warga sekolah", ta: "பள்ளிப் பணியாளர் சுயவிவரங்கள்" };
-const detailsTitle = { ms: "Butiran profil", ta: "சுயவிவரம்" };
-const skillsTitle = { ms: "Kemahiran", ta: "திறன்கள்" };
-const updatesTitle = { ms: "Karya dan kemas kini", ta: "எழுதிய பதிவுகள்" };
+const directoryTitle = { ms: "Profil warga sekolah", en: "School staff profiles", ta: "பள்ளிப் பணியாளர் சுயவிவரங்கள்" };
+const detailsTitle = { ms: "Butiran profil", en: "Profile details", ta: "சுயவிவரம்" };
+const skillsTitle = { ms: "Kemahiran", en: "Skills", ta: "திறன்கள்" };
+const updatesTitle = { ms: "Karya dan kemas kini", en: "Posts and updates", ta: "எழுதிய பதிவுகள்" };
 const detailLabels = [
-  ["role", { ms: "Jawatan", ta: "பதவி" }],
-  ["biography", { ms: "Biografi", ta: "வாழ்க்கைக் குறிப்பு" }],
-  ["education", { ms: "Pendidikan", ta: "கல்வி" }],
-  ["experience", { ms: "Pengalaman", ta: "அனுபவம்" }],
+  ["role", { ms: "Jawatan", en: "Position", ta: "பதவி" }],
+  ["biography", { ms: "Biografi", en: "Biography", ta: "வாழ்க்கைக் குறிப்பு" }],
+  ["education", { ms: "Pendidikan", en: "Education", ta: "கல்வி" }],
+  ["experience", { ms: "Pengalaman", en: "Experience", ta: "அனுபவம்" }],
 ] as const;
 
 function profileLocale(value: Localized, locale: Locale): Locale {
