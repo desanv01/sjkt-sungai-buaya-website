@@ -459,7 +459,7 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
           }}><span className="fs-long-review">{t(action)}</span>
           <span className="fs-short-review">{shortReview}</span></button>
         <button disabled={toolbarDisabled} className="fs-account" title={t('account') + ' · ' + name} aria-label={t('account') + ' · ' + accountInitial + ' ' + t(role)} onClick={() => show('account')}>
-          <span>{accountInitial}</span><b>{t(role)}</b>
+          <span>{accountInitial}</span>{' '}<b>{t(role)}</b>
         </button>
       </div>
     </header>
