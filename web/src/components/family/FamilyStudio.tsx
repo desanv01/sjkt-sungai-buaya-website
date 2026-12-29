@@ -176,7 +176,7 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
   const saveStatus = label === 'saved' && draft.savedAt ? t(label) + ' ' + draft.savedAt : t(label)
   const previewLabel = preview ? t('edit') : l('Pratonton penuh','Full preview','முழு முன்னோட்டம்')
   const accountInitial = name.slice(0,1).toLocaleUpperCase()
-  const viewportLabel = width + ' px · ' + Math.round(scale * 100) + '%'
+  const viewportLabel = !space.viewport ? '— px · —%' : width + ' px · ' + Math.round(scale * 100) + '%'
   const action = owner ? 'approve' : 'submit'
   const shortReview = l('Semak','Review','மீளாய்வு')
   const actionLabel = t(action).toLowerCase().includes(shortReview.toLowerCase())
@@ -407,7 +407,7 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
     else if (!await draft.run() && draft.hasConflict()) show('compare')
   }
 
-  return <main ref={workspace} className="family-studio" lang={ui} data-full={preview} data-tools={open}
+  return <main ref={workspace} className="family-studio" lang={ui} data-full={preview} data-tools={!space.viewport && panel === undefined ? 'auto' : open}
     onFocusCapture={event=>{
       if(event.target.closest('.fs-scroll') && event.target.matches('input,select,textarea,[contenteditable=true]'))lastField.current=event.target
     }}
@@ -424,7 +424,7 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
         saveOrContinue()
       }
     }}>
-    {starting && <div className="fs-alert" role="status">
+    {starting && <div className="fs-alert fs-starting" role="status">
       {l('Memuatkan editor…','Loading editor…','தொகுப்பான் ஏற்றப்படுகிறது…')}
     </div>}
     <header className="fs-header" inert={starting} aria-busy={starting}>
@@ -525,10 +525,10 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
     <div className="fs-workspace" inert={starting} data-work={open && tool ? tool : undefined}>
       <div className="fs-canvas" inert={open && space.viewport < 800}>
         <div className="fs-stage" ref={stage}>
-          <div className="fs-paper" style={{width:width * scale}}>
+          <div className="fs-paper" style={space.width ? {width:width * scale} : undefined}>
             <iframe ref={frame} key={frameKey} title={t('preview') + ' · ' + t('home')} onLoad={sync}
               src={'/staff/family/frame?lang=' + lang} referrerPolicy="same-origin"
-              style={{width, height:Math.ceil(space.height / scale), transform:'scale(' + scale + ')'}}/>
+              style={space.width ? {width, height:Math.ceil(space.height / scale), transform:'scale(' + scale + ')'} : undefined}/>
           </div>
         </div>
       </div>
