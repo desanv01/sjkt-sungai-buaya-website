@@ -43,6 +43,9 @@ jobs:
       - name: Rehearse migration and curated recovery with synthetic fixtures
         run: node --test scripts/migration/migration.test.mjs ops/release/curated-public.test.mjs
 
+      - name: Verify laptop service and encrypted recovery controls
+        run: node --test ops/laptop/connection-check.test.cjs ops/laptop/management.test.cjs ops/laptop/menu.test.cjs ops/laptop/recovery.test.cjs
+
       - name: Test production release preflight with synthetic fixtures
         run: node --test ops/release/production-preflight.test.mjs
 
