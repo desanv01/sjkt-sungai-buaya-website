@@ -43,6 +43,9 @@ jobs:
       - name: Rehearse migration and curated recovery with synthetic fixtures
         run: node --test scripts/migration/migration.test.mjs ops/release/curated-public.test.mjs
 
+      - name: Verify laptop service and encrypted recovery controls
+        run: node --test ops/laptop/connection-check.test.cjs ops/laptop/management.test.cjs ops/laptop/menu.test.cjs ops/laptop/recovery.test.cjs
+
       - name: Test production release preflight with synthetic fixtures
         run: node --test ops/release/production-preflight.test.mjs
 
@@ -85,6 +88,15 @@ jobs:
 
       - name: Install locked dependencies
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web ci --no-audit --no-fund
+
+      - name: Rehearse a clean Linux production build and local routes
+        env:
+          SCHOOL_CMS_ENABLED: 'false'
+          SCHOOL_TEACHER_PREVIEW_DEV: '0'
+        run: |
+          node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run build
+          node scripts/ci/production-smoke.mjs web
+          node scripts/ci/production-smoke.mjs web --invalid-cms
 
       - name: Start disposable CMS services
         run: |

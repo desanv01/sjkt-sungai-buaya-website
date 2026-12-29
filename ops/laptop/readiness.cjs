@@ -3,7 +3,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const assert = require('node:assert/strict')
 
-module.exports = async function readiness({ env, web }) {
+function profile({ env }) {
   assert.equal(new URL(env.DATABASE_URL).host, '127.0.0.1:35466')
   assert.equal(new URL(env.DATABASE_URL).pathname, '/school_v3')
   assert.equal(env.S3_ENDPOINT, 'http://127.0.0.1:38366')
@@ -12,20 +12,24 @@ module.exports = async function readiness({ env, web }) {
   assert.equal(env.SCHOOL_CMS_SCHEMA_PUSH, 'false')
   assert.equal(env.SCHOOL_CMS_LOCAL_OWNER_SETUP, 'false')
   assert.equal(env.SCHOOL_PUBLICATION_SCHEDULING, 'false')
-  const { Client } = require(path.join(web, 'node_modules/pg'))
-  const { S3Client, HeadBucketCommand } = require(path.join(web, 'node_modules/@aws-sdk/client-s3'))
+}
 
+function archive({ env }) {
   for (const file of [env.SCHOOL_PUBLISHED_ARTWORK_FILE, ...['published-home.json', 'published-site.json']
     .map(name => path.join(env.SCHOOL_PUBLISHED_ARCHIVE_DIR, name))]) {
     if (!JSON.parse(fs.readFileSync(file, 'utf8'))) throw Error('archive')
   }
   if (!fs.readdirSync(path.join(env.SCHOOL_PUBLISHED_ARCHIVE_DIR, 'derivatives')).length) throw Error('archive')
+}
+
+async function database({ env, web }) {
+  const { Client } = require(path.join(web, 'node_modules/pg'))
   const db = new Client({ connectionString: env.DATABASE_URL, connectionTimeoutMillis: 3000, query_timeout: 5000 })
   try {
     await db.connect()
     const applied = new Set((await db.query('SELECT name FROM payload_migrations')).rows.map(row => row.name))
     // Check the schema required by the running build, even while the next version is being prepared.
-    const manifest = path.join(web,'.next','school-migrations.ts')
+    const manifest = path.join(web, '.next', 'school-migrations.ts')
     const expected = [...fs.readFileSync(fs.existsSync(manifest) ? manifest : path.join(web, 'src/migrations/index.ts'), 'utf8')
       .matchAll(/\bname:\s*['"]([\w-]+)['"]/g)].map(match => match[1])
     if (!expected.length || expected.some(name => !applied.has(name))) throw Error('migrations')
@@ -35,6 +39,10 @@ module.exports = async function readiness({ env, web }) {
   } finally {
     await db.end()
   }
+}
+
+async function buckets({ env, web }) {
+  const { S3Client, HeadBucketCommand } = require(path.join(web, 'node_modules/@aws-sdk/client-s3'))
   const s3 = new S3Client({
     endpoint: env.S3_ENDPOINT, region: env.S3_REGION, forcePathStyle: true, maxAttempts: 1,
     credentials: { accessKeyId: env.S3_ACCESS_KEY_ID, secretAccessKey: env.S3_SECRET_ACCESS_KEY },
@@ -52,3 +60,12 @@ module.exports = async function readiness({ env, web }) {
     s3.destroy()
   }
 }
+
+async function readiness(settings) {
+  profile(settings)
+  archive(settings)
+  await database(settings)
+  await buckets(settings)
+}
+
+module.exports = Object.assign(readiness, { profile, archive, database, buckets })

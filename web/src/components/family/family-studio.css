@@ -78,6 +78,10 @@
 .fs-language select{padding:6px 2px;min-height:36px;font-weight:730;color:var(--ink)}
 .fs-toggle{margin-left:8px}
 .fs-alert{justify-content:center;background:#eaf4ff;color:#194272;padding:6px 16px;max-height:28dvh;overflow:auto}
+.fs-starting{
+  position:absolute;z-index:2;inset:55% 0 auto;margin-inline:auto;
+  width:max-content;max-width:95%;border-radius:8px;pointer-events:none;
+}
 .fs-alert[role=alert]{background:#fff2e7;color:#923505}
 .fs-alert button{text-decoration:underline;flex:none}
 .fs-alert>span{min-width:0;overflow-wrap:anywhere}
@@ -96,7 +100,15 @@
   height:100%;border-radius:8px;overflow:hidden;
   box-shadow:0 0 0 1px #182e4512,0 2px 6px #192d4910,0 12px 42px #192d490c;background:#fff;
 }
-.fs-paper iframe{display:block;transform-origin:top left;border:0}
+/* Reserve the default inspector and preview geometry before ResizeObserver
+   supplies the measured scale. Explicit tool routes open at every width. */
+@media(max-width:959px){
+  .family-studio[data-tools=auto] .fs-workspace .fs-panel{display:none}
+}
+.fs-paper{width:100%}
+@media(max-width:999px){.fs-paper{width:min(768px,100%)}}
+@media(max-width:699px){.fs-paper{width:min(390px,100%)}}
+.fs-paper iframe{display:block;width:100%;height:100%;transform-origin:top left;border:0}
 .fs-panel{width:clamp(342px,26vw,410px);display:flex;flex-direction:column;background:white;border-left:1px solid var(--line)}
 .fs-panel-header{padding:10px 14px;min-height:64px}
 .fs-panel-header h2{margin-right:auto;font-size:17px}

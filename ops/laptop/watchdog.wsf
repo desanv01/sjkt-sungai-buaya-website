@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<job id="SchoolWatchdog">
+  <script language="JScript"><![CDATA[
+    // A console-subsystem program started directly by Task Scheduler may
+    // flash its window. WScript uses SW_HIDE and waits for its exact child.
+    var shell = new ActiveXObject("WScript.Shell");
+    var files = new ActiveXObject("Scripting.FileSystemObject");
+    var args = WScript.Arguments;
+    if (args.length !== 2 || !files.FileExists(args(0)) || !files.FileExists(args(1))) WScript.Quit(64);
+    var command = '"' + args(0) + '" "' + args(1) + '" watch';
+    WScript.Quit(shell.Run(command, 0, true));
+  ]]></script>
+</job>
