@@ -1,10 +1,12 @@
 'use strict'
 const { spawn } = require('node:child_process')
-const { createHash } = require('node:crypto')
+const { createHash, randomBytes } = require('node:crypto')
 const fs = require('node:fs')
 const net = require('node:net')
 const path = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
+const { guardedConfig } = require('./guard.cjs')
+const { append } = require('./journal.cjs')
 const readiness = require('./readiness.cjs')
 const { recheckConnection } = require('./connection-check.cjs')
 
@@ -20,10 +22,10 @@ async function free(port) {
   })
 }
 
-async function alive(port, host) {
+async function alive(port, host, token) {
   try {
     const response = await fetch('http://' + loopback + ':' + port + '/', {
-      method: 'HEAD', redirect: 'manual', headers: { Host: loopback + ':' + host },
+      method: 'HEAD', redirect: 'manual', headers: { Host: loopback + ':' + host, ...(token && { 'X-School-Proxy': token }) },
       signal: AbortSignal.timeout(6000),
     })
     return response.status >= 200 && response.status < 400
@@ -43,21 +45,30 @@ function control(channel, command) {
 }
 
 async function closeChild(child) {
-  if (!child || child.exitCode !== null || child.signalCode) return
+  if (!child?.pid || child.exitCode !== null || child.signalCode) return
   await new Promise(resolve => {
     const timer = setTimeout(() => child.kill(), 20000)
-    child.once('exit', () => { clearTimeout(timer); resolve() })
+    child.once('close', () => { clearTimeout(timer); resolve() })
     if (child.connected) child.send('drain-school-service', () => {})
     else child.kill()
   })
+}
+
+function controlChannel({ env, src, front = 3433 }) {
+  const id = hash('school-laptop-control/' + env.SCHOOL_PILOT_MAINTENANCE_SECRET + '/' + front)
+  const channel = process.platform === 'win32' ? '\\\\.\\pipe\\school-' + id : path.join(src, 'service.sock')
+  return channel
+}
+
+function supervisorState(profile) {
+  return control(controlChannel(profile), 'status')
 }
 
 async function service(profile, command) {
   const { node, web, src, env, front = 3433, back = 3434, config = path.join(__dirname, 'Caddyfile'),
     check = readiness, app = path.join(web, 'node_modules/next/dist/bin/next') } = profile
   const proxy = path.join(src, 'tools/caddy.exe')
-  const id = hash('school-laptop-control/' + env.SCHOOL_PILOT_MAINTENANCE_SECRET + '/' + front)
-  const channel = process.platform === 'win32' ? '\\\\.\\pipe\\school-' + id : path.join(src, 'service.sock')
+  const channel = controlChannel(profile)
   const stopToken = hash('stop-school-service/' + env.SCHOOL_PILOT_MAINTENANCE_SECRET + '/' + front)
   const status = () => control(channel, 'status')
   const message = value => console.log('School service ' + value + ' on ' + loopback + ':' + front)
@@ -87,22 +98,27 @@ async function service(profile, command) {
   await Promise.all([free(front), free(back)])
   if (command !== 'run') {
     await check(profile)
-    const supervisor = spawn(node, [process.argv[1], 'run'], {
-      cwd: process.cwd(), detached: true, windowsHide: true, stdio: 'ignore',
+    const supervisor = spawn(node, [profile.entry || process.argv[1], 'run'], {
+      cwd: process.cwd(), env: profile.entry ? { ...process.env, SCHOOL_OPS_CHILD: '1' } : process.env,
+      detached: true, windowsHide: true, stdio: 'ignore',
     })
+    supervisor.on('error', () => { supervisor.failed = true })
     supervisor.unref()
     for (let i = 0; i < 180; i++) {
       await delay(500)
-      if (supervisor.exitCode !== null) throw Error('Supervisor exited')
+      if (supervisor.failed || supervisor.exitCode !== null) throw Error('Supervisor exited')
       if ((await status()) === 'ready' && await alive(front, front)) return message('ready')
     }
     throw Error('Startup timed out')
   }
+  const token = profile.guardProxy ? randomBytes(32).toString('hex') : undefined
+  const privateConfig = token && guardedConfig(fs.readFileSync(config, 'utf8'), front, back, token)
+  const appEnv = token ? { ...env, SCHOOL_PROXY_PORT: String(back), SCHOOL_PROXY_TOKEN: token } : env
   let stopping = false, phase = 'starting', appChild, caddyChild
   const report = next => {
     if (next === phase) return
     phase = next
-    fs.appendFileSync(path.join(src, 'service-events.log'), new Date().toISOString() + ' ' + next + '\n')
+    append(src, 'service-events', next)
   }
   const stop = () => { stopping = true; report('stopping') }
   const server = net.createServer(socket => {
@@ -139,20 +155,24 @@ async function service(profile, command) {
           report('starting app')
           appChild = startChild(node, ['--require', path.join(__dirname, 'drain.cjs'), app, 'start',
             '--hostname', loopback, '--port', String(back)],
-          { cwd: web, env, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
+          { cwd: web, env: appEnv, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
           for (let i = 0; i < 45 && !dead(appChild) && !stopping; i++) {
-            if (await alive(back, front)) break
+            if (await alive(back, front, token)) break
             await pause(500)
           }
         }
         if (stopping) break
-        if (dead(appChild) || !(await alive(back, front))) throw Error('app')
+        if (dead(appChild) || !(await alive(back, front, token))) throw Error('app')
         if (dead(caddyChild)) {
           await free(front)
           report('starting proxy')
-          caddyChild = startChild(proxy, ['run', '--config', config, '--adapter', 'caddyfile'],
+          caddyChild = startChild(proxy, ['run', '--config', token ? '-' : config, '--adapter', 'caddyfile'],
             { cwd: src, env: { SystemRoot: process.env.SystemRoot, APPDATA: src, LOCALAPPDATA: src,
-              TEMP: src, TMP: src, USERPROFILE: src }, stdio: 'ignore' })
+              TEMP: src, TMP: src, USERPROFILE: src }, stdio: token ? ['pipe', 'ignore', 'ignore'] : 'ignore' })
+          if (token) {
+            caddyChild.stdin.on('error', () => {})
+            caddyChild.stdin.end(privateConfig)
+          }
           await pause(1000)
         }
         if (stopping) break
@@ -181,4 +201,4 @@ async function service(profile, command) {
   }
 }
 
-module.exports = { service }
+module.exports = { service, supervisorState, free }

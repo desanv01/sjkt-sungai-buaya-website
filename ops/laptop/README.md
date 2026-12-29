@@ -13,31 +13,50 @@ The older review at 3422 is independent. Keep both storage services and all app 
 
 ## Existing review laptop
 
-Run from the school's working directory. The following wrappers belong to the private operator kit. They use the school-only Node toolchain and a private state directory outside the web tree. The Docker engine must already be running.
+Keep the Windows account signed in and Docker Desktop available. Open the [visitor site](http://127.0.0.1:3433/) or [staff dashboard](http://127.0.0.1:3433/staff/family) only on this computer. The managed profile rejects direct app requests on 3434 and requests with another browser origin. A one-launch credential travels through Caddy to the app. It stays in memory. Treat access to the Windows account as privileged.
+
+Use PowerShell from the school working directory and the protected operator kit. Set these two variables once in the current shell.
 
 ```powershell
-node .school-local/v3-run/data.cjs status
-node .school-local/v3-run/data.cjs up
-node .school-local/v3-run/service.cjs health
-node .school-local/v3-run/service.cjs start
-node .school-local/v3-run/service.cjs status
+$node = '.cache/toolchain/node_modules/node/bin/node.exe'
+$ops = '.school-local/v3-run/phase5-ops.cjs'
+& $node $ops status
+& $node $ops diagnose
 ```
 
-Use `data.cjs up` when services are absent or stopped. Changing Compose configuration may recreate the containers on existing volumes. Do that only in a maintenance window. Confirm the school origin opens on this computer at http://127.0.0.1:3433/ and check a permitted staff action after sign-in.
+| Task | Command | What to expect |
+| --- | --- | --- |
+| Start | `& $node $ops start` | Checks the two existing containers, readiness and school page. A successful start clears a manual stop. |
+| Stop | `& $node $ops stop` | Stops the app and proxy. A persistent hold prevents automatic restarts. Docker data stays attached. |
+| Restart | `& $node $ops restart` | Check for active edits first. The controller checks data readiness before draining the app. |
+| Status | `& $node $ops status` | Displays failed checks, the last verified backup time in UTC, free space and startup status. |
+| Diagnose | `& $node $ops diagnose` | Prints the build, listeners, component checks, backup state and recent watchdog failures. A failed readiness check returns exit code 1. |
+| Verify automatic startup | `& $node $ops schedule-status` | Shows sign-in, interval, last result and next scheduled time for this user. |
 
-To restart the proxy and app in one command, run `node .school-local/v3-run/service.cjs restart`. The database and storage remain attached. To end a session, run `node .school-local/v3-run/service.cjs stop`. Stop the data services separately with `node .school-local/v3-run/data.cjs stop` if needed. Never use volume deletion as a repair.
+The older raw service and data wrappers bypass these controls. Reserve them for a supervised release procedure under an explicit maintenance hold. To stop the Docker services for planned maintenance, first stop the school site using the managed command. Never delete data volumes to repair a startup problem.
 
-The supervisor checks the archive projections, artwork, derivative directory, registered migrations, restricted app login, base page count, edition schema, authenticated bucket access and anonymous listing denial. It checks the home response through both listeners, restarts a failed child and backs off after repeated faults. On a dependency failure it stops the app and the proxy returns a generic maintenance error. Status changes are recorded in the private `service-events.log`. Check `health` for data readiness separately from `status` for the web process.
+### One-time setup and reversal
 
-Restart policies cover failed containers while Docker runs. The supervisor itself is a detached user process. No task, service, login hook or power policy is installed. After logout, reboot, a supervisor crash or Docker shutdown, have an authorised operator inspect the services and relaunch as needed. The browser, application and database may need more time to recover than the synthetic fixture.
+After the release and backup have been tested, run `& $node $ops plan` to validate the proposed task in memory. Run `& $node $ops install` to register it for the current user. Confirm `schedule-status` shows enabled, hidden, limited, sign-in and a five-minute interval. Repeating install leaves the matching task intact. A task with another identity or command is refused. `& $node $ops uninstall` removes only this registration. It leaves the current service running and preserves the manual stop state, backups and data.
+
+The task runs a hidden Windows Script Host launcher after sign-in and every five minutes in this user session. It checks existing school containers through the local Docker Desktop Linux engine. It can start stopped containers by verified ID. It will never create replacements, change the Docker daemon, restart another project or start Docker Desktop. Delayed dependencies trigger bounded retries and another check at the next interval. A stopped container can be started once per check. A container that repeatedly exits may be retried at each five-minute interval. Use the managed stop command and inspect the school container before another start if it continues to fail. A missing, paused or changed container needs operator review. The supervisor monitors the app and Caddy separately. Publication scheduling stays off.
+
+A watch pass also invokes the approved backup policy after a healthy result. With no approved quiet window the backup is deferred. Treat a manual `watch` as a real scheduled operation. Confirm an actual sign-in and a missed check in an agreed window before claiming recovery after reboot. The task provides no service before a user signs in.
+
+### Interpreting problems
+
+- If Docker is unavailable, check Docker Desktop for this account, then rerun status. If the project configuration has changed, compare the pinned images, private volume names and local ports with `compose.yaml` before approving repairs.
+- If archive, database or bucket checks fail, preserve all data. Check approved projections and derivatives, migrations, role grants, authenticated bucket access and anonymous denial. Some earlier storage containers lack a Docker healthcheck. The controller always runs the authenticated checks.
+- If direct access or foreign-origin protection fails, check for an older unmanaged supervisor. In a quiet window use the managed restart and check diagnostics again. Never expose the school to a LAN to troubleshoot.
+- Disk usage at 90% or above needs review. Verify backup destination capacity before copying. Keep approved backups, recordings and rollback builds.
+- If the last automatic check is over 15 minutes old, inspect `schedule-status` and `phase5-backup.cjs status`. Confirm the export or copy has ended and the destination is responsive before retrying. Never interrupt a running backup or clear its maintenance hold to silence a warning. The task ignores overlapping runs and has no forced timeout during recovery.
+- The protected `service-events.log` records supervisor phases. `watchdog.log` records periodic readiness results. Each rotates at 256 KiB with one prior copy. The reported percentage covers watchdog samples retained for the last 24 hours. It does not measure all browser requests. Check the backup status separately.
 
 ## Maintenance and recovery
 
-1. Finish staff edits and stop editorial writes. Stop the supervised app. Keep scheduling, direct uploads, bootstrap and schema push disabled.
-2. Run `node .school-local/v3-run/backup.cjs create` with data services available. The tool refuses capture while either app port is active. Retain the returned snapshot ID and verification receipt. A directory without a receipt is incomplete.
-3. Check the same set with `node .school-local/v3-run/backup.cjs verify <snapshot-ID>`. This authenticates the encrypted manifest, PostgreSQL custom dump and file contents. The original V2 baseline uses the ID `baseline`. The protected operator kit has a separate key per set. This rehearsal keeps keys on the same device, which leaves loss of the laptop unresolved. Before operational use, assign two recovery custodians and test an approved encrypted off-device copy with separately held keys.
-4. For an approved release update only, record the Git revision and lockfile. Use `node .school-local/v3-run/runtime.cjs migrate` with the separate migration login, then `node .school-local/v3-run/runtime.cjs build`. A failed migration, missing build or failed health check blocks startup. Keep the previous build and backup together until sign-off.
-5. Start the supervised app. Verify the homepage, roles, current drafts, private media, one upload and publication on the private copy. For rollback after a schema change, preserve subsequent edits, restore into an empty target, reconcile hashes and roles, and obtain operator approval before switching any route. Never overwrite an existing database or published archive to test recovery.
+Use `& $node .school-local/v3-run/phase5-backup.cjs status` to check the latest receipt and policy. In an agreed quiet period, use `capture` in place of `status` to request a matched export and `verify <snapshot-ID>` to authenticate it. The backup routine rechecks eligibility under the operator lock, drains the app and proxy, verifies both ports are free and resumes after the attempt. An interrupted maintenance operation or failed resume leaves a durable pause for investigation. After a confirmed drain, a failed backup resume requests a second stop and checks that both listeners closed. The pause itself only prevents automatic starts. An interrupted operation still needs an offline check. After a failed resume, check both listeners with `diagnose` and confirm the supervisor state before another offline operation. Keep the pause in place until the release operator confirms the intended build and data are present. A same-drive copy cannot prove recovery after loss of the laptop.
+
+A release operator may use `& $node $ops maintenance-begin` to hold automatic recovery before the separate supervised release procedure. This hold alone leaves the site running. Confirm all writers are quiet and both listeners are stopped before an offline capture or build switch. Preserve the previous build and all subsequent edits. Use `& $node $ops maintenance-end` only once the operation is complete and the intended release and data are in place. This starts or verifies the site before clearing the hold. Check `diagnose`, roles, drafts and private media. For rollback after a schema change, restore into an empty target and reconcile hashes, permissions and later work before any switch.
 
 ## Reproducing the host profile
 
@@ -47,6 +66,6 @@ Use PowerShell 7 on Windows x64, an approved Docker installation, the pinned Nod
 * Restore the approved logical dump, object sets, artwork and archive using the protected transfer kit. Verify table contents, sequence positions, object bytes and file hashes against the same manifest. The Compose file provisions empty data services only. Require an administrator to restore database ownership to `school_migrate`, grant table DML and sequence usage to `school_web`, and set equivalent defaults for new tables. The web login must have no schema creation privilege.
 * Use a clean app process with only the school's runtime settings. Set `SCHOOL_V3_STATE` to the protected absolute path. Set `SCHOOL_V3_FAMILY`, `SCHOOL_CMS_ENABLED` and `NEXT_PUBLIC_SCHOOL_ARTWORK` to true. Set `SCHOOL_CMS_LOCAL_OWNER_SETUP`, `SCHOOL_CMS_SCHEMA_PUSH`, `SCHOOL_DIRECT_UPLOADS` and `SCHOOL_PUBLICATION_SCHEDULING` to false. Configure the exact public loopback origin, database URL for the web login, private storage credentials, published archive and artwork paths, approved annex digest, Payload secret and independent maintenance secret. Use consistent public flags for both build and start. Keep administrator and migration secrets out of the app process.
 * Run `./ops/laptop/Get-Caddy.ps1 -State $env:SCHOOL_V3_STATE`. It verifies the official [Caddy Windows release](https://github.com/caddyserver/caddy/releases/tag/v2.11.9) before extracting the executable. The release archive includes the Apache 2.0 licence. The supervisor checks the executable hash again at launch.
-* Use `node ops/laptop/operator.cjs health` and `node ops/laptop/operator.cjs start` in the protected app environment with the pinned Node executable. The standalone entry accepts the same status, stop and restart commands as the private service wrapper. Avoid parallel users of the same ports or shared credentials across environments.
+* Use `node ops/laptop/operator.cjs health` and `node ops/laptop/operator.cjs start` in the protected app environment with the pinned Node executable. The standalone entry is for unmanaged rehearsals only. It lacks the managed hold and per-launch app guard. Avoid parallel users of the same ports or shared credentials across environments.
 
 Production readiness still requires a clean restore from the newer release, real device and role acceptance, storage and power checks on the chosen hardware, recovery outside this laptop, and explicit school approval for any remote access.
