@@ -19,12 +19,13 @@ import { requireStaff } from '@/cms/session'
 import { staffLanguages } from '@/cms/staff-routing'
 import { language } from '@/domain/family'
 import { familyRoute, workspacePath } from '@/domain/family-route'
+import { releasedNoticeKeys } from '@/components/family/directSelection'
 import { FamilyStudio } from '@/components/family/FamilyStudio'
 
 export const metadata = { title: 'Homepage editor' }
 export const dynamic = 'force-dynamic'
 
-export default async function FamilyEditor({searchParams}: {searchParams: Promise<{lang?: string; ui?: string; tool?: string; item?: string}>}) {
+export default async function FamilyEditor({searchParams}: {searchParams: Promise<{lang?: string; ui?: string; tool?: string; item?: string; field?:string}>}) {
   if (!pilotEnabled()) notFound()
   const query = await searchParams
   const lang = language(query.lang), ui = language(query.ui)
@@ -33,13 +34,13 @@ export default async function FamilyEditor({searchParams}: {searchParams: Promis
   const route=familyRoute(query.tool,query.item,true)
   const { payload, user, staff } = await requireStaff(workspacePath(languages,route))
   const allowed=familyRoute(query.tool,query.item,staff.role==='owner')
-  if ((query.tool||query.item) && !allowed.tool && !allowed.selection) redirect(workspacePath(languages,{}))
+  if ((query.tool||query.item) && !allowed.tool && !allowed.selection && query.tool!=='fixed' && !query.field) redirect(workspacePath(languages,{}))
   const editor = await homeEditor(payload, user)
   if (!editor) redirect('/staff?pages=1' + (languages ? '&' + languages : ''))
   const req=await createLocalReq({user},payload)
   const [initial,{docs}]=await Promise.all([editionSession(editor),payload.find({req,collection:CONTENT,draft:true,depth:0,overrideAccess:false,pagination:false,
     select:{name:true,pathname:true,kind:true,_status:true,review:true,updatedAt:true,title:true,date:true,pageDesign:true,
-      archiveSource:true,archiveSourceId:true,archiveEdits:true,sections:{layout:true,text:true,photos:true,design:true}},sort:'pathname'})])
+      archiveSource:true,archiveSourceId:true,archiveEdits:true,home:{notices:true},sections:{layout:true,text:true,photos:true,design:true}},sort:'pathname'})])
   const role = staff.role === 'contributor' ? 'teacher' : staff.role
   const name = String(('name' in user && user.name) || user.email?.split('@')[0] || role)
   // Read the proposed links under the owner's own permissions. No private link
@@ -104,14 +105,14 @@ export default async function FamilyEditor({searchParams}: {searchParams: Promis
     }
   }
   const home=pages.find(page=>page.kind==='home')
-  const noticeKeys:Record<string,string>={}
+  let noticeKeys:Record<string,string>={}
   if(home){
     const {docs:[published]}=await payload.find({req,collection:CONTENT,draft:false,depth:0,limit:1,overrideAccess:false,
       where:{and:[{id:{equals:home.id}},{_status:{equals:'published'}}]},select:{home:{notices:true}}})
-    // Link released rows to their immutable keys before looking them up in a possibly reordered draft.
-    const rows=(published?.home as {notices?:{id?:string}[]}|undefined)?.notices
-    if(rows?.length)rows.forEach((row,i)=>{if(row.id)noticeKeys['pengumuman-'+(i+1)]=row.id})
-    else for(const notice of (await readPublishedHome()).home.notices)noticeKeys[notice.id]=notice.id
+    type Rows={notices?:Parameters<typeof releasedNoticeKeys>[0]} | undefined
+    const rows=(published?.home as Rows)?.notices??[]
+    const draft=(docs.find(item=>Number(item.id)===home.id)?.home as Rows)?.notices??[]
+    noticeKeys=releasedNoticeKeys(rows,rows.length?[]:(await readPublishedHome()).home.notices,draft)
   }
   return <FamilyStudio railPaths={railPaths} menuLoss={menuLoss} editorLanguage={ui} pageLanguage={lang} noticeKeys={noticeKeys} pages={pages} mayCreate={staff.role === 'owner' || !!staff.mayCreateDrafts} initial={initial} role={role} name={name} />
 }

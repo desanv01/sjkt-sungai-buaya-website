@@ -1,9 +1,11 @@
-import { projectSiteLinks, publicLinkPath, type StoredLinks } from '../../../../cms/link-options'
+import { profileAnchor, projectSiteLinks, publicLinkPath, type StoredLinks } from '../../../../cms/link-options'
 import type { Localized } from '../../../../domain/public'
 
-export type Link = { label: Localized; href?: string; children?: Link[]; newTab?: boolean; icon?: string }
+export type Link = { id?: string; label: Localized; href?: string; children?: Link[]; newTab?: boolean; icon?: string }
 export type LinkLists = { navigation: Link[]; shortcuts: Link[] }
 export type LinkContext = {
+  information: Link[]
+  footerPaths: string[]
   defaults: LinkLists
   published: LinkLists
   pages: string[]
@@ -21,6 +23,12 @@ export function editableLinks(items: Link[]): Link[] {
   })
 }
 
+export function editableShortcuts(items: Link[]): Link[] {
+  return items.flatMap(item => item.href === profileAnchor
+    ? [{label:item.label, href:'/' + profileAnchor, icon:item.icon, newTab:item.newTab}]
+    : editableLinks([item]))
+}
+
 export function proposedLinks(draft: StoredLinks, { defaults, pages, hiddenFromMenu }: LinkContext): LinkLists {
   const overrides = projectSiteLinks(draft)
   const targets = new Set(pages)
@@ -34,7 +42,7 @@ export function proposedLinks(draft: StoredLinks, { defaults, pages, hiddenFromM
   }
   return {
     navigation: overrides.navigation ? menu(overrides.navigation) : defaults.navigation,
-    shortcuts: overrides.shortcuts?.filter(item => targets.has(item.href)) ?? defaults.shortcuts,
+    shortcuts: overrides.shortcuts?.filter(item => item.href === profileAnchor || targets.has(item.href)) ?? defaults.shortcuts,
   }
 }
 

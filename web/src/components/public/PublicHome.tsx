@@ -16,7 +16,7 @@ import { PortalStories, type PortalStory } from "./PortalStories";
 import { SchoolBulletin } from "./SchoolSettings";
 import { PublicPage } from "./PublicPage";
 import { PublishedArchive } from "./PublishedArchive";
-import { SchoolImage } from "./SchoolImage";
+import { PortalTextValue, PortalArtwork, FeaturedDate } from './PortalFields'
 import { Words } from "./PublicChrome";
 import "./portal-home.css";
 
@@ -56,8 +56,8 @@ function HomeShortcuts({ links, locale }: { links: Shortcut[]; locale: Locale })
   return (
     <nav className="portal-home-panel portal-home-shortcuts" aria-label={localize(labels.services, locale).text}>
       <ul>
-        {links.flatMap(({ href, label, icon, newTab }, index) => href ? [(
-          <li key={href + ":" + index}>
+        {links.flatMap(({ id, href, label, icon, newTab }, index) => href ? [(
+          <li key={href + ":" + index} data-edit-tool="navigation" data-edit-field="shortcut" data-edit-path={id??href}>
             <HomeLinkText href={href} locale={locale} newTab={newTab}>
               <PortalIcon name={icon} size={48} />
               <Words value={label} locale={locale} />
@@ -101,6 +101,10 @@ export async function PublicHome({
     newsStories.push({ title: text, lang, href: featuredHref, date: activity.date, image: lead });
   }
 
+  function portalText(field: import('../../domain/school-settings').PortalText,value:Parameters<typeof localize>[0]){
+    const {lang,text}=localize(value,locale)
+    return <PortalTextValue field={field} locale={locale} lang={lang} initial={text}/>
+  }
   const sections = (
     <>
         <SchoolBulletin locale={locale} />
@@ -108,22 +112,22 @@ export async function PublicHome({
           <div className="portal-home-wrap">
             <div className="portal-home-panels">
               <section className="portal-home-panel portal-home-notices" aria-labelledby="school-notice-heading">
-                <h2 id="school-notice-heading"><Words value={labels.notices} locale={locale} /></h2>
+                <h2 id="school-notice-heading">{portalText("notices",labels.notices)}</h2>
                 <NoticeRows notices={noticeDestinations(data.notices, archive)} locale={locale} seasonal={seasonal}>
                   {edition && <EditionNoticeRows locale={locale} />}
                 </NoticeRows>
                 {siteLinks.notices && (
                   <Link className="portal-home-all-notices" href={localizedHref(siteLinks.notices, locale)}>
-                    <Words value={homeLabels.allNotices} locale={locale} />
+                    {portalText("allNotices",homeLabels.allNotices)}
                     <PortalIcon name="arrow" size={17} />
                   </Link>
                 )}
               </section>
               <section className="portal-home-panel portal-home-information" aria-labelledby="portal-home-information">
-                <h2 id="portal-home-information"><Words value={homeLabels.information} locale={locale} /></h2>
+                <h2 id="portal-home-information">{portalText("information",homeLabels.information)}</h2>
                 <ul>
                   {information.flatMap(({ href, label }) => href ? [(
-                    <li key={label.ms}>
+                    <li key={label.ms} data-edit-tool="navigation" data-edit-field="information" data-edit-path={href}>
                       <HomeLinkText href={href} locale={locale}>
                         <PortalIcon name="file" size={20} />
                         <Words value={label} locale={locale} />
@@ -145,28 +149,28 @@ export async function PublicHome({
         )}
 
         <div className="portal-home-wrap portal-home-archive">
-          <PortalHomeDetails id="profil-sekolah" label={<Words value={homeLabels.profile} locale={locale} />}>
-            <p><Words value={data.greeting} locale={locale} /></p>
-            {history && <p><Link href={localizedHref(history, locale)}><Words value={labels.history} locale={locale} /></Link></p>}
+          <PortalHomeDetails id="profil-sekolah" label={portalText("profile",homeLabels.profile)}>
+            <p>{portalText("greeting",data.greeting)}</p>
+            {history && <p><Link data-edit-tool="navigation" data-edit-field="information" data-edit-path={history} href={localizedHref(history, locale)}><Words value={labels.history} locale={locale} /></Link></p>}
           </PortalHomeDetails>
           {featuredHref && (
-            <PortalHomeDetails id="galeri-sekolah" label={<Words value={activity.title} locale={locale} />}>
-              <time dateTime={activity.date}>{formatActivityDate(activity.date, locale)}</time>
-              <p><Words value={activity.description} locale={locale} /></p>
-              <p><Link href={localizedHref(featuredHref, locale)}><Words value={labels.readReport} locale={locale} /></Link></p>
+            <PortalHomeDetails id="galeri-sekolah" label={portalText("featuredTitle",activity.title)}>
+              <FeaturedDate initial={activity.date} locale={locale}/>
+              <p>{portalText("featuredBody",activity.description)}</p>
+              <p><Link data-edit-tool="source" data-edit-field="title" data-edit-path={featuredHref} href={localizedHref(featuredHref, locale)}><Words value={labels.readReport} locale={locale} /></Link></p>
               {lead && <div className="portal-home-featured-photos">
-                {activity.photos.map((photo, index) => <SchoolImage key={photo.src + index} image={photo} sizes="(max-width: 639px) 100vw, 32vw" />)}
+                {activity.photos.map((photo, index) => <PortalArtwork key={photo.src + index} initial={photo} field={(['featured1','featured2','featured3'] as const)[index]} locale={locale} sizes="(max-width: 639px) 100vw, 32vw" />)}
               </div>}
             </PortalHomeDetails>
           )}
           {seasonal && (
-            <PortalHomeDetails id="ucapan" label={<Words value={labels.deepavali} locale={locale} />}>
-              <p lang="ms">{data.seasonalGreeting.ms}</p>
-              {data.seasonalGreeting.ta && <p className="school-tamil-prose" lang="ta">{data.seasonalGreeting.ta}</p>}
+            <PortalHomeDetails id="ucapan" label={portalText("seasonal",labels.deepavali)}>
+              <p lang="ms"><PortalTextValue field="seasonalBody" locale="ms" initial={data.seasonalGreeting.ms}/></p>
+              {data.seasonalGreeting.ta && <p className="school-tamil-prose" lang="ta"><PortalTextValue field="seasonalBody" locale="ta" initial={data.seasonalGreeting.ta}/></p>}
             </PortalHomeDetails>
           )}
           {archive && (
-            <PortalHomeDetails id="arkib-sekolah" label={<Words value={homeLabels.archive} locale={locale} />}>
+            <PortalHomeDetails id="arkib-sekolah" label={portalText("archive",homeLabels.archive)}>
               <PublishedArchive page={archive} locale={locale} />
             </PortalHomeDetails>
           )}

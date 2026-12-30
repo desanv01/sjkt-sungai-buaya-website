@@ -145,12 +145,13 @@ try {
   const edited = homeWithSiteLinks(withdrawnRoutes, publicSample, previewLinks)
   assert.deepEqual(edited.navigation[0].children.map(({ href }) => href), ['/kalendar'])
   assert.equal(edited.navigation[0].children[0].label.ta, 'நாட்காட்டி')
-  assert.deepEqual(edited.shortcuts, links.shortcuts)
+  assert.match(edited.shortcuts[0].id, /^shortcut-.+/)
+  assert.deepEqual(edited.shortcuts.map(({label,href})=>({label,href})), links.shortcuts)
   const menuText = ({ navigation, shortcuts }) => ({
     navigation: navigation.map(({ label, href, children }) => ({
       label, href, children: children.map(({ label, href }) => ({ label, href })),
     })),
-    shortcuts,
+    shortcuts: shortcuts.map(({label,href})=>({label,href})),
   })
   assert.equal((await ownerWrite({ ...links, _status: 'published' })).status, 400, 'Missing pages block publication')
   const validLinks = { ...links, navigation: links.navigation.map(row => ({

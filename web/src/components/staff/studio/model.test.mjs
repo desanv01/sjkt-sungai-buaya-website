@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { applyArchiveDesign, archiveOutline, pageDesign, normalizeLinks, replaceLink, sectionDesign } from '../../../domain/page-design.ts'
 import { historyDetail } from './history.ts'
-import { resolvePoint, archiveField, textAt, writeArchive, invalidField, photoPosition, previewMetrics, restorePicture, validDestination, validPreviewWidth } from './model.ts'
+import { fieldSelector, reference, studioDestination, resolvePoint, archiveField, textAt, writeArchive, invalidField, photoPosition, previewMetrics, restorePicture, validDestination, validPreviewWidth } from './model.ts'
 
 const original = {sections:[
   {id:'cover',items:[{id:'background',kind:'background'}]},
@@ -134,4 +134,64 @@ test('history labels a partial relink by destination and leaves the retained suf
   assert.deepEqual(historyDetail(version([]),version(previous)),{
     section:1,lang:'ms',change:'Buang pautan',excerpt:'Serama sekolah → /aktiviti'
   })
+})
+
+test('notice title and year target stable identity through reorder, duplication and removal',()=>{
+  const first={key:'first',title:{ms:'Same'},year:2026,date:''}
+  const second={...first,key:'second',date:'2026-09-14'}
+  const draft={notices:[second,first]}
+  for(const key of ['notice:first','notice-date:first']){
+    const point=resolvePoint(draft,key)
+    assert.equal(point.index,1)
+    assert.equal(reference(draft,point),key)
+    assert.equal(fieldSelector(draft,point,'en'),key==='notice:first'?'[data-field="ms"]':'[data-field="year"]')
+    draft.notices.reverse()
+    assert.equal(resolvePoint(draft,key).index,0)
+    draft.notices.reverse()
+  }
+  assert.equal(fieldSelector(draft,resolvePoint(draft,'notice-date:second'),'ta'),'[data-field="date"]')
+  draft.notices.pop()
+  assert.equal(resolvePoint(draft,'notice:first'),undefined)
+  assert.equal(resolvePoint(draft,'notice:0'),undefined)
+  draft.notices.push({...second})
+  assert.equal(resolvePoint(draft,'notice-date:second'),undefined)
+})
+
+test('a card opens a distinct headline, date or precise placement on the permitted source',()=>{
+  const draft={outline:archiveOutline(original),design:{}}
+  const source={tool:'source',path:'/news',placement:'b',lang:'ms'}
+  const rows=[{id:5,path:'/news'}]
+  for(const [field,expected,selector] of [
+    ['title','title','[data-field="ms"]'],['date','date','[data-field="date"]'],['photo','photo:b','[data-picture-target]']
+  ]){
+    const url=new URL(studioDestination({...source,field},rows,'en','ta',true),'https://school.invalid')
+    const ref=url.searchParams.get('field')
+    assert.equal(ref,expected)
+    assert.equal(url.searchParams.get('id'),'5')
+    const point=resolvePoint(draft,ref)
+    assert.equal(reference(draft,point),expected)
+    assert.equal(fieldSelector(draft,point,'ms'),selector)
+  }
+  assert.equal(studioDestination({...source,field:'photo',placement:undefined},rows,'en','ms',true),undefined)
+  assert.equal(studioDestination({...source,field:'date'},[],'en','ms',true),undefined)
+  assert.equal(studioDestination({...source,field:'title'},[{...rows[0],archived:true}],'en','ms',true),undefined)
+})
+
+test('shared items route to the correct tool, locale, row and banner without carrying the old photo',()=>{
+  const route=intent=>new URL(studioDestination(intent,[],'en','ms',true),'https://school.invalid')
+  const name=route({tool:'identity',field:'name',lang:'ta'})
+  assert.equal(name.pathname,'/staff/family')
+  assert.deepEqual(Object.fromEntries(name.searchParams),{ui:'en',lang:'ta',tool:'identity',field:'name'})
+  const story=route({tool:'story',key:'post-1',field:'photo',placement:'photo-3'})
+  assert.equal(story.searchParams.get('item'),'post-1')
+  assert.equal(story.searchParams.get('placement'),'photo-3')
+  const banner=route({tool:'banner',field:'image',placement:'welcome'})
+  assert.equal(banner.searchParams.get('tool'),'slide')
+  assert.equal(banner.searchParams.get('item'),'welcome')
+  const shortcut=route({tool:'navigation',field:'shortcut',path:'/a?b=1&c=2'})
+  assert.equal(studioDestination({tool:'navigation',field:'menu',path:'calendar'},[],'en','ms',false),undefined)
+  assert.equal(shortcut.pathname,'/staff/site-links')
+  assert.equal(shortcut.searchParams.get('surface'),'shortcuts')
+  assert.equal(shortcut.searchParams.get('link'),'/a?b=1&c=2')
+  assert.equal(route({tool:'homeDetails',field:'seasonalBody',lang:'ta'}).searchParams.get('field'),'seasonalBody')
 })

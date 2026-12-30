@@ -110,6 +110,7 @@
 .school-ui .portal-footer > div + div { border-left:1px solid #ffffff45; padding-left:40px; }
 .school-ui .portal-footer > div:last-child { padding-right:0; }
 .school-ui .portal-footer p { margin-block:14px; }
+.school-ui .portal-footer .portal-picture-slot[data-replaced] img { filter:none; mix-blend-mode:normal; opacity:1; border-radius:6px; }
 .school-ui .portal-footer img { width:85%; height:115px; object-fit:cover; object-position:bottom left; filter:invert(1); mix-blend-mode:screen; opacity:.67; }
 .school-ui .portal-legal { flex-wrap:wrap; gap:10px 0; font-weight:800; }
 .school-ui .portal-legal > * + * { padding-left:15px; margin-left:15px; border-left:1px solid #ffffff45; }

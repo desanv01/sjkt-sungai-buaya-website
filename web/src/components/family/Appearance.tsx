@@ -24,7 +24,7 @@ export function Appearance({board,change,lang,ui,selection}:{board:Board;change:
   return <details className="fs-fold">
     <summary>{slide?l('Paparan dan jadual','Framing and schedule','தோற்றமும் காலவரையும்'):l('Pembaca dan jadual','Audience and schedule','வாசகர்களும் காலவரையும்')}</summary>
     {slide && <>
-      <label>{l('Kapsyen','Caption','படக்குறிப்பு')} · {languages[lang]}<input lang={lang} maxLength={500} value={slide.caption?.[lang]??''} onChange={e=>update({caption:{...blank(),...slide.caption,[lang]:e.target.value}},'caption')}/></label>
+      <label>{l('Kapsyen','Caption','படக்குறிப்பு')} · {languages[lang]}<input {...review('caption')} lang={lang} maxLength={500} value={slide.caption?.[lang]??''} onChange={e=>update({caption:{...blank(),...slide.caption,[lang]:e.target.value}},'caption')}/></label>
       {(['desktopCrop','phoneCrop'] as const).map(field=>{
         const phone=field==='phoneCrop'
         const x=phone?'phoneX':'x', y=phone?'phoneY':'y'
@@ -40,7 +40,7 @@ export function Appearance({board,change,lang,ui,selection}:{board:Board;change:
       })}
     </>}
     {post && <>
-      <label>{l('Pembaca','Audience','வாசகர்கள்')}<select value={post.audience||'visitors'} onChange={e=>update({audience:e.target.value as Story['audience']})}>
+      <label>{l('Pembaca','Audience','வாசகர்கள்')}<select {...review('audience')} value={post.audience||'visitors'} onChange={e=>update({audience:e.target.value as Story['audience']})}>
         <option value="visitors">{l('Pelawat','Visitors','பார்வையாளர்கள்')}</option><option value="staff">{l('Editor sahaja','Editors only','தொகுப்பாளர்கள் மட்டும்')}</option>
       </select></label>
       <label>{l('Nama penulis','Byline','எழுதியவர்')}<input maxLength={120} value={post.byline??''} onChange={e=>update({byline:e.target.value},'author')}/></label>

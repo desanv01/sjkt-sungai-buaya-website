@@ -24,7 +24,20 @@ import { useDraft } from './useDraft'
 import { compareDrafts } from './reconcile'
 import { reviewFieldName } from './reviewFieldName'
 import { LibrarySession } from './LibrarySession'
+import { resolveField, sourcePath, type DirectField } from './directSelection'
+import { FieldScope, Guidance, useDirectFocus } from './DirectField'
 import './family-studio.css'
+
+function directQuery(params:Pick<URLSearchParams,'get'>):DirectField|undefined {
+  const field=params.get('field')
+  if (!field) return
+  return {field,lang:language(params.get('fieldLang')||params.get('lang')),placement:params.get('placement')||undefined}
+}
+
+function queryRoute(params:Pick<URLSearchParams,'get'>,owner:boolean) {
+  const tool=params.get('tool')
+  return familyRoute(tool==='contact' && params.get('field')==='counter' ? 'theme' : tool,params.get('item'),owner)
+}
 
 const sizes = ['desktop', 'half', 'tablet', 'phone'] as const
 type Size = typeof sizes[number] | 'width'
@@ -48,7 +61,11 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
   const router = useRouter()
   const owner = role === 'owner'
   const params=useSearchParams()
-  const [route,setRoute]=useState(()=>familyRoute(params.get('tool'),params.get('item'),owner))
+  const [route,setRoute]=useState(()=>queryRoute(params,owner))
+  const [direct,setDirect]=useState(()=>directQuery(params))
+  const opener=useRef<{element:HTMLElement|null;top:number}|null>(null)
+  const moveSave=useRef<Promise<boolean>|undefined>(undefined)
+  const pendingLanguage=useRef<Lang|undefined>(undefined)
   const history=route.tool==='history'
   const tool=route.tool==='history'?undefined:route.tool
   const selection=route.selection
@@ -89,10 +106,13 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
   const [lang, chooseLanguage] = useState(pageLanguage)
   function setLang(next: Lang) {
     chooseLanguage(next)
-    window.history.replaceState(null, '', editorPath(location.pathname + location.search, ui, next))
+    const url=new URL(editorPath(location.pathname + location.search, ui, next),location.origin)
+    url.searchParams.delete('fieldLang')
+    if(direct)setDirect({...direct,lang:next})
+    window.history.replaceState(null, '', url)
   }
   const [restore, setRestore] = useState(0)
-  const [panel, setPanel] = useState<boolean|undefined>(route.tool||selection?true:undefined)
+  const [panel, setPanel] = useState<boolean|undefined>(route.tool||selection||direct?true:undefined)
   const lastField=useRef<HTMLElement|null>(null)
   const toggle=useRef<HTMLButtonElement>(null)
   const [preview, setPreview] = useState(false)
@@ -130,7 +150,10 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
     : pendingPath?.startsWith('/staff/content/') ? l('Editor rekod','Record editor','பதிவுத் தொகுப்பான்')
     : pendingPath?.includes('pages=1') ? t('pages') : l('Editor halaman','Page editor','பக்கத் தொகுப்பான்')
   const stay=l('Kekal di sini','Stay here','இங்கேயே இரு')
-  const selected = selection && (selection.kind === 'slide' ? board.slides : board.stories)
+  const editLang=direct?.lang??lang
+  const destinationField=direct && resolveField(route,direct,board,owner)
+  const guidance=destinationField && 'reason' in destinationField ? destinationField.reason : undefined
+  const selected = !guidance && selection && (selection.kind === 'slide' ? board.slides : board.stories)
     .some(item => item.id === selection.id) ? selection : undefined
   const size = pinned ?? (space.viewport < 700 ? 'phone' : space.viewport < 1000 ? 'tablet' : 'desktop')
   const open = !preview && (panel ?? space.viewport >= 960)
@@ -139,17 +162,35 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
   const recent=pages.filter(page=>!page.review && page.status==='draft')
     .sort((a,b)=>(b.updatedAt??'').localeCompare(a.updatedAt??''))
   const waiting=pages.filter(page=>page.review).length
+  function restoreOpener(){
+    const previous=opener.current
+    if(!previous) return
+    opener.current=null
+    requestAnimationFrame(()=>{
+      if(!frame.current?.contentDocument) return
+      if(previous.element?.isConnected) previous.element.focus({preventScroll:true})
+      else frame.current.focus({preventScroll:true})
+      frame.current.contentWindow?.scrollTo({top:previous.top,behavior:'instant'})
+    })
+  }
+  function dismissField(close=false){
+    visit({})
+    if(close || space.viewport<960)setPanel(false)
+    restoreOpener()
+  }
   function toggleSheet(){
+    if(open && direct){dismissField(true);return}
     setPanel(!open)
     if(open) toggle.current?.focus({preventScroll:true})
   }
   // Keep the inspector mounted so its scroll position, filters and queued work
   // survive a full preview or collapse. Restore focus only to the same field.
   useEffect(()=>{
-    if(!open)return
+    if(!open||direct)return
     const field=lastField.current
     if(field?.isConnected) field.focus({preventScroll:true})
-  },[open])
+  },[open,direct])
+  useDirectFocus(workspace,direct,destinationField,open&&!starting&&!locked)
   useEffect(()=>{
     const viewport=window.visualViewport
     const root=workspace.current
@@ -190,9 +231,13 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
       setConfirmDiscard(false)
       if(location.pathname!=='/staff/family')return
       const query=new URLSearchParams(location.search)
-      setRoute(familyRoute(query.get('tool'),query.get('item'),owner))
+      setRoute(queryRoute(query,owner))
+      const target=directQuery(query)
+      setDirect(target)
       chooseLanguage(language(query.get('lang')))
-      setPanel(true)
+      const returning=!target && !!opener.current
+      setPanel(!returning || window.innerWidth>=960)
+      if(returning) restoreOpener()
       setPreview(false)
       pendingDemo.current=false
       setDemo(undefined)
@@ -203,13 +248,21 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
     return ()=>window.removeEventListener('popstate',followHistory)
   },[owner])
 
-  function visit(next:Workspace) {
+  function visit(next:Workspace,target?:DirectField) {
     cancelMove()
     const query=new URLSearchParams(location.search)
-    const languages=new URLSearchParams({lang:query.get('lang')||lang,ui}).toString()
-    const path=workspacePath(languages,next)
+    const args=new URLSearchParams({lang:query.get('lang')||lang,ui})
+    if(target){
+      if(!next.selection && !next.tool)args.set('tool','fixed')
+      args.set('field',target.field)
+      if(target.placement)args.set('placement',target.placement)
+      if(target.lang!==lang)args.set('fieldLang',target.lang)
+    }
+    const path=workspacePath(args.toString(),next)
     const same=route.tool===next.tool && selection?.kind===next.selection?.kind && selection?.id===next.selection?.id
-    if(!same) window.history.pushState(null,'',path)
+    if(!same || (target||direct) && path!==location.pathname+location.search) window.history.pushState(null,'',path)
+    lastField.current=null
+    setDirect(target)
     setRoute(next)
     setPanel(true)
     notify('')
@@ -230,21 +283,25 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
     if(key==='navigation') { void go('/staff/site-links'); return }
     visit({tool:key})
   }
-  async function go(href:string) {
-    if (locked) return
+  async function go(href:string,content=lang) {
+    if (locked && !moveSave.current) return
     // The save still completes if staff cancel or use Back while waiting.
     // Only the latest requested move can leave this mounted editor.
     const attempt=++navigationAttempt.current
     setPendingPath(href)
-    const saved=await draft.run()
+    pendingLanguage.current=content
+    const saving=moveSave.current??draft.run()
+    moveSave.current=saving
+    const saved=await saving
+    if(moveSave.current===saving) moveSave.current=undefined
     if (navigationAttempt.current!==attempt || !workspace.current?.isConnected) return
     if (saved) {
       cancelMove()
-      router.push(editorPath(href, ui, lang))
+      router.push(editorPath(href,ui,content))
     } else if (draft.hasConflict()) show('compare')
   }
   function saveOrContinue() {
-    if (pendingPath) void go(pendingPath)
+    if (pendingPath) void go(pendingPath,pendingLanguage.current)
     else void draft.save()
   }
   function sync() {
@@ -319,23 +376,44 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
         }
       }
       if (preview && data?.type === 'family:locked') notify(t('previewScope'))
-      if (preview || locked || popup) return
-      if(data?.type==='family:tool') {
-        if(data.tool==='notices' && data.notice && Object.hasOwn(noticeKeys,data.notice)) {
-          const home=pages.find(page=>page.kind==='home')
-          if(home)void go('/staff?id='+home.id+'&field='+encodeURIComponent('notice:'+noticeKeys[data.notice]))
-          else openTool('notices')
-        } else if(data.tool==='source') {
-          const page=pages.find(item=>item.path && item.path===data.path)
-          if(!page){openTool('pages');return}
-          const field=typeof data.placement==='string'?'photo:'+data.placement:'title'
-          void go('/staff?id='+page.id+'&field='+encodeURIComponent(field))
-        } else if(validTool(data.tool)) openTool(data.tool)
+      if (preview || (locked && !moveSave.current) || popup || !frame.current?.contentDocument ||
+        frame.current.contentDocument.location.pathname!=='/staff/family/frame') return
+      if (!['family:tool','family:select','family:locked'].includes(data?.type)) return
+      const content:Lang=['ms','en','ta'].includes(data.lang)?data.lang:lang
+      const field=typeof data.field==='string'?data.field:''
+      const doc=frame.current.contentDocument
+      const caption=typeof data.label==='string'?data.label:doc.querySelector('[data-edit-hit]')?.textContent
+      const target:DirectField={field,lang:content,label:caption?.trim().slice(0,160)}
+      opener.current={element:doc.activeElement as HTMLElement|null,top:doc.defaultView?.scrollY??0}
+      const unavailable=(reason='missing')=>visit({},{...target,field:reason})
+      if (data.type==='family:locked') return unavailable(owner?'missing':'restricted')
+      if (data.type==='family:select' || data.tool==='banner') {
+        const kind=data.tool==='banner'?'slide':data.kind
+        if(kind==='slide'&&!owner)return unavailable('restricted')
+        const next=familyRoute(kind,data.tool==='banner'?data.placement:data.id,owner)
+        if(!next.selection)return unavailable()
+        if(field==='photo' && typeof data.placement==='string')target.placement=data.placement
+        if(!field)target.field=kind==='slide'?'image':'title'
+        if(kind==='story')setReturnTool(tool==='notices'?'notices':'desk')
+        if ('reason' in resolveField(next,target,board,owner))return unavailable()
+        return visit(next,target)
       }
-      if (data?.type === 'family:locked') notify(t(owner ? 'unavailable' : 'locked'))
-      if (data?.type === 'family:select' && (data.kind === 'slide' || data.kind === 'story')) {
-        select({kind:data.kind, id:data.id})
+      if(data.tool==='navigation'&&!owner)return unavailable('restricted')
+      if(['navigation','source','notices'].includes(data.tool)){
+        const path=sourcePath(data,pages,noticeKeys,owner)
+        if(path)void go(path,content)
+        else unavailable(data.tool==='notices'?'missing-notice':'missing')
+        return
       }
+      if(data.tool==='fixed')return visit({},target)
+      const key=data.tool==='contact' && field==='counter'?'theme':data.tool
+      if(!validTool(key))return unavailable()
+      if(!canOpenTool(key,owner))return unavailable('restricted')
+      if(!field)return openTool(key)
+      const route=familyRoute(key,undefined,owner)
+      const destination=resolveField(route,target,board,owner)
+      if('reason' in destination)return unavailable(destination.reason)
+      visit(route,target)
     }
     window.addEventListener('message', receive)
     sync()
@@ -356,7 +434,7 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
     .map(group=>group.tool?{...group,name:toolName(ui,group.tool)}:group),[board,ui,lang,snapshot.pendingPhotos])
   const activeIssues=reviewOpener && !history ? groups
     .filter(group=>group.tool===tool && group.selection?.id===selected?.id)
-    .flatMap(group=>group.issues.filter(issue=>!issue.lang || issue.lang===lang)) : []
+    .flatMap(group=>group.issues.filter(issue=>!issue.lang || issue.lang===editLang)) : []
   const currentStory = selected?.kind==='story' && board.stories.find(item=>item.id===selected.id)
   const pendingRemoval = currentStory && popup==='remove' ? currentStory : undefined
   const removed = notice && typeof notice==='object' && 'removed' in notice && notice.removed===board ? notice : undefined
@@ -403,7 +481,7 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
     const resolved = draft.resolve(next)
     if (!resolved) return
     close()
-    if (pendingPath) await go(pendingPath)
+    if (pendingPath) await go(pendingPath,pendingLanguage.current)
     else if (!await draft.run() && draft.hasConflict()) show('compare')
   }
 
@@ -416,6 +494,7 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
       if (event.nativeEvent.isComposing || popup || locked) return
       if (event.key === 'Escape') {
         if (preview) togglePreview()
+        else if(direct) dismissField()
         else if (selected || history || tool) select()
         else if(open) toggleSheet()
       }
@@ -534,7 +613,9 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
       </div>
       <LibrarySession>
       <ReviewFields.Provider value={activeIssues}>
-      <Inspector reviewPhoto={src => draft.run('review-photo', undefined, src)} removeStory={removeStory} {...{play,board, snapshot, owner, mayCreate, lang, ui, t, select, history, showHistory, notify, setLang, locked}}
+      <Inspector back={direct?()=>dismissField():undefined}
+        scope={direct && destinationField && 'scope' in destinationField && <FieldScope ui={ui} target={direct} scope={destinationField.scope}/>}
+        reviewPhoto={src => draft.run('review-photo', undefined, src)} removeStory={removeStory} {...{play,board, snapshot, owner, mayCreate, lang:editLang, ui, t, select, history, showHistory, notify, setLang, locked}}
         tools={<>
           {owner&&menuLoss>0&&<button type="button" className="fs-action" data-menu-loss={menuLoss}
             style={{background:'#fff6e6',borderColor:'#dca754',color:'#733c00',justifyContent:'flex-start',whiteSpace:'normal',height:'auto',padding:10,textAlign:'left'}}
@@ -562,9 +643,12 @@ export function FamilyStudio({railPaths,menuLoss=0,initial, role, name, mayCreat
             {recent.slice(0,3).map(page=><button key={page.id} onClick={()=>void go(['page','home','activity','notice'].includes(page.kind)?'/staff?id='+page.id:'/staff/content/'+page.id)}>{page.name}</button>)}
           </details>}
         </>}
-        activeKey={tool} activeTitle={tool && toolName(ui,tool)}
-        activeTool={tool && <Desk railPaths={railPaths} key={tool} published={(snapshot.status==='published'?snapshot.board:snapshot.publishedBoard)?.settings} {...{play,board,pages,go,change:draft.change,owner,mayCreate,lang,ui,select,openTool,tool}}/>}
-        extras={<Appearance {...{board,lang,ui,change:draft.change,selection:selected}}/>}
+        activeKey={guidance||tool} activeTitle={guidance?l('Baca sahaja','Read only','படிக்க மட்டும்'):tool && toolName(ui,tool)}
+        activeTool={guidance && direct ? <Guidance ui={ui} reason={guidance} target={direct}
+          compare={direct.field==='missing-notice' && pages.some(page=>page.kind==='home')?
+            ()=>void go('/staff?id='+pages.find(page=>page.kind==='home')!.id+'&field=notices'):undefined}/>
+          :tool && <Desk railPaths={railPaths} key={tool} published={(snapshot.status==='published'?snapshot.board:snapshot.publishedBoard)?.settings} {...{play,board,pages,go,change:draft.change,owner,mayCreate,lang:editLang,ui,select,openTool,tool}}/>}
+        extras={<Appearance {...{board,lang:editLang,ui,change:draft.change,selection:selected}}/>}
         selection={selected} close={toggleSheet} change={draft.change} setUploading={draft.setUploading}
         restore={revision => {setRestore(revision); show('restore')}}/>
       </ReviewFields.Provider>

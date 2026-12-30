@@ -406,3 +406,10 @@ body:has(.studio) { margin:0; overflow:hidden }
   .studio.st-edit[lang] .st-panel.open .st-footer label {display:block}
   .studio.st-edit[lang] .st-panel.open .st-footer select {width:100%;margin:0}
 }
+
+.studio .st-inspector :is([data-picture-target],input,select,textarea):focus,
+.studio [data-unavailable]:focus {
+  outline: 2px solid var(--blue);
+  outline-offset: 2px;
+  scroll-margin: 3rem;
+}

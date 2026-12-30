@@ -14,6 +14,8 @@ export function linkContext(
   const home = release?.home ?? mounted
   const hasArchive = release ? !!release.archive : archive.some(page => page.pathname === '/')
   const links = availableSiteLinks(routes)
+  const standard = homeWithSiteLinks(routes, home, {}, archive)
+  const information = portalHomeLinks(standard, links, hasArchive, availableHref(routes, standard.activity.href) ?? null).information
   function display(overrides: SiteLinkOverrides): LinkLists {
     const data = homeWithSiteLinks(routes, home, overrides, archive)
     const featuredHref = availableHref(routes, data.activity.href) ?? null
@@ -40,5 +42,6 @@ export function linkContext(
     add(path)
     if (route.content.hideFromNavigation) hiddenFromMenu.push(path)
   }
-  return { defaults: display({}), published: display(siteLinks), pages: [...pages].sort(), hiddenFromMenu, publicRevision }
+  const footerPaths = [links.activities, links.calendar, '/pibg', '/direktori'].filter((path): path is string => !!path && pages.has(path))
+  return { defaults: display({}), published: display(siteLinks), pages: [...pages].sort(), hiddenFromMenu, publicRevision, information, footerPaths }
 }

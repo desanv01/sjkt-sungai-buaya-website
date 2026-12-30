@@ -18,11 +18,11 @@ export function SchoolContact({ locale, directory }: { locale: Locale; directory
     {t("Maklumat hubungan pejabat sekolah belum diterbitkan.", "School office contact details have not been published yet.", "பள்ளி அலுவலகத்தின் தொடர்பு விவரங்கள் இன்னும் வெளியிடப்படவில்லை.")}
   </p> : null;
   const content = <>
-    {address && <p lang="ms"><PortalIcon name="pin" size={17} />{address}</p>}
-    {phone && <a href={phoneHref(phone)}><PortalIcon name="tel" size={17} />{phone}</a>}
-    {email && <a href={"mailto:" + email}><PortalIcon name="mail" size={17} />{email}</a>}
-    {map && <a target="_blank" rel="noopener noreferrer" href={map}>{t("Peta sekolah", "School map", "பள்ளி வரைபடம்")} ↗</a>}
-    <div className="school-social">{Object.entries(social).map(([label, url]) => url && <a key={label} href={url} target="_blank" rel="noopener noreferrer">{label} ↗</a>)}</div>
+    {address && <p data-edit-tool="contact" data-edit-field="address" lang="ms"><PortalIcon name="pin" size={17} />{address}</p>}
+    {phone && <a data-edit-tool="contact" data-edit-field="phone" href={phoneHref(phone)}><PortalIcon name="tel" size={17} />{phone}</a>}
+    {email && <a data-edit-tool="contact" data-edit-field="email" href={"mailto:" + email}><PortalIcon name="mail" size={17} />{email}</a>}
+    {map && <a data-edit-tool="contact" data-edit-field="map" target="_blank" rel="noopener noreferrer" href={map}>{t("Peta sekolah", "School map", "பள்ளி வரைபடம்")} ↗</a>}
+    <div className="school-social">{Object.entries(social).map(([label, url]) => url && <a data-edit-tool="contact" data-edit-field={"social:"+label} key={label} href={url} target="_blank" rel="noopener noreferrer">{label} ↗</a>)}</div>
   </>;
   return directory ? <address className="school-directory-contact">{content}</address> : content;
 }

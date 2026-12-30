@@ -15,6 +15,7 @@ import { orderedStories } from '@/lib/public/edition-listings'
 import { EditionLinks } from './EditionLinks'
 import { PortalIcon } from './PortalIcon'
 import { useRotation, useSwipe } from './useRotation'
+import { homeIntent, rememberTarget, storyField } from './editIntent'
 import './home-edition.css'
 
 export type EditionView = { board: Board; lang: Lang; frame?: boolean; today: string }
@@ -90,7 +91,30 @@ function FrameBridge({ onUpdate, editing }: { onUpdate: (value: Message) => void
       // Let the browser focus inputs, validate and submit, and close native dialogs.
       const form = node.closest('form')
       if (form && (form.method === 'dialog' || event.type !== 'submit')) return
-      if (!editing && !node.closest('a,form')) return
+      if(editing){
+        const intent=homeIntent(node)
+        if(!intent) {
+          const link=node.closest('a')
+          if(link && !link.hash && !link.closest('.portal-prefs')) {
+            event.preventDefault()
+            event.stopPropagation()
+            if(link.origin===location.origin)send({type:'family:tool',tool:'source',path:link.pathname,field:'title'})
+            else send({type:'family:locked'})
+          } else if(form && event.type==='submit') {
+            event.preventDefault()
+            send({type:'family:tool',tool:'fixed',field:'search'})
+          }
+          return
+        }
+        event.preventDefault()
+        event.stopPropagation()
+        const details=node.closest<HTMLDetailsElement>('.portal-home-details')
+        if(details&&node.closest('summary'))details.open=true
+        rememberTarget(node)
+        send({type:'family:tool',...intent})
+        return
+      }
+      if (!node.closest('a,form')) return
       event.preventDefault()
       event.stopPropagation()
       const link=node.closest('a')
@@ -105,18 +129,39 @@ function FrameBridge({ onUpdate, editing }: { onUpdate: (value: Message) => void
         } else send({type:'family:locked'})
         return
       }
-      const path=link?.origin===location.origin ? link.pathname : undefined
-      const placement=node.closest('[data-source-placement]')?.getAttribute('data-source-placement')
-      const shared=node.closest('[data-shared]')?.getAttribute('data-shared')
-      const tool = placement ? 'source' : shared || (node.closest('.portal-home-information,.portal-home-shortcuts,nav') ? 'navigation' :
-        node.closest('.portal-home-notices') ? 'notices' : node.closest('header') ? 'identity' : path ? 'source' : 'pages')
-      const notice=node.closest('.school-notices li[id]')?.id
-      send({type:'family:tool',tool,path,placement,notice})
+
+    }
+    function keyboard(event: KeyboardEvent) {
+      if(!editing||!(event.target instanceof HTMLElement)||event.target.tabIndex!==0||
+        !event.target.hasAttribute('data-edit-key')||!['Enter',' '].includes(event.key))return
+      event.preventDefault()
+      event.stopPropagation()
+      event.target.click()
+    }
+    const selector='[data-part], [data-edit-tool], .portal-home-carousel h2, .portal-home-slide time, .school-notices time, .school-notices li[id] > span, .school-bulletin, [data-source-caption], .portal-logo img, .portal-home-archive [data-source-id]:not(details,section,figure), [data-copy]'
+    function annotate(){
+      for(const el of document.querySelectorAll<HTMLElement>(selector)){
+        if(el.closest('[inert]')||el.matches('a,button,input,select,summary')||el.hasAttribute('tabindex')||
+          el.querySelector('a,button,input,select,[data-edit-tool]')||el.matches('.portal-menu summary span'))continue
+        el.tabIndex=0
+        el.dataset.editKey=''
+        el.setAttribute('role','button')
+      }
+    }
+    const observer=new MutationObserver(annotate)
+    if(editing){
+      annotate()
+      observer.observe(document.body,{childList:true,subtree:true})
+      document.addEventListener('keydown',keyboard,true)
     }
     document.documentElement.classList.toggle('school-frame-edit',editing)
     document.addEventListener('click', intercept, true)
     document.addEventListener('submit', intercept, true)
     return () => {
+      observer.disconnect()
+      document.removeEventListener('keydown',keyboard,true)
+      document.querySelectorAll<HTMLElement>('[data-edit-key]').forEach(el=>{el.removeAttribute('tabindex');el.removeAttribute('role');delete el.dataset.editKey})
+      document.querySelector('[data-edit-hit]')?.removeAttribute('data-edit-hit')
       document.documentElement.classList.remove('school-frame-edit')
       document.removeEventListener('click', intercept, true)
       document.removeEventListener('submit', intercept, true)
@@ -149,12 +194,18 @@ export function HomeEdition({ initial, original, children }: { initial: EditionV
     root, 'banner', board.seconds, rotates && !editing, index, () => choose(index + 1, true),
   )
   const swipe = useSwipe(delta => choose(index + delta), size > 1)
-  function choose(next: number, auto = false) {
+  function choose(next: number, auto = false, node?:Element) {
     if (!auto) pause(true)
     const offset = (next + size) % size
     if (offset !== index) setTravel({ from: index, direction: next < index ? -1 : 1 })
     show(offset)
-    if (editing) send({ type: 'family:select', kind: 'slide', id: board.slides[offset].id })
+    if (editing) {
+      if(node)rememberTarget(node)
+      const slide=board.slides[offset]
+      const caption=node?.closest('.school-banner-line')
+      const field=caption?'caption':slide.mobile&&window.matchMedia('(max-width:640px)').matches?'mobile':'image'
+      send({type:'family:select',kind:'slide',id:slide.id,field,lang:caption?.querySelector('[lang]')?.getAttribute('lang')??lang})
+    }
   }
   function view(story?: Story) {
     zoom(false)
@@ -162,7 +213,12 @@ export function HomeEdition({ initial, original, children }: { initial: EditionV
     dialog.current?.showModal()
   }
   const stories = orderedStories(board.stories, message?.preview && message.day || initial.today)
-  const select = (story: Story) => editing ? send({ type: 'family:select', kind: 'story', id: story.id }) : view(story)
+  function select(story: Story, node:Element) {
+    if(!editing)return view(story)
+    rememberTarget(node)
+    const target=storyField(node)
+    send({type:'family:select',kind:'story',id:story.id,...target,placement:target.field==='photo'?story.photos[0]?.id:undefined})
+  }
   const button = (action: () => void, label: string, child: ReactNode) =>
     <button type="button" aria-label={label} onClick={action}>{child}</button>
 
@@ -182,16 +238,16 @@ export function HomeEdition({ initial, original, children }: { initial: EditionV
             {slide.mobile && <source media="(max-width: 640px)" srcSet={slide.mobile} />}
             <Image src={url(slide.src)} alt={words(slide.alt, lang) || title} width={2048} height={762} unoptimized fetchPriority={visible ? 'high' : 'low'} loading={visible || i === (index + 1) % size ? 'eager' : 'lazy'} />
           </picture>
-          return <div key={slide.id} className="edition-slide" aria-hidden={!visible} inert={!visible}
+          return <div key={slide.id} className="edition-slide" data-placement={editing?undefined:slide.id} aria-hidden={!visible} inert={!visible}
             data-place={visible ? 'current' : i === travel.from ? 'outgoing' : 'hidden'}>
-            {editing ? <button type="button" data-placement={slide.id} onClick={() => choose(i)}>{picture}</button> :
+            {editing ? <button type="button" data-placement={slide.id} onClick={e => choose(i,false,e.target as Element)}>{picture}</button> :
               href ? <a href={localizedHref(href, lang)} target={initial.frame || href.startsWith('https:') ? '_blank' : undefined} rel="noopener noreferrer">{picture}</a> :
               <button type="button" onClick={() => view()}>{picture}</button>}
           </div>
         })}
         {!editing && <button type="button" className="portal-home-expand" aria-label={title} onClick={() => view()}><PortalIcon name="expand" /></button>}
       </div>
-      {active.caption && words(active.caption,lang) && <p className="school-banner-line" onClick={editing?()=>choose(index):undefined}><Copy text={active.caption} lang={lang}/></p>}
+      {active.caption && words(active.caption,lang) && <p className="school-banner-line" data-part="caption" onClick={editing?e=>choose(index,false,e.currentTarget):undefined}><Copy text={active.caption} lang={lang}/></p>}
       {automatic && <div className="school-rotation-progress" aria-hidden="true"><span ref={progress} /></div>}
       {size > 1 && <div className="edition-controls">
         {button(() => choose(index - 1), tr(lang, 'Sebelum', 'Previous', 'முந்தையது'), <PortalIcon name="next" />)}
@@ -211,22 +267,22 @@ export function HomeEdition({ initial, original, children }: { initial: EditionV
     {!!stories.length && <div className="edition-stories">{stories.map(story => {
       const cover = story.photos[0]
       const copy = <>
-        {cover && <Image unoptimized src={cover.src} alt={words(cover.alt, lang)} width={320} height={220} />}
+        {cover && <Image data-part="photo" data-photo-id={cover.id} unoptimized src={cover.src} alt={words(cover.alt, lang)} width={320} height={220} />}
         <span>
           {editing && (story.audience==='staff' || !activeOn(story, initial.today)) &&
-            <strong className="edition-meta">{story.audience==='staff'
+            <strong data-part={story.audience==='staff'?'audience':'starts'} className="edition-meta">{story.audience==='staff'
               ? tr(lang,'Editor sahaja','Editors only','தொகுப்பாளர்கள் மட்டும்')
               : tr(lang,'Di luar tempoh paparan','Outside display dates','காட்சி நாட்களுக்கு வெளியே')}</strong>}
-          <span className="edition-meta">{storyLabel(story,lang)} <time dateTime={story.date}>{story.date}</time></span>
-          <strong><Copy text={story.title} lang={lang} /></strong>
-          <span className="edition-excerpt"><Copy text={story.body} lang={lang} /></span>
-          {story.photos.length > 0 && <small><PortalIcon name="photo" size={16} /> {story.photos.length}</small>}
-          {story.pdf && <small><PortalIcon name="file" size={16} /> PDF</small>}
+          <span className="edition-meta" data-part="category">{storyLabel(story,lang)} <time data-part="date" dateTime={story.date}>{story.date}</time></span>
+          <strong data-part="title"><Copy text={story.title} lang={lang} /></strong>
+          <span data-part="body" className="edition-excerpt"><Copy text={story.body} lang={lang} /></span>
+          {story.photos.length > 0 && <small data-part="photo" data-photo-id={cover?.id}><PortalIcon name="photo" size={16} /> {story.photos.length}</small>}
+          {story.pdf && <small data-part="pdf"><PortalIcon name="file" size={16} /> PDF</small>}
         </span>
       </>
       return initial.frame ? <button key={story.id} type="button" data-selected={selection?.id === story.id} data-placement={story.id}
-        onClick={() => select(story)}>{copy}</button> :
-        <a href={storyHref(story.id, lang)} key={story.id}>{copy}</a>
+        onClick={e => select(story,e.target as Element)}>{copy}</button> :
+        <a data-post-id={story.id} href={storyHref(story.id, lang)} key={story.id}>{copy}</a>
     })}</div>}
     <dialog ref={dialog} className="edition-dialog" aria-label={article ? words(article.title, lang) : title}
       onClick={event => { if (event.target === dialog.current) dialog.current.close() }}>

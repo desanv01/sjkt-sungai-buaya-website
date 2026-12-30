@@ -10,6 +10,13 @@ export function publicLinkPath(value: unknown): string | undefined {
   return value === '/' ? value : value.replace(/\/$/u, '')
 }
 
+// Only this permanent home disclosure can be targeted by a custom service.
+// Store a full school path for release validation; render a local disclosure.
+export const profileAnchor = '#profil-sekolah'
+export function publicShortcutPath(value: unknown) {
+  return value === '/' + profileAnchor ? value : publicLinkPath(value)
+}
+
 type LinkRow = {
   id?: string | number; label?: { ms?: unknown; ta?: unknown; en?: unknown }; href?: unknown
   children?: LinkRow[]; hidden?: boolean; newTab?: boolean; icon?: unknown
@@ -44,8 +51,10 @@ export function projectSiteLinks(doc: StoredLinks): SiteLinkOverrides {
     navigation: doc.customNavigation ? projectNavigation(doc.navigation ?? []) : undefined,
     shortcuts: doc.customShortcuts ? (doc.shortcuts ?? []).flatMap((row) => {
       const label = labelOf(row)
-      const href = publicLinkPath(row.href)
-      return label && href ? [{ label, href, ...options(row) }] : []
+      const path = publicShortcutPath(row.href)
+      const href = path === '/' + profileAnchor ? profileAnchor : path
+      const identity = row.id == null ? {} : { id: 'shortcut-' + row.id }
+      return label && href ? [{ ...identity, label, href, ...options(row) }] : []
     }) : undefined,
   }
 }

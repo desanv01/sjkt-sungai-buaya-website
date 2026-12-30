@@ -1,3 +1,4 @@
+import { profileAnchor } from "../../cms/link-options";
 import type { SiteLinkOverrides } from "../../cms/site-links";
 import type { PublicHomeData, PublicNavigationItem } from "../../domain/public";
 import { defaultPublicNavigation } from "./content";
@@ -31,7 +32,7 @@ export function homeWithSiteLinks(
     ...home,
     navigation: overrides.navigation ? visibleMenu(overrides.navigation) : home.navigation,
     shortcuts: overrides.shortcuts ? overrides.shortcuts.flatMap((item) => {
-      const href = visibleTarget(item.href);
+      const href = item.href === profileAnchor ? profileAnchor : visibleTarget(item.href);
       return href ? [{ ...item, href }] : [];
     }) : home.shortcuts,
   }, defaultPublicNavigation);

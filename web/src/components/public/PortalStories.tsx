@@ -107,8 +107,8 @@ export function PortalStories({ title, stories: archive, locale, category }: {
             <EditionLink href={href} locale={locale}>
               {image && <SchoolImage image={image} eager={Boolean(track.direction)} sizes="(max-width: 639px) 100vw, (max-width: 959px) 48vw, 23vw" />}
               <div className="portal-home-slide-copy">
-                {date && <time dateTime={date}>{formatActivityDate(date, locale)}</time>}
-                <h3 lang={lang ?? "ms"}>{title}</h3>
+                {date && <time data-part="date" dateTime={date}>{formatActivityDate(date, locale)}</time>}
+                <h3 data-part="title" lang={lang ?? "ms"}>{title}</h3>
               </div>
             </EditionLink>
           </article>;

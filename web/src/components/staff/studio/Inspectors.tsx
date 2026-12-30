@@ -68,7 +68,7 @@ export function PictureInspector({draft,pageLanguage,index,update,library,busy,u
     finally{uploading(false)}
   }
   return <>
-    <strong><PictureLabel draft={draft} id={key} library={library}/></strong>
+    <strong data-picture-target="" tabIndex={-1}><PictureLabel draft={draft} id={key} library={library}/></strong>
     <small>{t('Perubahan hanya untuk gambar ini. Fail asal dikekalkan.')}</small>
     {order&&<><Position order={order} label={t('Kedudukan gambar')} selected={key} move={reorder}/>
       <details><summary>{t('Susun galeri')}</summary><ol className="st-sort">{order.map((id,n)=><li key={id} draggable

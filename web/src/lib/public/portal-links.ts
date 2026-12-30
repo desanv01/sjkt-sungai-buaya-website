@@ -40,7 +40,7 @@ export const homeLabels = {
   archive: { ms: "Arkib sekolah", en: "School archive", ta: "பள்ளிக் காப்பகம்" },
 } satisfies Record<string, Localized>;
 
-type HomeLink = { label: Localized; href?: string; newTab?: boolean };
+type HomeLink = { id?: string; label: Localized; href?: string; newTab?: boolean };
 export type Shortcut = HomeLink & { icon: "school" | "calendar" | "book" | "people" | "photo" | "contact" | "file" };
 
 function navHref(items: PublicNavigationItem[], id: string): string | undefined {
