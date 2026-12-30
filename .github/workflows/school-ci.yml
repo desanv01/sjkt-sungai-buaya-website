@@ -98,8 +98,15 @@ jobs:
           node ops/portable/package.cjs pack "$RUNNER_TEMP/school-source" "$(git rev-parse HEAD)" > "$RUNNER_TEMP/pack.json"
           digest=$(node -p "require(process.argv[1]).sha256" "$RUNNER_TEMP/pack.json")
           node ops/portable/package.cjs verify "$RUNNER_TEMP/school-source" "$digest"
-          test -x /usr/bin/node
-          systemd-analyze verify ops/portable/school-data.service ops/portable/school-server.service
+          # setup-node puts this exact runtime in the tool cache. Adapt only the
+          # executable path in temporary copies of the production units.
+          pinned=$(command -v node)
+          test -x "$pinned"
+          for name in school-data.service school-server.service; do
+            sed "s|=/usr/bin/node |=${pinned} |g" "ops/portable/$name" > "$RUNNER_TEMP/$name"
+            grep -Fq "ExecStart=$pinned " "$RUNNER_TEMP/$name"
+          done
+          systemd-analyze verify "$RUNNER_TEMP/school-data.service" "$RUNNER_TEMP/school-server.service"
 
       - name: Rehearse a clean Linux production build and local routes
         env:
