@@ -79,6 +79,82 @@ test('watch never stops a running writer or runs a scheduled export under a paus
   assert.deepEqual(h.calls, ['prepare', 'prepare', 'start', 'scheduled', 'prepare', 'scheduled'])
 })
 
+test('maintenance-end drains a new writer on launch or readback failure and retains the hold', async t => {
+  for (const mode of ['timeout', 'readback']) {
+    const h = fixture(t)
+    await h.run('maintenance-begin')
+    assert.equal(h.running, true)
+    h.running = false // the supervised release drained both listeners
+    const retry = controls({
+      ...h.actions,
+      start: async () => {
+        await h.actions.start()
+        if (mode === 'timeout') fail('TIMEOUT')
+      },
+      ready: async () => false,
+    })
+    await assert.rejects(retry.run('maintenance-end'), { code: mode === 'timeout' ? 'TIMEOUT' : 'UNREADY' })
+    assert.deepEqual(h.calls, ['prepare', 'start', 'stop'])
+    assert.equal(h.running, false)
+    assert.equal(controls(h.actions).state(), 'maintenance')
+    await h.run('watch')
+    assert.equal(h.running, false)
+    await h.run('maintenance-end')
+    assert.equal(h.running, true)
+    assert.equal(retry.state(), 'enabled')
+  }
+})
+
+test('maintenance-end never launches or drains when a listener is already present', async t => {
+  for (const running of [true, false]) {
+    const h = fixture(t)
+    await h.run('maintenance-begin')
+    h.running = running
+    h.listener = true
+    const controller = controls({
+      ...h.actions,
+      start: async () => assert.fail('An occupied listener cannot prove a fresh launch'),
+      ready: async () => false,
+    })
+    await assert.rejects(controller.run('maintenance-end'), { code: 'UNREADY' })
+    assert.equal(h.running, running)
+    assert.equal(controller.state(), 'maintenance')
+    assert.deepEqual(h.calls, ['prepare'])
+  }
+})
+
+test('maintenance-end retains the hold if a new writer cannot be confirmed offline', async t => {
+  const h = fixture(t)
+  await h.run('maintenance-begin')
+  h.running = false
+  const controller = controls({
+    ...h.actions,
+    start: async () => { await h.actions.start(); h.listener = true },
+    ready: async () => false,
+  })
+  await assert.rejects(controller.run('maintenance-end'), { code: 'STOP_FAILED' })
+  assert.equal(controller.state(), 'maintenance')
+  assert.deepEqual(h.calls, ['prepare', 'start', 'stop'])
+})
+
+test('maintenance-end drains a fresh writer when the durable hold cannot be cleared', async t => {
+  const h = fixture(t)
+  await h.run('maintenance-begin')
+  h.running = false
+  const unlink = t.mock.method(fs, 'unlinkSync', file => {
+    assert.equal(file, path.join(h.src, 'phase5-maintenance'))
+    fail('HOLD_ERROR')
+  })
+  try {
+    await assert.rejects(h.run('maintenance-end'), { code: 'HOLD_ERROR' })
+  } finally {
+    unlink.mock.restore()
+  }
+  assert.equal(h.api.controller.state(), 'maintenance')
+  assert.equal(h.running, false)
+  assert.deepEqual(h.calls, ['prepare', 'start', 'stop'])
+})
+
 test('recheck runs inside the lock before stop and may defer without interruption', async t => {
   const h = fixture(t)
   await assert.rejects(h.api.controller.withMaintenance(() => assert.fail(), async () => {

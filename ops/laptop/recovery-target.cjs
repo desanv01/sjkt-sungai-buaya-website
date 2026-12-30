@@ -158,7 +158,7 @@ async function databaseProof(admin, expected, creds, grantList) {
   } finally { await app.end(); await migration.end() }
 }
 
-async function restoreDatabase(source, creds) {
+async function restoreDatabase(source, creds, target) {
   const admin = client('school_admin', creds.admin)
   try {
     await admin.connect()
@@ -170,7 +170,7 @@ async function restoreDatabase(source, creds) {
     await admin.query("CREATE ROLE school_web LOGIN PASSWORD '" + creds.db +
       "'; CREATE ROLE school_migrate LOGIN PASSWORD '" + creds.migration +
       "'; REVOKE CREATE ON SCHEMA public FROM PUBLIC; GRANT CREATE,USAGE ON SCHEMA public TO school_migrate")
-    docker(['exec', '-i', project + '-postgres-1', 'pg_restore', '-U', 'school_admin', '-d', database,
+    docker(['exec', '-i', target + '-postgres-1', 'pg_restore', '-U', 'school_admin', '-d', database,
       '--no-owner', '--no-acl', '--single-transaction', '--role=school_migrate'], source.dump)
     await admin.query(`GRANT USAGE ON SCHEMA public TO school_web;
       GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO school_web;
@@ -247,7 +247,22 @@ async function init(out, dir, keyFile, id, prepare) {
   if (prepare) prepare(out)
   stack(out, creds, 'up', '-d', '--wait', '--wait-timeout', '100', '--pull', 'never')
   isolation(out)
-  const permissions = await restoreDatabase(source, creds)
+  return populate(project, out, source, creds, started, space)
+}
+
+// The dedicated target has its own fixed project, volume checks and startup.
+// Never expose a project argument or a raw import function to callers.
+async function initDedicated(out, dir, keyFile, id) {
+  const started = Date.now()
+  const source = verify(dir, keyFile, id, true)
+  const dedicated = require('../portable/storage.cjs')
+  const { creds, space } = await dedicated.create(out, source)
+  dedicated.inspect(out, true)
+  return populate(dedicated.project, out, source, creds, started, space)
+}
+
+async function populate(target, out, source, creds, started, space) {
+  const permissions = await restoreDatabase(source, creds, target)
   if (source.release) {
     assert.deepEqual(permissions.roles, source.release.roles)
     const fonts = path.join(out, 'fonts')
@@ -259,7 +274,7 @@ async function init(out, dir, keyFile, id, prepare) {
     }
   }
   await restoreFiles(source, out, creds)
-  const proof = { ...source.summary, project, permissions, space, restored: new Date().toISOString(),
+  const proof = { ...source.summary, project: target, permissions, space, restored: new Date().toISOString(),
     elapsedSeconds: (Date.now() - started) / 1000, offDevice: false }
   save(path.join(out, 'restored.json'), JSON.stringify(proof, null, 2))
   return proof
@@ -278,7 +293,7 @@ function end(out) {
   stack(out, creds, 'down', '--timeout', '10')
 }
 
-module.exports = { init, end, isolation, composeText, localEngine, assertState }
+module.exports = { init, initDedicated, docker, end, isolation, composeText, localEngine, assertState }
 
 if (require.main === module) (async () => {
   const [action, id] = process.argv.slice(2)

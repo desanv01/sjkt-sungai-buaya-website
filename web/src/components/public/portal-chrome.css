@@ -187,7 +187,6 @@
 .school-ui .portal-footer .visit-counter {display:flex;flex-wrap:wrap;gap:0 .6em;align-items:baseline;line-height:1.65;min-height:1px}
 .school-ui .portal-footer .visit-counter-total {font-variant-numeric:tabular-nums;font-weight:800}
 
-.school-ui .portal-footer .visit-counter small { flex-basis:100%; font-size:.93em; }
 .school-ui .portal-dialog :is(button,a,summary):focus-visible { outline:3px solid var(--link); outline-offset:2px; }
 .school-ui .portal-prefs :is(button,a):focus-visible { outline:3px solid var(--link); outline-offset:-3px; }
 .school-ui .portal-menu :is(a,summary,button,svg), .school-ui .portal-tools > * { transition:color 180ms, background-color 180ms, transform 180ms; }

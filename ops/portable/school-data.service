@@ -1,0 +1,24 @@
+[Unit]
+Description=Sungai Buaya persistent database and private object store
+Requires=docker.service
+After=docker.service
+RequiresMountsFor=/srv/school/private /srv/school/current
+StartLimitIntervalSec=600
+StartLimitBurst=3
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+User=school
+Group=school
+SupplementaryGroups=docker
+UMask=0077
+WorkingDirectory=/srv/school/current
+EnvironmentFile=/etc/school/server.env
+ExecStart=/usr/bin/node ops/portable/server.cjs start
+ExecStop=/usr/bin/node ops/portable/server.cjs stop
+TimeoutStartSec=180
+TimeoutStopSec=120
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectHome=yes

@@ -115,6 +115,26 @@ function recent(src) {
     probes24h: events.length, failures24h, failurePercent24h: events.length ? Math.round(failures24h * 1000 / events.length) / 10 : null }
 }
 
+// Parse only bounded, explicitly typed fields. Never echo raw journal data.
+function lastHealth(src) {
+  try {
+    const file = path.join(src, 'service-health.log')
+    if (fs.statSync(file).size > 512 * 1024) return null
+    const line = fs.readFileSync(file, 'utf8').trimEnd().split(/\r?\n/).at(-1)
+    const at = new Date(line.slice(0, 24)).toISOString()
+    const row = JSON.parse(line.slice(25))
+    const number = value => Number.isSafeInteger(value) && value >= 0 ? value : null
+    return { at, intentionalStop: row.intentional === true, held: row.app?.held === true ? 'app' :
+      row.proxy?.held === true ? 'proxy' : null, hostCpuPercent: number(row.host?.cpuPercent),
+      freeMiB: number(row.host?.freeMiB), rssMiB: number(row.live?.rssMiB),
+      eventLoopP99Ms: number(row.live?.lagP99Ms), heartbeatMs: number(row.live?.ms),
+      databaseMs: number(row.dependencies?.databaseMs), bucketsMs: number(row.dependencies?.bucketsMs),
+      availabilityMs: number(row.availability?.ms), availabilityStatus: number(row.availability?.status),
+      appIncidents: number(row.app?.incidents), proxyIncidents: number(row.proxy?.incidents),
+      dependencyFailures: number(row.dependencyFailures), availabilityFailures: number(row.availabilityFailures) }
+  } catch { return null }
+}
+
 async function diagnose(profile, mode, schedule) {
   const { web, src, env } = profile
   const ok = async action => { try { await action(profile); return true } catch { return false } }
@@ -131,7 +151,11 @@ async function diagnose(profile, mode, schedule) {
   const failed = Object.keys(checks).filter(key => !checks[key])
   const space = disk(fs.statfsSync(src))
   const snapshotStatus = backup(src)
+  const health = lastHealth(src)
   const advice = []
+  if (phase?.startsWith('held ')) advice.push('Repeated failures paused recovery. Inspect service-events.log, correct the cause and run a managed restart.')
+  if (phase === 'degraded availability') advice.push('App and proxy responded. Inspect slow requests, media and resource use in service-health.log.')
+  if (health?.freeMiB !== null && health?.freeMiB < 1536) advice.push('Low available memory. Defer recordings and concurrent load tests.')
   const watchdog = recent(src)
   if (task.state === 'enabled' && watchdog.stale) advice.push('No automatic check in 15 minutes. Check the scheduled task and any active backup before retrying.')
   if (mode !== 'enabled') advice.push(messages[mode === 'stopped' ? 'STOPPED' : 'MAINTENANCE'])
@@ -147,7 +171,7 @@ async function diagnose(profile, mode, schedule) {
     build: /^[a-zA-Z0-9_-]{8,80}$/.test(build) ? build : 'missing', node: process.version,
     checks, failed, ports, containerHealth: services.error || {
       database: services.postgres.health, storage: services.objects.health }, space, backup: snapshotStatus,
-    task, watchdog, advice }
+    task, watchdog, health, advice }
 }
 
 function summary(report) {
@@ -163,4 +187,4 @@ function record(src, result) {
   const phase = ['ready', 'maintenance', 'stopped'].includes(result) ? result : 'failure ' + safeCode(result)
   return append(src, 'watchdog', phase)
 }
-module.exports = { diagnose, browserChecks, probe, summary, messages, safeCode, localListeners, disk, backup, recent, record }
+module.exports = { diagnose, browserChecks, probe, summary, messages, safeCode, localListeners, disk, backup, recent, record, lastHealth }
