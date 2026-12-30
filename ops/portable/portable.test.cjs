@@ -171,6 +171,13 @@ test('match the authenticated release across native rebuilds and reject source d
   const release = { packageManager: 'npm@11.19.0', resolved, fonts, images, build: 'another-machine',
     roles, grants: [{ table_name: 'school_content', privilege_type: 'SELECT' }] }
   compatible(release)
+  const proxy = 'ops/laptop/Caddyfile'
+  const original = read(proxy).toString().replaceAll('\r\n', '\n')
+  const fromWindows = original.replace(/\n$/, '\r\n')
+  const withProxy = bytes => ({ ...release, resolved: { ...resolved, [proxy]: hash(bytes) } })
+  compatible(withProxy(fromWindows))
+  assert.throws(() => compatible(withProxy(fromWindows.replace('3433', '3456'))))
+  assert.throws(() => compatible(withProxy(original.replace('\n', '\r\n'))))
   assert.throws(() => compatible({ ...release, images: [] }))
   assert.throws(() => compatible({ ...release, grants: [] }))
   assert.throws(() => compatible({ ...release, roles: [] }))

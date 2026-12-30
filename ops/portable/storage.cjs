@@ -42,7 +42,11 @@ function compatible(release) {
   for (const file of ['web/package.json', 'web/package-lock.json', 'web/next.config.mjs',
     'web/src/migrations/index.ts', 'ops/laptop/compose.yaml', 'ops/laptop/Caddyfile']) {
     const lf = read(file).toString().replaceAll('\r\n', '\n')
-    assert.ok([hash(lf), hash(lf.replaceAll('\n', '\r\n'))].includes(release.resolved[file]), file)
+    const approved = [hash(lf), hash(lf.replaceAll('\n', '\r\n'))]
+    // A verified Windows export of the proxy configuration has LF throughout
+    // and a single CRLF on its final line. Reconstruct exactly that variant.
+    if (file === 'ops/laptop/Caddyfile' && lf.endsWith('\n')) approved.push(hash(lf.slice(0, -1) + '\r\n'))
+    assert.ok(approved.includes(release.resolved[file]), file)
   }
   assert.deepEqual(release.images, images)
   assert.equal(release.packageManager, 'npm@11.19.0')
