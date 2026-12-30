@@ -26,12 +26,25 @@ function controls({ src, stop, start, ready, offline, prepare }) {
   const stopOffline = async () => {
     try { await stop(); await offline() } catch { fail('STOP_FAILED') }
   }
-  const resume = async ({ restart = false, restoreOffline = false } = {}) => {
+  const resume = async ({ restart = false, restoreOffline = false, endMaintenance = false } = {}) => {
     await prepare()
     if (restart) await stopOffline()
+    // An operator hold only suspends the watchdog. The release may have
+    // drained both listeners, or the original writer may still be serving.
+    let launch = true
+    if (endMaintenance) {
+      try {
+        await offline()
+        restoreOffline = true
+      } catch {
+        // Never start or tear down a writer when listener ownership is unclear.
+        launch = false
+      }
+    }
     try {
-      await start()
+      if (launch) await start()
       if (!await ready()) fail('UNREADY')
+      if (endMaintenance) fs.unlinkSync(hold)
     } catch (error) {
       // A failed fresh launch must not leave a writer behind a durable hold.
       if (restoreOffline) await stopOffline()
@@ -63,8 +76,7 @@ function controls({ src, stop, start, ready, offline, prepare }) {
     if (action === 'watch' && mode !== 'enabled') return mode
     if (action === 'maintenance-end') {
       if (mode !== 'maintenance') fail('NO_HOLD')
-      await resume()
-      fs.unlinkSync(hold)
+      await resume({ endMaintenance: true })
       return 'ready'
     }
     if (mode === 'maintenance') fail('MAINTENANCE')

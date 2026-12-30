@@ -7,8 +7,9 @@ const path = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const { guardedConfig } = require('./guard.cjs')
 const { append } = require('./journal.cjs')
+const { awaitRelease } = require('./ownership.cjs')
 const readiness = require('./readiness.cjs')
-const { recheckConnection } = require('./connection-check.cjs')
+const { dependencies, heartbeat, hostMonitor, httpCheck, recovery } = require('./health.cjs')
 
 const hash = data => createHash('sha256').update(data).digest('hex')
 const loopback = '127.0.0.1'
@@ -17,19 +18,9 @@ const proxyDigest = '2622e239c79df700b0eb92cbd950d1edee365e155a7859f358f0e55f002
 async function free(port) {
   return new Promise((resolve, reject) => {
     const socket = net.createServer()
-    socket.once('error', () => reject(Error('port occupied ' + port)))
+    socket.once('error', error => reject(Object.assign(Error('port occupied ' + port), { code: error.code })))
     socket.listen(port, loopback, () => socket.close(resolve))
   })
-}
-
-async function alive(port, host, token) {
-  try {
-    const response = await fetch('http://' + loopback + ':' + port + '/', {
-      method: 'HEAD', redirect: 'manual', headers: { Host: loopback + ':' + host, ...(token && { 'X-School-Proxy': token }) },
-      signal: AbortSignal.timeout(6000),
-    })
-    return response.status >= 200 && response.status < 400
-  } catch { return false }
 }
 
 function control(channel, command) {
@@ -47,16 +38,16 @@ function control(channel, command) {
 async function closeChild(child) {
   if (!child?.pid || child.exitCode !== null || child.signalCode) return
   await new Promise(resolve => {
-    const timer = setTimeout(() => child.kill(), 20000)
+    const timer = setTimeout(() => child.kill('SIGKILL'), child.connected ? 20000 : 3000)
     child.once('close', () => { clearTimeout(timer); resolve() })
     if (child.connected) child.send('drain-school-service', () => {})
     else child.kill()
   })
 }
 
-function controlChannel({ env, src, front = 3433 }) {
+function controlChannel({ env, src, front = 3433, runtime = src }) {
   const id = hash('school-laptop-control/' + env.SCHOOL_PILOT_MAINTENANCE_SECRET + '/' + front)
-  const channel = process.platform === 'win32' ? '\\\\.\\pipe\\school-' + id : path.join(src, 'service.sock')
+  const channel = process.platform === 'win32' ? '\\\\.\\pipe\\school-' + id : path.join(runtime, 'service.sock')
   return channel
 }
 
@@ -67,14 +58,16 @@ function supervisorState(profile) {
 async function service(profile, command) {
   const { node, web, src, env, front = 3433, back = 3434, config = path.join(__dirname, 'Caddyfile'),
     check = readiness, app = path.join(web, 'node_modules/next/dist/bin/next') } = profile
-  const proxy = path.join(src, 'tools/caddy.exe')
+  const linux = process.platform === 'linux'
+  const proxy = profile.proxy ?? path.join(src, 'tools/caddy.exe')
+  const digest = linux ? profile.proxyDigest : proxyDigest
   const channel = controlChannel(profile)
   const stopToken = hash('stop-school-service/' + env.SCHOOL_PILOT_MAINTENANCE_SECRET + '/' + front)
   const status = () => control(channel, 'status')
   const message = value => console.log('School service ' + value + ' on ' + loopback + ':' + front)
   const current = await status()
   if (command === 'status') {
-    const responsive = current === 'ready' && await alive(front, front)
+    const responsive = current === 'ready' && (await httpCheck(front, 'home')).ok
     message(current === 'ready' && !responsive ? 'unresponsive' : current || 'not supervised')
     if (!responsive) process.exitCode = 1
     return
@@ -93,9 +86,13 @@ async function service(profile, command) {
     }
     if (command === 'stop') return message(current ? 'stopped' : 'not supervised')
   } else if (current) return message(current)
-  if (hash(fs.readFileSync(proxy)) !== proxyDigest) throw Error('Unverified Caddy')
+  const verifyProxy = () => {
+    if (!proxy || !path.isAbsolute(proxy) || hash(fs.readFileSync(proxy)) !== digest) throw Error('Unverified Caddy')
+  }
+  verifyProxy()
   if (!fs.existsSync(path.join(web, '.next/BUILD_ID'))) throw Error('Build missing')
-  await Promise.all([free(front), free(back)])
+  if (process.platform === 'win32') await awaitRelease([front, back], free)
+  else await Promise.all([free(front), free(back)])
   if (command !== 'run') {
     await check(profile)
     const supervisor = spawn(node, [profile.entry || process.argv[1], 'run'], {
@@ -107,20 +104,28 @@ async function service(profile, command) {
     for (let i = 0; i < 180; i++) {
       await delay(500)
       if (supervisor.failed || supervisor.exitCode !== null) throw Error('Supervisor exited')
-      if ((await status()) === 'ready' && await alive(front, front)) return message('ready')
+      const state = await status()
+      if (state === 'ready') return message('ready')
+      if (state?.startsWith('held ')) throw Error('Recovery paused')
     }
     throw Error('Startup timed out')
   }
   const token = profile.guardProxy ? randomBytes(32).toString('hex') : undefined
   const privateConfig = token && guardedConfig(fs.readFileSync(config, 'utf8'), front, back, token)
-  const appEnv = token ? { ...env, SCHOOL_PROXY_PORT: String(back), SCHOOL_PROXY_TOKEN: token } : env
+  const appEnv = { ...env, SCHOOL_HEALTH_PORT: String(back),
+    ...(token && { SCHOOL_PROXY_PORT: String(back), SCHOOL_PROXY_TOKEN: token }) }
+  const shutdown = new AbortController()
   let stopping = false, phase = 'starting', appChild, caddyChild
   const report = next => {
-    if (next === phase) return
+    if (next === phase || (stopping && !['stopping', 'stopped'].includes(next))) return
     phase = next
     append(src, 'service-events', next)
   }
-  const stop = () => { stopping = true; report('stopping') }
+  const stop = () => {
+    stopping = true
+    report('stopping')
+    shutdown.abort()
+  }
   const server = net.createServer(socket => {
     socket.on('error', () => {})
     socket.setTimeout(2000, () => socket.destroy())
@@ -139,65 +144,159 @@ async function service(profile, command) {
     for (let n = 0; n < ms && !stopping; n += 250) await delay(250)
   }
   const startChild = (exe, args, options) => {
-    const child = spawn(exe, args, { windowsHide: true, ...options })
+    // Only the supervisor detaches. Its direct children stay in the Windows
+    // job owned by Node when the host permits job assignment.
+    const child = spawn(exe, args, { ...options, windowsHide: true, detached: false })
     child.on('error', () => { child.failed = true })
     return child
   }
   const dead = child => !child || child.failed || child.exitCode !== null || !!child.signalCode
-  let backoff = 1000, failures = 0
-  try {
-    while (!stopping) {
-      try {
-        await recheckConnection(() => check(profile), pause, () => stopping)
-        if (stopping) break
-        if (dead(appChild)) {
-          await free(back)
-          report('starting app')
-          appChild = startChild(node, ['--require', path.join(__dirname, 'drain.cjs'), app, 'start',
-            '--hostname', loopback, '--port', String(back)],
-          { cwd: web, env: appEnv, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
-          for (let i = 0; i < 45 && !dead(appChild) && !stopping; i++) {
-            if (await alive(back, front, token)) break
-            await pause(500)
-          }
-        }
-        if (stopping) break
-        if (dead(appChild) || !(await alive(back, front, token))) throw Error('app')
-        if (dead(caddyChild)) {
-          await free(front)
-          report('starting proxy')
-          caddyChild = startChild(proxy, ['run', '--config', token ? '-' : config, '--adapter', 'caddyfile'],
-            { cwd: src, env: { SystemRoot: process.env.SystemRoot, APPDATA: src, LOCALAPPDATA: src,
-              TEMP: src, TMP: src, USERPROFILE: src }, stdio: token ? ['pipe', 'ignore', 'ignore'] : 'ignore' })
-          if (token) {
-            caddyChild.stdin.on('error', () => {})
-            caddyChild.stdin.end(privateConfig)
-          }
-          await pause(1000)
-        }
-        if (stopping) break
-        if (dead(caddyChild) || !(await alive(front, front))) throw Error('proxy')
-        report('ready')
-        failures = 0
-        backoff = 1000
-        for (let n = 0; n < 60 && !stopping && !dead(appChild) && !dead(caddyChild); n++) await delay(250)
-      } catch (error) {
-        const component = ['app', 'proxy'].includes(error.message) ? error.message : 'dependencies'
-        report('unavailable ' + component)
-        if (component === 'dependencies' || ++failures >= 3) {
-          await closeChild(appChild)
-          if (component === 'proxy') await closeChild(caddyChild)
-          failures = 0
-        }
-        await pause(backoff)
-        backoff = Math.min(30000, backoff * 2)
+  const appRecovery = recovery(), proxyRecovery = recovery()
+  const resources = hostMonitor(src)
+  const wait = async ms => { // Wake early when either child exits.
+    for (let n = 0; n < ms && !stopping && !dead(appChild) && !dead(caddyChild); n += 250) await delay(250)
+  }
+  const closeProxy = async () => { await closeChild(caddyChild); caddyChild = undefined }
+  const closeApp = async () => { await closeChild(appChild); appChild = undefined }
+  let sample, dependencyFailures = 0, availabilityFailures = 0
+  const record = () => {
+    append(src, 'service-health', JSON.stringify({ phase, ...sample, host: resources(),
+      app: appRecovery.state, proxy: proxyRecovery.state, dependencyFailures, availabilityFailures }))
+  }
+  const incident = async (component, reason) => {
+    const budget = component === 'app' ? appRecovery : proxyRecovery
+    budget.incident()
+    const child = component === 'app' ? appChild : caddyChild
+    sample.incident = { component, reason, exit: child?.exitCode ?? null,
+      signalled: !!child?.signalCode, attempt: budget.state.incidents }
+    report((budget.state.held ? 'held ' : 'unavailable ') + component + ' ' + reason)
+    record()
+    await closeProxy()
+    if (component === 'app' || budget.state.held) await closeApp()
+    await pause(budget.state.retryMs)
+  }
+  const crash = async () => {
+    for (const [component, child] of [['app', appChild], ['proxy', caddyChild]]) {
+      if (child && dead(child)) {
+        await incident(component, child.failed ? 'spawn' : 'exit')
+        return true
       }
     }
+    return false
+  }
+  async function checkReadiness() {
+    let cancel
+    const cancelled = new Promise(resolve => { cancel = () => resolve(null) })
+    shutdown.signal.addEventListener('abort', cancel, { once: true })
+    try { return await Promise.race([dependencies(profile, pause, () => stopping), cancelled]) }
+    finally { shutdown.signal.removeEventListener('abort', cancel) }
+  }
+  try {
+    while (!stopping) {
+      if (appRecovery.state.held || proxyRecovery.state.held) {
+        await pause(15000)
+        continue
+      }
+      sample = {}
+      if (await crash()) continue
+      if (stopping) break
+      sample.dependencies = await checkReadiness()
+      if (stopping) break
+      if (await crash()) continue
+      if (!sample.dependencies.ok) {
+        dependencyFailures++
+        report('unavailable dependencies ' + sample.dependencies.failed +
+          (sample.dependencies.temporary ? ' transport' : ' policy'))
+        record()
+        // Remove the visitor route before any retry. A guarded process can
+        // safely retain its pool during transport faults. Policy errors,
+        // unknown failures and unguarded profiles must fail closed.
+        await closeProxy()
+        if (!token || !sample.dependencies.temporary) await closeApp()
+        await pause(Math.min(15000, 1000 * 2 ** Math.min(4, dependencyFailures - 1)))
+        continue
+      }
+      dependencyFailures = 0
+      if (!appChild) {
+        try { await free(back) } catch { await incident('app', 'port'); continue }
+        if (stopping) break
+        report('starting app')
+        const start = performance.now()
+        appChild = startChild(node, ['--require', path.join(__dirname, 'drain.cjs'), app, 'start',
+          '--hostname', loopback, '--port', String(back)],
+        { cwd: web, env: appEnv, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
+        while (!stopping && !dead(appChild) && performance.now() - start < 60000) {
+          sample.live = await heartbeat(appChild)
+          if (sample.live.listening) break
+          await pause(500)
+        }
+        sample.startupMs = Math.round(performance.now() - start)
+        if (stopping) break
+        if (await crash()) continue
+        if (!sample.live?.listening) { await incident('app', 'startup'); continue }
+      } else sample.live = await heartbeat(appChild)
+      if (stopping) break
+      if (await crash()) continue
+      if (!sample.live.listening) {
+        if (appRecovery.failed()) {
+          await incident('app', sample.live.ok ? 'listener' : 'heartbeat')
+        } else {
+          report('degraded app')
+          record()
+          await pause(5000)
+        }
+        continue
+      }
+      appRecovery.healthy(performance.now())
+      if (!caddyChild) {
+        try { await free(front) } catch { await incident('proxy', 'port'); continue }
+        if (stopping) break
+        try { verifyProxy() } catch { await incident('proxy', 'integrity'); continue }
+        report('starting proxy')
+        caddyChild = startChild(proxy, ['run', '--config', token ? '-' : config, '--adapter', 'caddyfile'],
+          { cwd: src, env: linux ? { HOME: src, PATH: process.env.PATH } :
+            { SystemRoot: process.env.SystemRoot, APPDATA: src, LOCALAPPDATA: src,
+              TEMP: src, TMP: src, USERPROFILE: src }, stdio: token ? ['pipe', 'ignore', 'ignore'] : 'ignore' })
+        if (token) {
+          caddyChild.stdin.on('error', () => {})
+          caddyChild.stdin.end(privateConfig)
+        }
+        await wait(500)
+      }
+      if (stopping) break
+      if (await crash()) continue
+      sample.proxyCheck = await httpCheck(front, 'proxy', shutdown.signal)
+      if (stopping) break
+      if (await crash()) continue
+      if (!sample.proxyCheck.ok) {
+        // A response with an unexpected status means Host protection could
+        // be absent. Close it immediately instead of waiting for three misses.
+        if (sample.proxyCheck.status || proxyRecovery.failed()) {
+          await incident('proxy', sample.proxyCheck.status ? 'guard' : 'heartbeat')
+        } else {
+          report('degraded proxy')
+          record()
+          await wait(3000)
+        }
+        continue
+      }
+      proxyRecovery.healthy(performance.now())
+      sample.availability = await httpCheck(front, 'home', shutdown.signal)
+      if (stopping) break
+      if (await crash()) continue
+      availabilityFailures = sample.availability.ok ? 0 : availabilityFailures + 1
+      report(sample.availability.ok ? 'ready' : 'degraded availability')
+      record()
+      await wait(15000)
+    }
   } finally {
-    await closeChild(caddyChild)
-    await closeChild(appChild)
+    await closeProxy()
+    await closeApp()
     report('stopped')
+    if (stopping) append(src, 'service-health', JSON.stringify({ phase, intentional: true }))
     server.close()
+    process.off('SIGINT', stop)
+    process.off('SIGTERM', stop)
   }
 }
 

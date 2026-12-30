@@ -1,0 +1,31 @@
+[Unit]
+Description=Sungai Buaya private website and supervisor
+Requires=school-data.service
+After=school-data.service
+RequiresMountsFor=/srv/school/private /srv/school/current
+StartLimitIntervalSec=600
+StartLimitBurst=4
+
+[Service]
+Type=exec
+User=school
+Group=school
+UMask=0077
+WorkingDirectory=/srv/school/current
+EnvironmentFile=/etc/school/server.env
+RuntimeDirectory=school-server
+RuntimeDirectoryMode=0700
+ExecStart=/usr/bin/node ops/portable/server.cjs run
+Restart=on-failure
+RestartSec=15
+KillMode=mixed
+TimeoutStopSec=90
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+NoNewPrivileges=yes
+ReadWritePaths=/srv/school/private/dedicated/runtime /srv/school/current/web/.next
+InaccessiblePaths=-/run/docker.sock -/run/school-keys -/mnt/school-backups -/srv/school/private/backups -/srv/school/private/recovery-keys /srv/school/private/dedicated/credentials.json
+
+[Install]
+WantedBy=multi-user.target

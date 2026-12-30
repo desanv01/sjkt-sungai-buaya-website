@@ -5,7 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { randomBytes, randomUUID } = require('node:crypto')
 const { isDeepStrictEqual } = require('node:util')
-const { verify, regular, hash, encrypt, capacity, snapshotId, GiB } = require('./recovery.cjs')
+const { verify, regular, hash, encrypt, capacity, snapshotId } = require('./recovery.cjs')
 const now = () => new Date().toISOString()
 const fail = code => { throw Object.assign(Error(code), { code }) }
 const save = (name, data) => fs.writeFileSync(name, data, { mode: 0o600, flag: 'wx', flush: true })
@@ -203,7 +203,8 @@ function copyVerified(src, target, id) {
     const names = new Set(['database.enc', 'manifest.enc', ...(summary.release ? ['release.enc'] : []),
       ...manifest.assets.map(x => x.sha256), ...manifest.media.map(x => x.sha256), 'verified.json'])
     const bytes = [...names].reduce((sum, name) => sum + fs.statSync(path.join(dir, name)).size + 4096, 0)
-    capacity(root, bytes, GiB)
+    // Reserve the same 20 GiB on independent storage as on the source.
+    capacity(root, bytes)
     const temp = output + '.pending-' + randomUUID()
     fs.mkdirSync(temp, { mode: 0o700 })
     for (const name of names) save(path.join(temp, name), regular(path.join(dir, name)))

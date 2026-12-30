@@ -212,6 +212,23 @@ test('full export with supervised stop and simulated PostgreSQL promotes only a 
   assert.equal(fs.existsSync(locations(root, second).dir), false)
 })
 
+test('independent copy leaves 20 GiB free and refuses before staging even one byte below it', t => {
+  const { root, dir, files, target } = fixture(t)
+  const bytes = [...files.entries()].filter(([name]) => path.dirname(name) === dir)
+    .reduce((sum, [, data]) => sum + data.length + 4096, 0)
+  let available = 20 * GiB + bytes - 1
+  fs.statfsSync.mock.mockImplementation(device => {
+    assert.equal(device, target.directory)
+    return { bsize: 1, blocks: 50 * GiB, bavail: available }
+  })
+  assert.throws(() => copyVerified(root, target, id), { code: 'LOW_SPACE' })
+  assert.equal(fs.mkdirSync.mock.callCount(), 0)
+  assert.equal(fs.writeFileSync.mock.callCount(), 0)
+  available++
+  copyVerified(root, target, id)
+  assert.ok(files.has(path.join(target.directory, id, 'verified.json')))
+})
+
 test('copy only authenticated files to an approved device, reverify there without copying keys', t => {
   const { root, dir, files, target } = fixture(t)
   assert.throws(() => destination(root, null), { code: 'DESTINATION_NOT_APPROVED' })

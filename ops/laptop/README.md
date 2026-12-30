@@ -52,6 +52,31 @@ A watch pass also invokes the approved backup policy after a healthy result. Wit
 - If the last automatic check is over 15 minutes old, inspect `schedule-status` and `phase5-backup.cjs status`. Confirm the export or copy has ended and the destination is responsive before retrying. Never interrupt a running backup or clear its maintenance hold to silence a warning. The task ignores overlapping runs and has no forced timeout during recovery.
 - The protected `service-events.log` records supervisor phases. `watchdog.log` records periodic readiness results. Each rotates at 256 KiB with one prior copy. The reported percentage covers watchdog samples retained for the last 24 hours. It does not measure all browser requests. Check the backup status separately.
 
+### Supervisor evidence and recovery
+
+The supervisor distinguishes four observations. All remain private to the operator. It adds no web endpoint, listening port or browser credential.
+
+| Observation | Evidence | Response |
+| --- | --- | --- |
+| Startup | The preloaded Node process confirms its own loopback listener over IPC within 60 seconds. | Wait for the owned listener before exposing it through Caddy. |
+| Liveness | Next answers a sequenced IPC ping within three seconds. Caddy independently rejects an invalid Host with 421 within 2.5 seconds. | Retry two missed probes. Three consecutive misses replace the affected child. A real exit starts recovery immediately. Unexpected Host acceptance closes the route immediately. |
+| Readiness | Check the protected profile, published archive, database role and schema, and authenticated and anonymous storage access. | Remove the visitor route on failure. A guarded app may retain its connection pool during a known transport outage. On policy, unknown or unguarded failures, close both children. Recheck with delays capped at 15 seconds. |
+| Availability | GET the homepage through Caddy, requiring HTTP 200 and the school name and logo marker within 12 seconds. | Record degradation until readback recovers. Even repeated slow or failed pages alone never trigger a restart. |
+
+The ordinary interval is 15 seconds after each completed pass. During app recovery Caddy is closed until the new listener is confirmed. During proxy recovery the app stays up. Each component has its own retry delays of 1, 4 and 16 seconds. The fourth incident without two minutes of observed health puts the supervisor on hold and closes both listeners. The watchdog sees that supervisor and cannot start a second one. Check the recorded reason, correct the fault, check for maintenance and active edits, then use the managed restart. Never remove a maintenance hold to clear a fault.
+
+Review `diagnose` and the protected `service-health.log` alongside `service-events.log`. Each sample has a UTC timestamp followed by JSON. Logs rotate at 256 KiB with one prior copy. Save relevant samples privately before long tests overwrite them. Timestamps can be correlated with browser failures without recording request identifiers. An intentional stop is recorded separately. Health samples include the following measurements when available.
+
+- Host CPU percentage between samples, available RAM and state-volume space in MiB. A first sample has no CPU baseline.
+- App RSS and CPU usage relative to one logical core, which can exceed 100% with multiple threads. Event-loop p99 and maximum reflect a 50 ms sampling interval, including its normal baseline.
+- Request counts, 5xx responses, aborted responses, responses taking at least two seconds and longest duration. School media has its own counts. These cover completed or closed responses since the previous child sample, including synthetic requests. A lost heartbeat can leave a gap.
+- Startup, heartbeat, dependency, proxy and homepage durations in milliseconds. Database and bucket timings cover each entire validation stage on the last attempt, including connection time. A custom rehearsal callback reports its combined duration. No SQL, query parameters, headers, filenames, bodies or exception text are stored.
+- Incident component, reason, exit status where available, recovery counters and backoff. An availability timeout has status 0. A separate timeout flag distinguishes a deadline from a connection failure.
+
+If CPU stays high or memory is low, suspend competing recordings and load tests first. Review the backup and recovery space reserve before preparing large copies. An IPC reply only confirms the app event loop and listener. An available home page alone cannot establish that saving, uploads or permissions work. Verify those workflows separately before resuming staff editing.
+
+For a Linux supervisor profile supply an absolute native Caddy path as `proxy` and its independently verified SHA-256 as `proxyDigest`. Use a private `runtime` directory for the control socket if different from the protected state path `src`. Keep the socket path short and use a service-owned runtime directory cleared on shutdown. Windows retains its pinned executable digest. The standalone Linux recovery launcher continues to use its own listening handshake.
+
 ## Maintenance and recovery
 
 Use `& $node .school-local/v3-run/phase5-backup.cjs status` to check the latest receipt and policy. In an agreed quiet period, use `capture` in place of `status` to request a matched export and `verify <snapshot-ID>` to authenticate it. The backup routine rechecks eligibility under the operator lock, drains the app and proxy, verifies both ports are free and resumes after the attempt. An interrupted maintenance operation or failed resume leaves a durable pause for investigation. After a confirmed drain, a failed backup resume requests a second stop and checks that both listeners closed. The pause itself only prevents automatic starts. An interrupted operation still needs an offline check. After a failed resume, check both listeners with `diagnose` and confirm the supervisor state before another offline operation. Keep the pause in place until the release operator confirms the intended build and data are present. A same-drive copy cannot prove recovery after loss of the laptop.

@@ -76,7 +76,7 @@ Releasing a page changes which files visitors may read. A direct media request a
 
 ## Scope and contributions
 
-Phase 5 covers a private pilot, direct editing and recovery tooling. Migration rehearsal and public launch are separate decisions. Track [editing verification](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/43) and [server preparation](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/41).
+The private pilot supports direct editing and encrypted recovery. [Phase 6](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/45) rehearses migration, server recovery and rollback on isolated copies. Public launch requires separate approval. Track [editing verification](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/43) and [server preparation](https://github.com/desanv01/sjkt-sungai-buaya-website/issues/41).
 
 Use synthetic fixtures. Run the following after installing dependencies, then include checks, privacy impact and rollback steps in the pull request.
 
@@ -91,7 +91,7 @@ npm --prefix web run build
 
 - [Teacher and owner walkthrough](docs/phase-5-editing.md)
 - [Staff editor](docs/staff-editor.md) and [publishing schedule](docs/scheduled-publishing.md)
-- [Operator menu](ops/laptop/MENU.md), [backup and restore](ops/laptop/RECOVERY.md) and [Linux rehearsal](ops/laptop/PORTABILITY.md)
+- [Operator menu](ops/laptop/MENU.md), [backup and restore](ops/laptop/RECOVERY.md) [Linux rehearsal](ops/laptop/PORTABILITY.md) and [persistent deployment](ops/portable/README.md)
 
 ## Feedback
 
