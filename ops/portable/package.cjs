@@ -12,7 +12,7 @@ const required = ['web/package.json', 'web/package-lock.json', 'web/src/migratio
   'web/next.config.mjs', 'web/src/app/(public)/page.tsx', 'web/src/app/(staff)/staff/page.tsx',
   'ops/laptop/compose.yaml', 'ops/laptop/Caddyfile', 'ops/laptop/recovery.cjs',
   'ops/laptop/service.cjs', 'ops/laptop/guard.cjs', 'ops/laptop/drain.cjs', 'ops/laptop/readiness.cjs',
-  'ops/laptop/health.cjs', 'ops/laptop/ownership.cjs', 'ops/portable/acceptance.cjs', 'ops/laptop/connection-check.cjs', 'ops/laptop/journal.cjs',
+  'ops/laptop/health.cjs', 'ops/laptop/ownership.cjs', 'ops/portable/acceptance.cjs', 'ops/portable/artwork.cjs', 'ops/laptop/connection-check.cjs', 'ops/laptop/journal.cjs',
   'ops/laptop/backup.cjs', 'ops/laptop/recovery-target.cjs', 'ops/laptop/recovery-web.cjs',
   'ops/portable/server.cjs', 'ops/portable/storage.cjs', 'ops/portable/package.cjs',
   'ops/portable/school-data.service', 'ops/portable/school-server.service',

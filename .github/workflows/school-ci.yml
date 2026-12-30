@@ -44,7 +44,7 @@ jobs:
         run: node --test scripts/migration/migration.test.mjs ops/release/curated-public.test.mjs
 
       - name: Verify laptop service and encrypted recovery controls
-        run: node --test ops/laptop/connection-check.test.cjs ops/laptop/management.test.cjs ops/laptop/menu.test.cjs ops/laptop/recovery.test.cjs ops/laptop/health.test.cjs ops/laptop/ownership.test.cjs ops/laptop/supervisor.test.cjs ops/portable/portable.test.cjs ops/portable/acceptance.test.cjs
+        run: node --test ops/laptop/connection-check.test.cjs ops/laptop/management.test.cjs ops/laptop/menu.test.cjs ops/laptop/recovery.test.cjs ops/laptop/health.test.cjs ops/laptop/ownership.test.cjs ops/laptop/supervisor.test.cjs ops/portable/portable.test.cjs ops/portable/acceptance.test.cjs ops/portable/artwork.test.cjs
 
       - name: Test production release preflight with synthetic fixtures
         run: node --test ops/release/production-preflight.test.mjs
@@ -94,7 +94,7 @@ jobs:
 
       - name: Verify Linux supervision and package a clean private-server source release
         run: |
-          node --test ops/laptop/health.test.cjs ops/laptop/ownership.test.cjs ops/laptop/supervisor.test.cjs ops/laptop/recovery.test.cjs ops/portable/portable.test.cjs ops/portable/acceptance.test.cjs
+          node --test ops/laptop/health.test.cjs ops/laptop/ownership.test.cjs ops/laptop/supervisor.test.cjs ops/laptop/recovery.test.cjs ops/portable/portable.test.cjs ops/portable/acceptance.test.cjs ops/portable/artwork.test.cjs
           node ops/portable/package.cjs pack "$RUNNER_TEMP/school-source" "$(git rev-parse HEAD)" > "$RUNNER_TEMP/pack.json"
           digest=$(node -p "require(process.argv[1]).sha256" "$RUNNER_TEMP/pack.json")
           node ops/portable/package.cjs verify "$RUNNER_TEMP/school-source" "$digest"

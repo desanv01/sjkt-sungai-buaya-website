@@ -23,6 +23,10 @@ node ops/portable/package.cjs verify "$OUT" "$MANIFEST_SHA256"
 
 Verify before npm installation. The verifier rejects missing and extra files, changed bytes, unexpected directories and symbolic links. Retain an untouched verified bundle. Prepare a fresh working copy for each native build.
 
+## School artwork
+
+The crest and campus illustration are separate from the editable content archive. Follow the [encrypted artwork instructions](ARTWORK.md) when preparing the transfer and restore both files into the verified working copy before building. Keep the artwork key separate from the encrypted bundle. Verify the two image requests and rendered footer when testing the destination.
+
 ## Independent backup and keys
 
 Follow the [capture and incident procedures](../laptop/RECOVERY.md) on the current authoritative server. The operator's existing private exporter remains necessary for capture. This package verifies, copies and restores those sets. It does not install a new capture scheduler. Before allowing durable edits on a successor, provision and separately demonstrate a compatible exporter, read-back verification and the agreed quiet window on that host.

@@ -38,6 +38,7 @@ function copy(id) {
 }
 
 async function check(settings) {
+  require('./artwork.cjs').check(path.join(settings.web, 'public'))
   readiness.archive(settings)
   await readiness.database(settings)
   await readiness.buckets(settings)
