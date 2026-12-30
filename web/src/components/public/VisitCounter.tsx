@@ -94,21 +94,12 @@ export default function VisitCounter({ locale = "ms", enabled = true }: {
   }, [enabled, pathname]);
   if (!enabled) return null;
   const tamil = locale === "ta";
-  const started = result && new Intl.DateTimeFormat(locale + "-MY", {
-    dateStyle: "long", timeZone: "Asia/Kuala_Lumpur",
-  }).format(new Date(result.startedAt));
-  const method = tamil
-    ? `தொடக்கத் தேதி ${started}. 30 நிமிடச் செயலின்மைக்குப் பின் புதிய வருகை கணக்கிடப்படும்.`
-    : locale === "en" ? `Since ${started}. A new visit is counted after 30 minutes of inactivity.`
-    : `Sejak ${started}. Lawatan baharu dikira selepas 30 minit tanpa aktiviti.`;
-
   return (
     <span className="visit-counter" ref={footer} lang={locale}>
       {result && <span className="visit-counter-label">{tamil ? "மொத்த வருகைகள்" : locale === "en" ? "Total visits" : "Jumlah Lawatan"}</span>}
       <span className="visit-counter-total">
         {result && new Intl.NumberFormat(locale).format(result.total)}
       </span>
-      {result && <small>{method}</small>}
     </span>
   );
 }
