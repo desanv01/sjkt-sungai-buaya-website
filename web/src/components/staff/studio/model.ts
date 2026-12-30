@@ -1,3 +1,5 @@
+import type { EditIntent } from '../../public/editIntent'
+import { sourcePath } from '../../family/directSelection'
 import type { HistoryDetail } from './history'
 import { isSchoolPath } from '../../../cms/fields'
 import { safeDestination } from '../../../domain/section-style'
@@ -16,12 +18,12 @@ export type StudioProps = {
   schedule?: { dueAt: string; withdraw: boolean }; field?:string; language?:Lang; editorLanguage?:Lang; library:Photo[]
   history: (HistoryDetail & { id: number; time: string; published: boolean; title?: string; count?: number })[]
 }
-export type Field = 'title' | 'section' | 'notice' | 'archive' | 'photo' | 'source'
-export type Point = { type: Field; index: number }
+export type Field = 'title' | 'date' | 'section' | 'notice' | 'archive' | 'photo' | 'source'
+export type Point = { type: Field; index: number; part?: 'date' }
 export type Lang = 'ms' | 'ta' | 'en'
 
 export function resolvePoint(d:CanvasDraft, ref?:string):Point|undefined {
-  if(ref==='title')return {type:'title',index:0}
+  if(ref==='title'||ref==='date')return {type:ref,index:0}
   if(ref==='gallery'){
     const group=d.outline.photos.find(photo=>photo.group)?.group
     if(group)return resolvePoint(d,'gallery:'+group)
@@ -32,6 +34,14 @@ export function resolvePoint(d:CanvasDraft, ref?:string):Point|undefined {
   if(!ref || !ref.includes(':'))return
   const type=ref.slice(0,ref.indexOf(':'))
   const key=ref.slice(type.length+1)
+  if(!key)return
+  if(type==='notice'||type==='notice-date'){
+    // Public display order and draft display order can differ. Reject an
+    // ambiguous or removed row rather than editing the item at that index.
+    const index=d.notices.findIndex(row=>row.key===key)
+    if(index<0 || d.notices.some((row,i)=>i!==index && row.key===key))return
+    return type==='notice-date'?{type:'notice',index,part:'date'}:{type:'notice',index}
+  }
   if(type==='gallery'){
     const ids=d.design.orders?.[key]??d.outline.groups[key]
     if(!Array.isArray(ids))return
@@ -40,14 +50,14 @@ export function resolvePoint(d:CanvasDraft, ref?:string):Point|undefined {
     return
   }
   const index=type==='section'?d.sections.findIndex(r=>r.key===key||r.id===key)
-    :type==='notice'?d.notices.findIndex((r,i)=>r.key===key||String(i)===key)
     :type==='archive'?d.archive.findIndex(r=>r.key===key)
     :type==='photo'?d.outline.photos.findIndex(r=>r.key===key)
     :type==='source'?d.outline.sections.findIndex(r=>r.key===key):-1
   if(index>=0)return {type:type as Field,index}
 }
-export function reference(d:CanvasDraft,{type,index}:Point){
-  if(type==='title')return 'title'
+export function reference(d:CanvasDraft,{type,index,part}:Point){
+  if(type==='title'||type==='date')return type
+  if(type==='notice'&&part==='date')return 'notice-date:'+d.notices[index]?.key
   const key=type==='section'?d.sections[index]?.id??d.sections[index]?.key
     :type==='notice'?d.notices[index]?.key:type==='archive'?d.archive[index]?.key
     :type==='photo'?d.outline.photos[index]?.key:d.outline.sections[index]?.key
@@ -177,4 +187,40 @@ export function invalidField(draft: CanvasDraft) {
     }
     if (!row.text.ms.trim()) return { index, field: 'ms', error: 'Masukkan teks Bahasa Melayu untuk bahagian ini.' }
   }
+}
+
+export function fieldSelector(draft:CanvasDraft, point:Point, lang:Lang) {
+  switch(point.type) {
+    case 'photo': return '[data-picture-target]'
+    case 'source': return '.st-position select'
+    case 'date': return '[data-field="date"]'
+    case 'notice':
+      if(point.part==='date')return draft.notices[point.index]?.date?'[data-field="date"]':'[data-field="year"]'
+      if(lang==='en'||!draft.notices[point.index]?.title[lang])return '[data-field="ms"]'
+      break
+    case 'section':
+      if(draft.sections[point.index]?.layout==='divider')return 'select'
+      break
+  }
+  return '[data-field="'+lang+'"]'
+}
+
+export type CanvasIntent = EditIntent
+export function studioDestination(intent:CanvasIntent, pages:Row[], ui:Lang, lang:Lang, owner:boolean) {
+  const params=new URLSearchParams({ui,lang:intent.lang??lang})
+  const {tool,field,placement,key}=intent
+  if(tool==='source'||tool==='navigation'){
+    const path=sourcePath(intent,pages.filter(row=>!row.archived),{},owner)
+    return path?path+'&'+params:undefined
+  }
+  if(!tool || !field)return
+  if(tool==='banner'||tool==='slide'||tool==='story'){
+    const item=tool==='story'?key:key??placement
+    if(!item)return
+    params.set('item',item)
+    if(tool==='story'&&field==='photo'&&placement)params.set('placement',placement)
+  }
+  params.set('tool',tool==='banner'?'slide':tool)
+  params.set('field',field)
+  return '/staff/family?'+params
 }

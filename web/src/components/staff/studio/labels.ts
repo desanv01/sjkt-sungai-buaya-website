@@ -2,6 +2,12 @@ import { createContext, useContext } from 'react'
 import type {Lang} from './model'
 
 const labels:Record<string,[string,string]>={
+  "Tahun sahaja":["Year only","ஆண்டு மட்டும்"],
+  "Halaman ini":["This page","இந்தப் பக்கம்"],
+  "Pilihan ini tidak lagi tersedia dalam draf ini. Semak kandungan dan bandingkan dengan versi awam.":["This item is unavailable in the current draft. Check the page contents and compare the public copy.","இந்த வரைவில் தேர்ந்தெடுத்த உள்ளடக்கம் கிடைக்கவில்லை. பக்கத்தின் உள்ளடக்கத்தைப் பொது வெளியீட்டுடன் ஒப்பிடவும்."],
+  "Tetapan ini dikongsi oleh semua halaman. Hubungi pentadbir untuk menyuntingnya.":["This setting applies to every page. Ask an administrator to edit it.","இந்த அமைப்பு எல்லாப் பக்கங்களுக்கும் பொருந்தும். இதைத் திருத்த நிர்வாகியை அணுகவும்."],
+  "Selesaikan simpanan atau muat naik, kemudian pilih semula.":["Finish saving or uploading, then select the item again.","சேமிப்பு அல்லது பதிவேற்றம் முடிந்ததும் மீண்டும் தேர்ந்தெடுக்கவும்."],
+  "Tarikh ini digunakan pada kad berita. Teks arkib asal dikekalkan.":["This date appears on the news card. The original archive text is kept separately.","இந்தத் தேதி செய்தி அட்டையில் காட்டப்படும். மூலக் காப்பக உரை தனியே வைக்கப்படும்."],
   "Buang pautan":["Remove link","இணைப்பை நீக்கு"],
   "Maksimum 100 gaya bagi setiap bahasa.":["Use up to 100 formatting ranges per language.","ஒவ்வொரு மொழியிலும் 100 பகுதிகள் வரை வடிவமைக்கலாம்."],
   "Buang perubahan":["Discard changes","மாற்றங்களை நீக்கு"],

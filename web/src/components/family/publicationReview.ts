@@ -1,5 +1,5 @@
 import { isSchoolPath } from '../../cms/fields'
-import { words, type Board, type Lang, type PendingPhoto, type Slide, type Story } from '../../domain/family'
+import { portalFiles, words, type Board, type Lang, type PendingPhoto, type Slide, type Story } from '../../domain/family'
 import { pendingSources } from '../../domain/family-archive'
 import { videoDestination } from '../../domain/family-media'
 import { isCalendarDay } from '../../domain/publication'
@@ -9,7 +9,7 @@ import { safeDestination } from '../../domain/section-style'
 import { languages, translator } from './labels'
 import type { Selection } from './Inspector'
 
-type SettingsTool = 'theme' | 'contact' | 'identity' | 'bulletin' | 'gallery' | 'news'
+type SettingsTool = 'homeDetails' | 'theme' | 'contact' | 'identity' | 'bulletin' | 'gallery' | 'news'
 export type ReviewIssue = { field:string; message:string; lang?:Lang; image?:string }
 export type ReviewGroup = {
   selection?:Selection; tool?:SettingsTool; name:string; image?:string; issues:ReviewIssue[]
@@ -145,6 +145,10 @@ export function publicationReview(board:Board, ui:Lang, lang:Lang, prior:Pending
     if (!approvedLink('Map',s.map)) add(contact,'map',l('Gunakan pautan HTTPS Google Maps atau OpenStreetMap.','Use a Google Maps or OpenStreetMap HTTPS link.','Google Maps அல்லது OpenStreetMap HTTPS இணைப்பைப் பயன்படுத்தவும்.'))
     for (const network of networks) if (!approvedLink(network,s.social[network])) add(contact,network,network+' · '+l('Gunakan pautan HTTPS rasmi.','Use an official HTTPS link.','அதிகாரப்பூர்வ HTTPS இணைப்பைப் பயன்படுத்தவும்.'))
     if (s.from && s.through && s.from>s.through) add({tool:'bulletin',name:'',issues:[]},'through',end)
+    for (const key of ['featured1','featured2','featured3'] as const) {
+      const photo=s.portal?.[key]
+      if (photo?.src && !photo.alt.ms.trim()) add({tool:'homeDetails',name:l('Foto aktiviti','Featured photo','சிறப்புப் படம்')+' '+key.slice(-1),image:photo.src,issues:[]},key+'-ms',description,true)
+    }
     if (s.crest && !s.crestAlt.ms.trim()) add({tool:'identity',name:'',image:s.crest,issues:[]},'crestAlt',description,true)
     for (const tool of ['gallery','news'] as const) {
       const rail=s.rails[tool], group:ReviewGroup={tool,name:'',issues:[]}
@@ -161,7 +165,7 @@ export function publicationReview(board:Board, ui:Lang, lang:Lang, prior:Pending
   // outline exposes a permission review button for each remaining source.
   for (const src of held) {
     if (board.stories.some(story=>story.photos.some(photo=>photo.src===src && photo.consent==='pending'))) continue
-    if (s?.crest===src || board.slides.some(b=>b.src===src || b.mobile===src) ||
+    if (s?.crest===src || portalFiles(board).includes(src) || board.slides.some(b=>b.src===src || b.mobile===src) ||
         board.stories.some(p=>p.document?.poster===src || p.video?.poster===src)) {
       add({name:prior.find(photo=>photo.src===src)?.name||t('photos'),image:src,issues:[]},'permission-'+src,permission)
     }

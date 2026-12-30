@@ -47,7 +47,7 @@ export function PhotoDetails({photo, lang, ui, board, patch, change}: {
     {count > 1 && <label className="fm-check"><input type="checkbox" checked={all}
       onChange={event => replaceAll(event.target.checked)}/>
       {tr('Ganti semua foto siaran','Replace all matching post photos','பொருந்தும் அனைத்துப் பதிவுப் படங்களையும் மாற்று')} ({count})</label>}
-    <MediaPicker gallery text={t('replace')} apply={([{src}]) => {
+    <MediaPicker gallery reviewField={'photo-'+photo.id} text={t('replace')} apply={([{src}]) => {
       if (src === photo.src) return
       const updated = {src, consent:'pending' as const,confirmationId:undefined}
       if (!all) return patch(updated)

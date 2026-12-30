@@ -25,6 +25,7 @@ const move = <T,>(items: T[], from: number, to: number) => {
 type Props = {
   removeStory: (story: Story) => void
   play:(area:MotionArea)=>void
+  back?:()=>void; scope?:ReactNode
   tools?: ReactNode; extras?: ReactNode; activeTool?: ReactNode; activeTitle?: string; activeKey?: string
   board: Board; snapshot: Snapshot; owner: boolean; mayCreate: boolean; lang: Lang; ui: Lang; t: Translate
   selection?: Selection; select: (value?: Selection) => void; history: boolean
@@ -97,14 +98,15 @@ export function Inspector(props: Props) {
 
   return <aside className="fs-panel" aria-label={t('tools')}>
     <div className="fs-panel-header" inert={!!status}>
-      {props.activeTitle ? <><Tool label={t('back')} icon="back" onClick={() => select()}/><h2>{props.activeTitle}</h2></> : selection
-        ? <><Tool label={t('back')} icon="back" onClick={() => select()}/><h2>{t(slide ? 'banner' : 'story')}</h2></>
+      {props.activeTitle ? <><Tool label={t('back')} icon="back" onClick={props.back??(() => select())}/><h2>{props.activeTitle}</h2></> : selection
+        ? <><Tool label={t('back')} icon="back" onClick={props.back??(() => select())}/><h2>{t(slide ? 'banner' : 'story')}</h2></>
         : <div className="fs-tabs">
           <button aria-pressed={!history} onClick={() => showHistory(false)}><Icon name="outline"/>{t('outline')}</button>
           <button aria-pressed={history} onClick={() => showHistory(true)}><Icon name="history"/>{t('history')}</button>
         </div>}
       <Tool label={t('close')} icon="close" onClick={props.close}/>
     </div>
+    {props.scope}
     {status}
     <MediaContext.Provider value={{board,ui,owner,upload,names,remember,pending:held,openPhoto,reviewPhoto}}>
     <fieldset className="fs-scroll" key={props.activeKey || selection?.id || String(history)} disabled={props.locked}>
@@ -135,7 +137,7 @@ export function Inspector(props: Props) {
         <MediaPicker reviewField="src" text={t('replace')} apply={([{src}]) => patchSlide({src})}/>
         <div className="fs-row">
           {slide.mobile && <span className="fs-thumb"><Thumbnail src={slide.mobile}/></span>}
-          <MediaPicker text={t('mobile')} apply={([{src}]) => patchSlide({mobile:src})}/>
+          <MediaPicker reviewField="mobile" text={t('mobile')} apply={([{src}]) => patchSlide({mobile:src})}/>
           {slide.mobile && <Tool label={t('remove')} icon="trash" onClick={() => patchSlide({mobile:''})}/>}
         </div>
         <small>JPEG, PNG, WebP · {t('limit')}</small>
@@ -168,7 +170,7 @@ export function Inspector(props: Props) {
         <label>{t('body')} · {languages[lang]}<textarea {...field('body')} required={lang==='ms'} rows={5} lang={lang} value={story.body[lang]} maxLength={10000}
           onChange={e => patchStory({body:{...story.body, [lang]:e.target.value}}, 'body')}/></label>
         {!!pending.length && <small>{t('pending')} · {pending.map(code => languages[code]).join(', ')}</small>}
-        <label>{t('category')}<select value={storyType(story)} onChange={e => {
+        <label>{t('category')}<select {...field('category')} value={storyType(story)} onChange={e => {
           const updated = changeStoryType(story,e.target.value as keyof typeof storyTypes)
           change({...board, stories: stories.map(item => item.id === story.id ? updated : item)})
         }}>
@@ -187,7 +189,7 @@ export function Inspector(props: Props) {
         <small>JPEG, PNG, WebP · {t('limit')}</small>
         {story.photos.map((photo, index) => {
           const reorder = (to: number) => patchStory({photos:move(story.photos, index, to)})
-          return <div key={photo.id} className="fs-entry">
+          return <div key={photo.id} data-photo-placement={photo.id} className="fs-entry">
             <div className="fs-between">
               <span className="fs-thumb"><Thumbnail src={photo.src}/></span>
               <Position index={index} count={story.photos.length} t={t} onMove={reorder}/>

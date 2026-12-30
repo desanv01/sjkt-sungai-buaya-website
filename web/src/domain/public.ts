@@ -29,7 +29,7 @@ export type PublicActivity = {
 };
 
 type LinkOptions = { icon?: import("../cms/link-options").LinkIcon; newTab?: boolean };
-export type PublicShortcut = LinkOptions & { label: Localized; href: string };
+export type PublicShortcut = LinkOptions & { id?: string; label: Localized; href: string };
 
 export type PublicNavigationItem = LinkOptions & {
   id: string;

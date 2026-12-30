@@ -4,7 +4,7 @@ import { safeDestination } from '../domain/section-style'
 import { isCalendarDay } from '../domain/publication'
 
 import { isPalette, isScheme, validSchemes } from '../domain/appearance'
-import { networks, checkSchool, type SchoolSettings, type Rail } from '../domain/school-settings'
+import { portalTextFields, portalPictures, type PortalDetails, networks, checkSchool, type SchoolSettings, type Rail } from '../domain/school-settings'
 
 export class EditionError extends Error {
   constructor(message: string, readonly status = 400) { super(message) }
@@ -148,7 +148,24 @@ function schoolSettings(value:unknown, complete:boolean):SchoolSettings {
     if(new Set(members).size!==members.length||members.some(h=>!h.startsWith('/')||!safeDestination(h)))throw new EditionError('Check the carousel.')
     return {members,seconds,limit,count,motion,heading:trio(r.heading,100),href:text(r.href,180)}
   }
+  const portal:PortalDetails={}
+  if(s.portal!==undefined) {
+    const detail=object(s.portal)
+    for(const key of portalTextFields)if(detail[key]!==undefined){
+      const languages=trio(detail[key],['greeting','seasonalBody','featuredBody'].includes(key)?6000:250)
+      if(Object.values(languages).some(v=>v.trim()))portal[key]=languages
+    }
+    if(detail.featuredDate) portal.featuredDate=day(detail.featuredDate)
+    for(const key of portalPictures)if(detail[key]!==undefined) {
+      const image=object(detail[key])
+      const src=file(image.src)
+      const alt=trio(image.alt,300)
+      if(complete && src && key!=='artwork' && !alt.ms.trim())throw new EditionError('Describe each featured image before publishing.')
+      if(src)portal[key]={src,alt}
+    }
+  }
   const result:SchoolSettings={
+    ...(Object.keys(portal).length?{portal}:{}),
     ...(appearance===undefined ? {} : {appearance}), ...(schemes===undefined ? {} : {schemes}),
     theme,quiet:mediaFlag(s.quiet),counter:mediaFlag(s.counter),name:trio(s.name,160),crest:file(s.crest),
     crestAlt:trio(s.crestAlt,300),address:text(s.address,400),phone:text(s.phone,24),email:text(s.email,180),

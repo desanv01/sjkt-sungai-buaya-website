@@ -1,6 +1,7 @@
 import type { Lang } from './family'
 
 const labels={
+  homeDetails:['Teks dan gambar portal','Portal text and pictures','தள உரையும் படங்களும்'],
   settings:['Tetapan laman','Site settings','தள அமைப்புகள்'],
   albums:['Album sekolah','School albums','பள்ளி ஆல்பங்கள்'],
   library:['Pustaka media','Media library','ஊடக நூலகம்'],

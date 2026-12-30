@@ -319,7 +319,14 @@ body:has(.portal-home-banner-view[open]) { overflow: hidden; }
 .portal-home-details-copy > time { color: var(--home-head); font-weight: 750; }
 .portal-home-details-copy > p a { color: var(--home-link); }
 .portal-home-featured-photos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.portal-home-featured-photos img { border-radius: 8px; }
+.portal-home-featured-photos img { border-radius: 8px; width:100%; height:auto; }
+.portal-picture-slot { display:block; min-width:0; }
+.school-frame-edit :is([data-edit-key], [data-edit-tool], [data-part]) { cursor:pointer; }
+.school-frame-edit :is([data-edit-key], [data-edit-tool], [data-part]):hover:not(:has(:hover)),
+.school-frame-edit [data-edit-hit], .school-frame-edit [data-edit-key]:focus-visible {
+  outline:2px solid #08776a; outline-offset:2px; border-radius:3px; box-shadow:0 0 0 2px #fff;
+}
+.school-frame-edit [data-edit-key] { scroll-margin:92px 10px; }
 
 .portal-home :is(a, button, summary, [tabindex]):focus-visible {
   outline: 3px solid var(--home-link);

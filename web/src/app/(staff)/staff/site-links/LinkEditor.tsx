@@ -1,5 +1,6 @@
 'use client'
 
+import { useSearchParams } from 'next/navigation'
 import { StaffHeader, useStaffText } from '@/components/staff/StaffHeader'
 import { localize } from '@/lib/public/content'
 import { ScaledFrame } from '@/components/staff/PreviewFrame'
@@ -9,19 +10,16 @@ import { language, type Lang } from '@/domain/family'
 import { toolName } from '@/domain/family-route'
 import { languages, locales } from '@/components/family/labels'
 import { PortalIcon } from '@/components/public/PortalIcon'
-import { linkIcons, publicLinkPath } from '@/cms/link-options'
+import { linkIcons, publicLinkPath, publicShortcutPath } from '@/cms/link-options'
 import { staffFetch } from '@/lib/staff/session'
 import { compareLinks, LinkComparison, text } from './LinkComparison'
+import { LinkSelection } from './LinkSelection'
+import { copiedRow, readLinkTarget, resolveLinkTarget, type LinkRow as Row, type LinkMenu as Menu } from './link-selection'
 import { editableLinks, proposedLinks, publishedMenuCopy, type LinkContext } from './link-review'
 import './link-editor.css'
 
-type Row = {
-  id?:string; key?:string; label:{ms:string; en?:string; ta?:string}; href?:string; children?:Row[]
-  hidden?:boolean; newTab?:boolean; icon?:string
-}
-type Menu = { customNavigation:boolean; customShortcuts:boolean; navigation:Row[]; shortcuts:Row[] }
 type Navigation = Pick<Menu,'navigation'|'customNavigation'>
-type LinkDraft = { menu:Menu; revision:number; previous?:Navigation | null }
+type LinkDraft = { menu:Menu; revision:number; previous?:Navigation | null; previousServices?:Row[] | null }
 type Change = (rows:Row[])=>void
 const format = (rows:Row[]):Row[] => rows.map(row => ({...row, key:crypto.randomUUID(),
   ...(row.children ? {children:format(row.children)} : {})}))
@@ -30,13 +28,14 @@ const clean = (rows:Row[]):Row[] => rows.map(row => ({
   newTab:!!row.newTab, icon:row.icon ?? '', ...(row.children ? {children:clean(row.children)} : {}),
 }))
 
-function incomplete(row:Row):boolean {
-  return !row.label.ms?.trim() || (row.href ? !publicLinkPath(row.href) : !row.children?.some(child=>!child.hidden))
-    || !!row.children?.some(incomplete)
+function incomplete(row:Row, shortcut=false):boolean {
+  const path = shortcut ? publicShortcutPath : publicLinkPath
+  return !row.label.ms?.trim() || (row.href ? !path(row.href) : !row.children?.some(child=>!child.hidden))
+    || !!row.children?.some(child=>incomplete(child))
 }
 
-function Links({ rows, change, ui, nested=false, limit=16 }: {
-  rows:Row[]; change:Change; ui:Lang; nested?:boolean; limit?:number
+function Links({ rows, change, ui, nested=false, limit=16, shortcut=false, selected }: {
+  rows:Row[]; change:Change; ui:Lang; nested?:boolean; limit?:number; shortcut?:boolean; selected?:string
 }) {
   const t = text(ui)
   const group=useId()
@@ -47,7 +46,8 @@ function Links({ rows, change, ui, nested=false, limit=16 }: {
   }
   return <>
     {rows.map((row,index)=>{
-      const target = publicLinkPath(row.href)
+      const target = shortcut ? publicShortcutPath(row.href) : publicLinkPath(row.href)
+      const active = selected && selected === row.key
       const invalid = !!row.href && !target
       function update(next:Partial<Row>) { change(rows.map((v,i)=>i===index?{...v,...next}:v)) }
       function move(to:number) {
@@ -58,18 +58,21 @@ function Links({ rows, change, ui, nested=false, limit=16 }: {
         change(copy)
       }
       const name=row.label?.[ui] || row.label?.ms || t('Pautan baharu','New link','புதிய இணைப்பு')
-      return <details className="sl-item" key={row.key} name={group} id={row.key}>
+      return <details className="sl-item" key={row.key} name={group} id={row.key} data-link-selected={active || undefined}>
         <summary>{index+1}. {name}
           <small>{row.hidden?t('Tersembunyi','Hidden','மறைவு'):t('Tunjukkan','Visible','காண்பி')}
-            {incomplete(row)&&<strong> · {t('Perlu pembetulan','Needs correction','திருத்தம் தேவை')}</strong>}
+            {incomplete(row,shortcut)&&<strong> · {t('Perlu pembetulan','Needs correction','திருத்தம் தேவை')}</strong>}
           </small>
         </summary>
         <fieldset><legend className="sl-hidden">{name}</legend>
+        {active && <strong className="sl-scope">{shortcut
+          ? t('Perkhidmatan · Laman utama','Services · Homepage','சேவைகள் · முகப்புப் பக்கம்')
+          : t('Menu · Semua halaman','Menu · All pages','பட்டி · எல்லாப் பக்கங்களும்')}</strong>}
         {locales.map(lang => <label key={lang}>{languages[lang]}{lang === 'ms' && ' *'}
-          <input required={lang==='ms'} pattern={lang==='ms'?'.*\\S.*':undefined} lang={lang} maxLength={240} value={row.label?.[lang]??''}
+          <input aria-describedby={active?'sl-selection':undefined} required={lang==='ms'} pattern={lang==='ms'?'.*\\S.*':undefined} lang={lang} maxLength={240} value={row.label?.[lang]??''}
             onChange={e=>update({label:{...row.label,[lang]:e.target.value}})}/></label>)}
         <label>{t('Laluan halaman','School page path','பள்ளிப் பக்கப் பாதை')}
-          <input list="school-pages" placeholder="/kalendar" required={!row.children?.some(child=>!child.hidden)}
+          <input aria-describedby={active?'sl-selection':undefined} list="school-pages" placeholder="/kalendar" required={!row.children?.some(child=>!child.hidden)}
             maxLength={240} value={row.href??''} aria-invalid={invalid}
             ref={node=>{node?.setCustomValidity(invalid?t('Gunakan laluan seperti /kalendar.','Use a public path such as /kalendar.','/kalendar போன்ற பொதுப் பாதையை இடவும்.'):'')}}
             onChange={e=>update({href:e.target.value})}/></label>
@@ -98,7 +101,7 @@ function Links({ rows, change, ui, nested=false, limit=16 }: {
             {t('Buang','Remove','நீக்கு')}</button>
         </div>
         {nested && <details><summary>{t('Submenu','Submenu','துணைப் பட்டி')} ({row.children?.length??0})</summary>
-          <Links ui={ui} rows={row.children??[]} change={children=>update({children})}/></details>}
+          <Links ui={ui} selected={selected} rows={row.children??[]} change={children=>update({children})}/></details>}
         </fieldset>
       </details>
     })}
@@ -129,6 +132,10 @@ export function LinkEditor({src,api,context}:{src:string;api:string;context:Link
   const data=copy.value?.menu
   const revision=copy.value?.revision??0
   const dirty=copy.dirty
+  const target=readLinkTarget(useSearchParams())
+  const selection=data && baseline && target!==undefined
+    ? resolveLinkTarget(stale || revision!==baseline.revision ? null : target,data,context) : undefined
+  const selected=selection?.kind==='saved' ? selection.key : undefined
   const form=useRef<HTMLFormElement>(null)
   const [busy,setBusy]=useState(false)
   const proposed=proposedLinks(data??{},context)
@@ -136,6 +143,7 @@ export function LinkEditor({src,api,context}:{src:string;api:string;context:Link
   const singleLink=proposed.navigation.length===1 && !proposed.navigation[0].children?.length
     ? localize(proposed.navigation[0].label,ui) : undefined
   const previous=copy.value?.previous
+  const previousServices=copy.value?.previousServices
   const releasedMenu=publishedMenuCopy(published.navigation,context)
   const [acknowledged,setAcknowledged]=useState(false)
   const review=useRef<HTMLDialogElement>(null)
@@ -179,8 +187,8 @@ export function LinkEditor({src,api,context}:{src:string;api:string;context:Link
     }).catch(()=>{if(!abort.signal.aborted)setStatus('unavailable')})
     return ()=>abort.abort()
   },[api,context.publicRevision])
-  function update(patch:Partial<Menu>,backup=previous){
-    if(data){copy.change({revision,menu:{...data,...patch},previous:backup});setAcknowledged(false);setStatus('dirty')}
+  function update(patch:Partial<Menu>,backup=previous,services=previousServices){
+    if(data){copy.change({revision,menu:{...data,...patch},previous:backup,previousServices:services});setAcknowledged(false);setStatus('dirty')}
   }
   function swapMenu() {
     if(!data||busy||stale||!baseline)return
@@ -213,7 +221,7 @@ export function LinkEditor({src,api,context}:{src:string;api:string;context:Link
         setPublished(proposed)
         review.current?.close()
       }else if(saved.publicRevision!==publicRevision)setStale(true)
-      setBaseline({revision:saved.revision,menu:data,previous})
+      setBaseline({revision:saved.revision,menu:data,previous,previousServices})
       copy.clear()
       setAcknowledged(false)
       setStatus(action==='save'?'saved':'published')
@@ -227,7 +235,18 @@ export function LinkEditor({src,api,context}:{src:string;api:string;context:Link
     <datalist id="school-pages">{pages.map(path=><option key={path} value={path}/>)}</datalist>
     <main className="staff-main link-editor">
       <div>
-        {data?<form ref={form} noValidate onFocus={e=>{
+        {data?<form ref={form} noValidate onKeyDown={event=>{
+          if (!selection || event.defaultPrevented || event.nativeEvent.isComposing || !(event.target instanceof HTMLElement)) return
+          // Reading a default or fixed label must never submit the form.
+          if(event.key==='Enter' && event.target.matches('.sl-source input[readonly]')) event.preventDefault()
+          if(event.key!=='Escape' || busy || dirty || event.target.closest('dialog,select,input[list]')) return
+          const navigation=(window as Window & {navigation?:{currentEntry?:{index:number};entries:()=>{url?:string}[]}}).navigation
+          const from=navigation?.entries()[(navigation.currentEntry?.index ?? 0)-1]?.url
+          if(from && new URL(from).origin===location.origin && /^\/staff(?:\/family)?$/.test(new URL(from).pathname)){
+            event.preventDefault()
+            history.back()
+          }
+        }} onFocus={e=>{
           if(e.target.closest('.sl-item')) previousField.current=e.target
         }} onSubmit={e=>{
           e.preventDefault()
@@ -257,6 +276,20 @@ export function LinkEditor({src,api,context}:{src:string;api:string;context:Link
               </strong>}
             </span>
           </div>
+          {selection && target!==undefined && <LinkSelection target={target} selection={selection} ui={ui} busy={busy}
+            customize={(items,item)=>{
+              if(!target || busy || stale || selection.kind!=='default')return
+              const rows=format(items)
+              const match=copiedRow(rows,item)
+              if(!match)return
+              match.copiedFrom=target.link
+              if(target.surface==='navigation'){
+                const backup=selection.parked ? {customNavigation:false,navigation:data.navigation} : previous
+                update({customNavigation:true,navigation:rows},backup)
+              }else{
+                update({customShortcuts:true,shortcuts:rows},previous,selection.parked ? data.shortcuts : previousServices)
+              }
+            }}/>}
           {stale&&<p role="alert">{statuses.stale}</p>}
           {!stale&&removed.count>0&&<div className="sl-warning" id="sl-summary">
             <strong>{dirty?t('Perubahan belum disimpan','Unsaved changes','சேமிக்காத மாற்றங்கள்'):t('Draf menu disimpan','Saved menu draft','சேமித்த பட்டி வரைவு')}</strong>
@@ -298,9 +331,13 @@ export function LinkEditor({src,api,context}:{src:string;api:string;context:Link
             </button>}
             {data.customNavigation&&!data.navigation.length&&!!defaults.navigation.length&&
               <button type="button" onClick={()=>update({navigation:format(editableLinks(defaults.navigation))})}>{t('Salin menu asal','Copy default menu','இயல்புப் பட்டியை நகலெடு')}</button>}
-            {data.customNavigation&&<Links ui={ui} rows={data.navigation} nested change={navigation=>update({navigation})}/>}
+            {data.customNavigation&&<Links ui={ui} selected={selected} rows={data.navigation} nested change={navigation=>update({navigation})}/>}
             <label><input type="checkbox" id="sl-custom-services" checked={data.customShortcuts} onChange={e=>update({customShortcuts:e.target.checked})}/>
               {t('Pautan utama tersuai','Custom quick services','தனிப்பயன் விரைவுச் சேவைகள்')}</label>
+            {previousServices&&<button type="button" id="sl-restore-previous-services"
+              onClick={()=>update({customShortcuts:false,shortcuts:previousServices},previous,null)}>
+              {t('Kembalikan senarai perkhidmatan saya','Restore my earlier services','எனது முந்தைய சேவைகளை மீட்டமை')}
+            </button>}
             {(data.customShortcuts||!!data.shortcuts.length)&&<button type="button" id="sl-restore-services"
               onClick={e=>data.customShortcuts?openRestore(e.currentTarget,false):update({customShortcuts:true})}>
               {data.customShortcuts?t('Pulihkan perkhidmatan asal','Restore default services','இயல்புச் சேவைகளை மீட்டமை'):
@@ -308,7 +345,7 @@ export function LinkEditor({src,api,context}:{src:string;api:string;context:Link
             </button>}
             {data.customShortcuts&&!data.shortcuts.length&&!!defaults.shortcuts.length&&
               <button type="button" onClick={()=>update({shortcuts:format(editableLinks(defaults.shortcuts))})}>{t('Salin pautan halaman sahaja','Copy page links only','பக்க இணைப்புகளை மட்டும் நகலெடு')}</button>}
-            {data.customShortcuts&&<Links ui={ui} rows={data.shortcuts} limit={25} change={shortcuts=>update({shortcuts})}/>}
+            {data.customShortcuts&&<Links ui={ui} selected={selected} shortcut rows={data.shortcuts} limit={25} change={shortcuts=>update({shortcuts})}/>}
             <div className="sl-actions">
               <button type="button" id="sl-review" ref={reviewButton} disabled={dirty||!revision||stale} onClick={()=>{
                 setAcknowledged(false)

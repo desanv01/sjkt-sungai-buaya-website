@@ -1,7 +1,7 @@
 import { albumsFor } from '../lib/public/albums'
 import type { ReleaseIndex } from '../lib/public/release-routing'
 import type { ArchivePage } from '../lib/public/published-archive'
-import type { Board, PendingPhoto } from './family'
+import { portalFiles, type Board, type PendingPhoto } from './family'
 
 export type ArchiveSource = {
   page:string; caption:string; path:string; album?:string; date?:string; titles?:string[]
@@ -43,6 +43,7 @@ export function archiveChoices(pages: ArchivePage[], media:Record<string,number>
 export function sharedPictures(board:Board) {
   const sources = new Set<string>()
   if (board.settings?.crest) sources.add(board.settings.crest)
+  for(const image of portalFiles(board))sources.add(image)
   for (const slide of board.slides) {
     if (slide.src && slide.src !== 'original') sources.add(slide.src)
     if (slide.mobile) sources.add(slide.mobile)

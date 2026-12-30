@@ -226,3 +226,20 @@
 .family-studio .fs-scroll>.fs-tabs{flex:none}
 @media(max-width:600px){.fs-panel{height:min(85%,63dvh)}}
 @media(max-width:390px){.fs-toolbar .fs-language{gap:2px}.fs-language select{max-width:85px}.family-studio .fs-toggle{padding-inline:4px}}
+
+.fs-panel .fs-scope{
+  flex:none;padding:6px 16px;background:#e8f4ff;color:#12436e;
+  font-size:13px;font-weight:700;line-height:1.45;overflow-wrap:anywhere;
+}
+.fs-panel .fs-guidance{display:grid;gap:8px;color:var(--ink);padding:12px;border-radius:8px;background:#edf5ff}
+.family-studio .fs-scroll [data-direct-selected]:focus{
+  outline:3px solid #1263b6;outline-offset:3px;scroll-margin-block:42px;
+}
+.fs-scroll [data-photo-placement]:has([data-direct-selected]:focus){
+  border-inline-start:3px solid #1263b6;padding-inline-start:10px;
+}
+@media(max-width:959px) {
+  .family-studio[data-keyboard] .fs-panel{height:100%;max-height:none}
+  .family-studio[data-keyboard] .fs-scope{font-size:12px;padding:4px 12px}
+  .family-studio .fs-panel .fs-fields input[type=date]{font-size:16px;min-width:0}
+}

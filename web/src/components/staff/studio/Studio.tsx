@@ -3,7 +3,7 @@
 import { HomeConfirmation, HomeReviewBar } from '@/components/family/HomeReview'
 import { StudioLanguage, studioLabels } from './labels'
 import { StaffNavigation } from '../StaffNavigation'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { editorPath, useStaffLanguage } from '@/lib/staff/editor-language'
 import { language as locale } from '@/domain/family'
 import { languages, locales, translator } from '@/components/family/labels'
@@ -20,8 +20,8 @@ import { bindCanvas, paintCanvas, reveal } from './canvas'
 import { CanvasFrame } from './CanvasFrame'
 import { Icon, Tool } from './Tools'
 import type { Photo } from '../author/AuthorTypes'
-import { writeArchive, invalidField, validDestination, previewMetrics, validPreviewWidth, type Device, photoTarget, resolvePoint, reference, pageTree, moveTo } from './model'
-import type { CanvasDraft, Lang, Point, StudioProps } from './model'
+import { fieldSelector, studioDestination, writeArchive, invalidField, validDestination, previewMetrics, validPreviewWidth, type Device, photoTarget, resolvePoint, reference, pageTree, moveTo } from './model'
+import type { CanvasDraft, CanvasIntent, Lang, Point, StudioProps } from './model'
 
 type Panel = 'Sisip' | 'Halaman' | 'Tema' | 'Sunting' | 'Tetapan' | 'Sejarah' | 'Baharu' | 'Arkib' | 'Akaun'
 const panels = ['Sisip','Halaman','Tema'] as const
@@ -31,7 +31,10 @@ function blankCreation(kind:string,parent?:number) {
   return {kind,parent,date:today(),title:{ms:'',ta:'',en:''},body:{ms:'',ta:'',en:''}}
 }
 const shapes = ['Gambar dan teks','Dua lajur','Tiga gambar','Tiga lajur','Dua gambar di sisi','Empat lajur']
-const group = { title:'Tajuk halaman', section:'Bahagian', notice:'Pengumuman', archive:'Arkib',photo:'Gambar',source:'Bahagian asal' }
+const missingItem='Pilihan ini tidak lagi tersedia dalam draf ini. Semak kandungan dan bandingkan dengan versi awam.'
+const sharedSetting='Tetapan ini dikongsi oleh semua halaman. Hubungi pentadbir untuk menyuntingnya.'
+const finishSaving='Selesaikan simpanan atau muat naik, kemudian pilih semula.'
+const group = { date:'Tarikh', title:'Tajuk halaman', section:'Bahagian', notice:'Pengumuman', archive:'Arkib',photo:'Gambar',source:'Bahagian asal' }
 const clone = <T,>(value:T) => structuredClone(value)
 
 export function Studio({ initial, pages, role, canCreate, label, history, canSchedule, schedule, schedulingEnabled, family, library:initialLibrary, field:target, language, editorLanguage }: StudioProps) {
@@ -56,12 +59,18 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
   const frame = useRef<HTMLIFrameElement>(null)
   const retryFocusRef = useRef(false)
   const starting=resolvePoint(initial,target)
+  const unresolved=!!target && !starting && !['pages','history','notices'].includes(target)
+  const [guidance,setGuidance]=useState(missingItem)
+  const origin=useRef<HTMLElement|null>(null)
+  const navigation=useRef(0)
+  const [focusRequest,requestFocus]=useState<Point|'missing'|'notices'|undefined>(
+    starting??(unresolved?'missing':target==='notices'?'notices':undefined))
   const [lang,setLang] = useState<Lang>(language??'ms')
   const [ui,setUI,hydrated] = useStaffLanguage(editorLanguage)
   const t=studioLabels(ui)
   const languageLabel=translator(ui)
   const currentLocation = (id:number, staffLanguage = ui) => editorPath('/staff?id='+id, staffLanguage, lang)
-  const [panel,setPanel] = useState<Panel>(starting?'Sunting':target==='pages'?'Halaman':target==='history'?'Sejarah':'Sisip')
+  const [panel,setPanel] = useState<Panel>(starting||unresolved?'Sunting':target==='notices'?'Arkib':target==='pages'?'Halaman':target==='history'?'Sejarah':'Sisip')
   const [selection,setSelection] = useState<Point|undefined>(starting)
   const [savedAt,setSavedAt]=useState<Date>()
   const lastSave=savedAt?.toLocaleTimeString(ui+'-MY',{hour:'2-digit',minute:'2-digit',timeZone:'Asia/Kuala_Lumpur'})
@@ -102,7 +111,7 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
   const [error,setError] = useState('')
   const [pending,setPending] = useState(false)
   const [stamp,setStamp] = useState(0)
-  const [drawer,setDrawer] = useState(!!starting || target==='pages'||target==='history')
+  const [drawer,setDrawer] = useState(!!target)
   const sheet=useRef({open:false,top:0,index:-1})
   const input=useRef<HTMLElement|null>(null)
   useEffect(()=>{
@@ -123,7 +132,7 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
   const editing = mode === 'edit'
   const frameSrc = '/staff/preview/'+draft.id+'/frame?lang='+lang+'&v='+stamp+(mode==='review'?'&revision='+revision:'')
   const path = draft.publicPath && draft.publicPath + '?lang=' + lang
-  const selectPanel = (p:Panel) => {setPanel(p); setDrawer(true);inspector.current?.scrollTo(0,0)}
+  const selectPanel = (p:Panel) => {navigation.current++;setPanel(p); setDrawer(true);inspector.current?.scrollTo(0,0)}
   async function copyLink(url:string, label:string) {
     try { await navigator.clipboard.writeText(location.origin+url);setMessage(label) }
     catch { setMessage('Pautan tidak dapat disalin.') }
@@ -137,7 +146,40 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
       element?.focus({preventScroll:true})
     })
   }
-  function choose(point:Point, open=false) {
+  // Focus only on explicit requests, never on autosave, iframe reload or
+  // ordinary typing. Reveal the selected field before the phone keyboard opens.
+  useLayoutEffect(()=>{
+    if(!hydrated || !editing || !drawer || !focusRequest)return
+    if(focusRequest!=='notices'&&panel!=='Sunting')return
+    const selector=focusRequest==='missing'?'[data-unavailable]':focusRequest==='notices'?'[data-notice-list]':
+      fieldSelector(live.current,focusRequest,lang)
+    const control=inspector.current?.querySelector<HTMLElement>(selector)
+    if(!control)return
+    control.focus({preventScroll:true})
+    if(control instanceof HTMLTextAreaElement)control.setSelectionRange(control.value.length,control.value.length)
+    control.scrollIntoView({block:'nearest',behavior:'instant'})
+  },[hydrated,focusRequest,lang,editing,drawer,panel])
+  function dismissSelection(){
+    navigation.current++
+    const doc=frame.current?.contentDocument
+    const ref=selection && reference(live.current,selection)
+    const item=origin.current?.isConnected?origin.current:
+      [...doc?.querySelectorAll<HTMLElement>('[data-studio]')??[]].find(el=>el.dataset.studio===ref)??
+      doc?.querySelector<HTMLElement>('.school-inner-banner h1')
+    origin.current=null
+    setSelection(undefined);requestFocus(undefined);setDrawer(false);setPanel('Sisip')
+    requestAnimationFrame(()=>{
+      if(!item?.isConnected){frame.current?.focus({preventScroll:true});return}
+      item.dataset.returning=''
+      item.focus({preventScroll:true})
+      delete item.dataset.returning
+    })
+  }
+  function choose(point:Point, open=false, source?:HTMLElement) {
+    navigation.current++
+    origin.current=source??null
+    input.current=null
+    requestFocus(open?point:undefined)
     setSelection(point); setPanel('Sunting')
     if(open) {
       setDrawer(true)
@@ -331,17 +373,21 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
         if(createForm)createForm.requestSubmit()
         else void save()
       }
-      if(e.key==='Escape'){setDrawer(false);setConfirm(undefined);setMode('edit')}
+      if(e.key==='Escape'){
+        if(editing&&panel==='Sunting')dismissSelection()
+        else {setDrawer(false);setConfirm(undefined);setMode('edit')}
+      }
     }
     window.addEventListener('beforeunload',warn);window.addEventListener('keydown',keys)
     return ()=>{window.removeEventListener('beforeunload',warn);window.removeEventListener('keydown',keys)}
   })
   async function go(url:string){
-    if(!await save())return
+    const ticket=++navigation.current
+    if(!await save()||ticket!==navigation.current)return
     const destination=new URL(url,window.location.origin)
     if(destination.pathname.startsWith('/staff/')){
       destination.searchParams.set('ui',ui)
-      destination.searchParams.set('lang',lang)
+      if(!destination.searchParams.has('lang'))destination.searchParams.set('lang',lang)
     }
     // Keep the authenticated layout (and its temporary draft) on page switches.
     if(creation.dirty && !queued && !unplaced.length && destination.pathname==='/staff' &&
@@ -408,6 +454,28 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
     applyTheme(doc)
     if(editing)paintCanvas(doc,draft,lang,ui,selection)
   })
+  function routeCanvas(intent:CanvasIntent|null, source:HTMLElement){
+    navigation.current++
+    origin.current=source
+    input.current=null
+    setSelection(undefined)
+    selectPanel('Sunting')
+    requestFocus('missing')
+    if(intent && !admin && !['source','story','fixed'].includes(intent.tool)){
+      setGuidance(sharedSetting);return
+    }
+    const destination=intent&&studioDestination(intent,pages,ui,lang,admin)
+    if(!destination){setGuidance(missingItem);return}
+    if(!family&&destination.startsWith('/staff/family')){
+      setGuidance(sharedSetting);return
+    }
+    setGuidance(finishSaving)
+    void go(destination)
+  }
+  // The iframe persists across UI language changes, saves and pending uploads.
+  // Its callbacks must act on the current form, access state and navigation guard.
+  const handlers=useRef({routeCanvas,choose,editText,save,dismissSelection})
+  useLayoutEffect(()=>{handlers.current={routeCanvas,choose,editText,save,dismissSelection}})
   function loaded(doc:Document|null) {
     const ready = doc?.querySelector<HTMLElement>('[data-preview-ready]')
     if(mode==='review') {
@@ -420,18 +488,15 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
     applyTheme(doc)
     frame.current?.contentWindow?.scrollTo(0,scroll.current)
     if(!editing || !editable)return true
-    bindCanvas(doc,()=>live.current,lang,choose,(p,v)=>editText(p,v,lang),(url,placement)=>{
-      const target=pages.find(p=>p.path===url)
-      if(target)void go(currentLocation(target.id,locale(doc.documentElement.dataset.studioUi))+(placement?'&field='+encodeURIComponent('photo:'+placement):''))
-      else {
-        setSelection(undefined);selectPanel('Halaman')
-        setMessage('Pautan ini tidak boleh disunting melalui akaun anda. Gunakan Pratonton untuk membukanya.')
-      }
-    },()=>{setSelection(undefined);setDrawer(false);setPanel('Sisip')})
+    bindCanvas(doc,()=>live.current,lang,
+      (p,open,source)=>handlers.current.choose(p,open,source),
+      (p,v)=>handlers.current.editText(p,v,lang),
+      (intent,source)=>handlers.current.routeCanvas(intent,source),
+      ()=>handlers.current.dismissSelection())
     paintCanvas(doc,live.current,lang,ui,selection)
     if(selection)reveal(doc,live.current,selection)
     doc.addEventListener('keydown',e=>{
-      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();void save()}
+      if((e.metaKey||e.ctrlKey)&&e.key.toLowerCase()==='s'){e.preventDefault();void handlers.current.save()}
     })
     doc.documentElement.dataset.studioBound='true'
     return true
@@ -464,7 +529,7 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
       if(type==='section')move(d.sections)
       else move(d.notices)
     },true)
-    if(operation==='delete'){setSelection(undefined);setPanel('Sisip');setMessage('Bahagian dibuang.')}else choose({type,index:next})
+    if(operation==='delete'){setSelection(undefined);setPanel('Sisip');setMessage('Bahagian dibuang.')}else choose({...selection,index:next})
   }
   const i=selection?.index??0
   const field=selection?.type
@@ -564,13 +629,13 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
         <Tool icon="close" label={t('Tutup pratonton')} onClick={()=>void changeMode('edit')}/></div>}
     </div>
     {editing&&<>
-      <button className="st-drawer-btn" aria-expanded={drawer} aria-label={drawer?t('Tutup'):t(panel)} onClick={()=>setDrawer(!drawer)}><Icon name={drawer?'close':'menu'}/>{t(panel)}</button>
+      <button className="st-drawer-btn" aria-expanded={drawer} aria-label={drawer?t('Tutup'):t(panel)} onClick={()=>drawer&&panel==='Sunting'?dismissSelection():setDrawer(!drawer)}><Icon name={drawer?'close':'menu'}/>{t(panel)}</button>
       <aside className={'st-panel '+(drawer?'open':'')}>
         <nav>{panels.map(p=><button key={p} aria-pressed={panel===p} onClick={()=>{selectPanel(p);setSelection(undefined)}}>{t(p)}</button>)}</nav>
         <div className="st-scroll" ref={inspector} onFocusCapture={event=>{
           if(event.target.matches('input,textarea,select')) input.current=event.target
         }}>
-        {sideTitle&&<div className="st-side-title"><Tool icon="back" label={t('Kembali')} onClick={()=>setPanel('Sisip')}/>{t(sideTitle)}</div>}
+        {sideTitle&&<div className="st-side-title"><Tool icon="back" label={t('Kembali')} onClick={()=>panel==='Sunting'?dismissSelection():setPanel('Sisip')}/>{t(sideTitle)}</div>}
         {panel==='Sisip'&&<>
           {editable?<><div className="st-grid">
           <button onClick={()=>insert('section')}><Icon name="text" size={26}/>{t('Kotak teks')}</button>
@@ -627,7 +692,8 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
           </div>}
         {panel==='Arkib'&&<div className="st-list">
           {editable&&<button onClick={()=>choose({type:'title',index:0})}><Icon name="text"/>{t('Tajuk halaman')}</button>}
-          {draft.notices.map((n,index)=><button key={index} onClick={()=>choose({type:'notice',index})}><Icon name="bell"/>{n.title.ms}</button>)}
+          {home&&<strong data-notice-list="" tabIndex={-1}>{t('Pengumuman')}</strong>}
+          {draft.notices.map((n,index)=><button key={n.key} onClick={()=>choose({type:'notice',index})}><Icon name="bell"/>{n.title.ms}</button>)}
           {draft.sections.map((n,index)=><button key={n.key} draggable onDragStart={e=>e.dataTransfer.setData('application/x-block',n.key)}
             onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault()
               const key=e.dataTransfer.getData('application/x-block')
@@ -648,14 +714,35 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
           })}
           {draft.archive.map((n,index)=>!n.key?.startsWith('caption:')&&<button key={n.key} onClick={()=>choose({type:'archive',index},true)}><Icon name="file"/><span>{t(n.label)}<small>{n.value.slice(0,55)}</small></span></button>)}
         </div>}
+        {panel==='Sunting'&&!selection&&<div className="st-form">
+          <p data-unavailable="" role="status" tabIndex={-1}>{t(guidance)}</p>
+          <button onClick={()=>selectPanel('Arkib')}>{t('Kandungan halaman')}</button>
+          {path&&<a href={path} target="_blank" rel="noreferrer">{t('Versi semasa')}</a>}
+        </div>}
         {panel==='Sunting'&&selection&&<div className="st-form st-inspector">
-          {field!=='photo'&&<strong className="st-block-title">{t(group[selection.type])} {field!=='title'&&i+1}</strong>}
+          {field!=='photo'&&<strong className="st-block-title">{t(group[selection.type])} {field!=='title'&&field!=='date'&&i+1} · {t('Halaman ini')}</strong>}
+          {field==='date'&&<>
+            <label>{t('Tarikh')} · {draft.title[lang]||draft.title.ms}
+              <input data-field="date" type="date" value={draft.date} onChange={e=>update(d=>{d.date=e.target.value},true)}/>
+            </label>
+            {draft.headline&&<small>{t('Tarikh ini digunakan pada kad berita. Teks arkib asal dikekalkan.')}</small>}
+          </>}
+          {notice&&<>
+            {!notice.date&&<label>{t('Tahun sahaja')} · {(lang==='ta'&&notice.title.ta)||notice.title.ms}
+              <input data-field="year" type="number" min={1900} max={2200} value={notice.year||''}
+                onChange={e=>update(d=>{d.notices[i].year=Number(e.target.value)},true,true)}/>
+            </label>}
+            <label>{t('Tarikh')}<input type="date" data-field="date" value={notice.date} onChange={e=>update(d=>{
+              d.notices[i].date=e.target.value
+              if(e.target.value)d.notices[i].year=Number(e.target.value.slice(0,4))
+            },true)}/></label>
+          </>}
           {field==='photo'&&<PictureInspector key={draft.outline.photos[i].group} uploaded={uploaded} pageLanguage={lang} draft={draft} index={i} library={library} busy={busy||uploading}
-            update={update} uploading={active=>{uploadActive.current=active;setUploading(active)}} alert={setMessage} select={key=>{const point=resolvePoint(draft,'photo:'+key);if(point){setSelection(point);reveal(frame.current?.contentDocument,draft,point)}}}/>}
+            update={update} uploading={active=>{uploadActive.current=active;setUploading(active)}} alert={setMessage} select={key=>{const point=resolvePoint(draft,'photo:'+key);if(point)choose(point,true)}}/>}
           {field==='source'&&<Position label={t('Kedudukan bahagian')} order={draft.design.sectionOrder??draft.outline.sections.map(r=>r.key)}
             selected={draft.outline.sections[i].key} move={rows=>update(d=>{d.design.sectionOrder=rows},true)}/>}
           {section&&section.layout!=='divider'&&<FormatInspector key={section.key+lang} index={i} draft={draft} update={update} lang={lang} edit={value=>editText(selection,value,lang)}/>}
-          {(item||field==='archive'&&draft.archive[i])&&section?.layout!=='divider'&&field&&field!=='source'&&field!=='photo'&&
+          {(item||field==='archive'&&draft.archive[i])&&section?.layout!=='divider'&&field&&field!=='source'&&field!=='photo'&&field!=='date'&&
             <LocalizedFields draft={draft} index={i} lang={lang} field={field} edit={(code,value)=>editText(selection,value,code)}/>}
           {section&&section.layout!=='divider'&&!section.text.ms.trim()&&<small className="st-help">{t('Masukkan teks Bahasa Melayu untuk bahagian ini.')}</small>}
           <button onClick={()=>reveal(frame.current?.contentDocument,draft,selection)}>{t('Pergi ke pilihan')}</button>
@@ -670,8 +757,7 @@ export function Studio({ initial, pages, role, canCreate, label, history, canSch
             {section.layout==='button'&&<label>{t('Pautan HTTPS atau laluan sekolah')}<input type="text" data-field="destination" aria-invalid={!validDestination(section.destination)} aria-describedby="st-target-help" value={section.destination || ''} onChange={e=>{setError('');update(d=>{d.sections[i].destination=e.target.value},true)}}/>
               <small id="st-target-help" className="st-help">{!validDestination(section.destination)&&t('Masukkan pautan HTTPS atau laluan sekolah.')}</small></label>}</>}
           {section?.layout==='toc'&&<small>{t('Tambah tajuk H2 atau H3 untuk menghasilkan isi kandungan.')}</small>}
-          {notice&&<><label>{t('Tarikh')}<input type="date" value={notice.date} onChange={e=>update(d=>{d.notices[i].date=e.target.value},true)}/></label>
-            <label>{t('Pautan halaman')}<select value={notice.href} onChange={e=>update(d=>{d.notices[i].href=e.target.value},true)}>
+          {notice&&<><label>{t('Pautan halaman')}<select value={notice.href} onChange={e=>update(d=>{d.notices[i].href=e.target.value},true)}>
             {notice.href && !pages.some(p=>p.publicPath===notice.href) && <option value={notice.href}>{notice.href} · {t('Semak pautan')}</option>}
             <option value="">{t('Tanpa pautan')}</option>{pages.filter(p=>p.publicPath).map(p=><option value={p.publicPath} key={p.id}>{p.name}</option>)}</select></label></>}
           {section&&<>

@@ -1,6 +1,6 @@
 import { sql } from '@payloadcms/db-postgres'
 import { APIError, Forbidden, type Endpoint, type Field, type GlobalConfig, type Payload, type PayloadRequest, type TextField, type TypedUser } from 'payload'
-import { isLinkIcon, projectSiteLinks, publicLinkPath, type SiteLinkOverrides, type StoredLinks } from './link-options'
+import { isLinkIcon, projectSiteLinks, publicLinkPath, publicShortcutPath, type SiteLinkOverrides, type StoredLinks } from './link-options'
 export { publicLinkPath, type SiteLinkOverrides } from './link-options'
 import { relationshipId, staffScope } from './access'
 import { advancePublicRevision, readSchoolPublicRevision } from './release-revision'
@@ -11,22 +11,22 @@ import { assertReleaseLinks } from './release-links'
 export const SITE_LINKS = 'school-site-links'
 export const SITE_LINKS_PREVIEW = '/staff/site-links'
 
-function target(required = false): TextField {
+function target(required: boolean, shortcut: boolean): TextField {
   return {
     name: 'href', type: 'text', label: 'Laluan awam', required, maxLength: 240,
     admin: { description: 'Contoh /kalendar. Pautan hanya muncul jika halaman boleh dibuka oleh pelawat.' },
-    validate: (value) => (!value && !required) || Boolean(publicLinkPath(value)) || 'Gunakan laluan halaman awam, seperti /kalendar.',
+    validate: (value) => (!value && !required) || Boolean(shortcut ? publicShortcutPath(value) : publicLinkPath(value)) || 'Gunakan laluan halaman awam, seperti /kalendar.',
   }
 }
 
-function linkFields(required = false): Field[] {
+function linkFields(required = false, shortcut = false): Field[] {
   return [
     { name:'label', label:'Label', type:'group', fields:[
       {name:'ms', type:'text', label:'Bahasa Melayu', maxLength:240, required:true},
       {name:'ta', type:'text', label:'தமிழ்', maxLength:240},
       {name:'en', type:'text', label:'English', maxLength:240},
     ] },
-    target(required),
+    target(required, shortcut),
     { name:'hidden', type:'checkbox', label:'Sembunyikan', defaultValue:false },
     { name:'newTab', type:'checkbox', label:'Buka dalam tab baharu', defaultValue:false },
     { name:'icon', type:'text', label:'Ikon', maxLength:16, validate:(value:unknown) => !value || isLinkIcon(value) || 'Pilih ikon sekolah.' },
@@ -143,7 +143,7 @@ export const SchoolSiteLinks: GlobalConfig = {
     {
       name: 'shortcuts', type: 'array', label: 'Pautan utama', maxRows: 25,
       admin: { condition: (_, siblingData) => siblingData.customShortcuts === true },
-      fields: linkFields(true),
+      fields: linkFields(true, true),
     },
   ],
 }

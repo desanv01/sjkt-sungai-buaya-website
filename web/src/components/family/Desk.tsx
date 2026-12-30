@@ -8,6 +8,7 @@ import { correction } from './editorActions'
 import { useReviewField } from './ReviewFields'
 import { pickFor } from './Appearance'
 import { SchoolAppearance } from './SchoolAppearance'
+import { HomeDetails } from './HomeDetails'
 import type { Selection } from './Inspector'
 import { languages } from './labels'
 import { MotionTest, type MotionArea } from './MotionTest'
@@ -33,7 +34,7 @@ export function DeskMenu({ui,owner,openTool}:Pick<DeskProps,'ui'|'owner'|'openTo
   return <div className="fs-jumps fs-shortcuts">{tools.filter(([key])=>key!=='settings'||owner).map(([key,icon])=>
     <button type="button" key={key} onClick={()=>openTool(key)}><Icon name={icon}/>{toolName(ui,key)}</button>)}</div>
 }
-const shared=['identity','contact','navigation','theme','bulletin','gallery','news'] as const
+const shared=['identity','contact','navigation','theme','bulletin','gallery','news','homeDetails'] as const
 const reportPaths=['/aktiviti/bengkel-motivasi','/aktiviti/dekorat-makanan','/aktiviti/bengkel-safe','/aktiviti/lawatan-melaka']
 const newsPaths=['/aktiviti/merdeka-dihargai','/aktiviti/karnival-pendidikan','/panitia','/aktiviti/gb-jaya']
 export function Desk({tool,...props}:DeskProps & {tool:DeskTool}){
@@ -68,7 +69,7 @@ export function Desk({tool,...props}:DeskProps & {tool:DeskTool}){
   if(tool==='albums')return <Albums {...props}/>
   if(tool==='settings' && owner)return <div className="fs-site-index">
     {shared.map((key,i)=><button className="fs-list-item" key={key} onClick={()=>openTool(key)}>
-      <Icon name={(['globe','edit','outline','tools','file','photo','file'] as const)[i]}/>
+      <Icon name={(['globe','edit','outline','tools','file','photo','file','edit'] as const)[i]}/>
       <span><strong>{toolName(ui,key)}</strong></span><Icon name="next"/>
     </button>)}
   </div>
@@ -122,16 +123,20 @@ export function Desk({tool,...props}:DeskProps & {tool:DeskTool}){
   }
   return <>
     {owner && sharedMenu}
-    <small>{l('Semua halaman · Berkuat kuasa selepas terbit','All pages · Changes take effect after publication','எல்லாப் பக்கங்களும் · வெளியிட்ட பின் மாற்றங்கள் தெரியும்')}</small>
+    <small>{tool==='homeDetails'
+      ? l('Label portal, moto dan gambar pengaki dikongsi di semua halaman.','The portal label, motto and footer picture appear on every page.','தளப் பெயர், குறிக்கோள் மற்றும் அடிக்குறிப்புப் படம் அனைத்துப் பக்கங்களிலும் தோன்றும்.')
+      : railKey||tool==='bulletin'
+      ? l('Laman utama · Berkuat kuasa selepas terbit','Homepage · Changes take effect after publication','முகப்பு · வெளியிட்ட பின் மாற்றங்கள் தெரியும்')
+      : l('Semua halaman · Berkuat kuasa selepas terbit','All pages · Changes take effect after publication','எல்லாப் பக்கங்களும் · வெளியிட்ட பின் மாற்றங்கள் தெரியும்')}</small>
     {tool==='identity' && <>
       <span className="fs-thumb"><Thumbnail src={settings.crest||'/school-crest.png'}/></span>
-      <MediaPicker text={l('Tukar lencana','Change crest','சின்னத்தை மாற்று')} apply={([{src}])=>patch({crest:src})}/>
+      <MediaPicker reviewField="crest" text={l('Tukar lencana','Change crest','சின்னத்தை மாற்று')} apply={([{src}])=>patch({crest:src})}/>
       {settings.crest && <><button className="fs-action" onClick={()=>patch({crest:'',crestAlt:blank()})}>{l('Lencana asal','Restore original crest','முதல் சின்னம்')}</button>{field('crestAlt',l('Huraian lencana','Crest description','சின்ன விளக்கம்'),300)}</>}
       {field('name',l('Nama sekolah','School name','பள்ளிப் பெயர்'),160)}
       <small>{l('Kosongkan untuk menggunakan nama asal.','Leave blank to keep the original name.','அசல் பெயருக்கு காலியாக விடவும்.')}</small>
     </>}
     {tool==='contact' && <>
-      <label>{l('Alamat','Address','முகவரி')}<textarea maxLength={400} value={settings.address} onChange={e=>patch({address:e.target.value},'address')}/></label>
+      <label>{l('Alamat','Address','முகவரி')}<textarea {...validation('address')} placeholder={process.env.NEXT_PUBLIC_SCHOOL_ADDRESS} maxLength={400} value={settings.address} onChange={e=>patch({address:e.target.value},'address')}/></label>
       <label>{l('Telefon','Phone number','தொலைபேசி')}<input type="tel" autoComplete="tel" {...validation('phone')} maxLength={24} value={settings.phone} onChange={e=>patch({phone:e.target.value},'phone')}/></label>
       <label>{l('E-mel','Email','மின்னஞ்சல்')}<input type="email" {...validation('email')} maxLength={180} value={settings.email} onChange={e=>patch({email:e.target.value},'email')}/></label>
       <label>{l('Pautan peta','Map link','வரைபட இணைப்பு')}<input type="url" maxLength={512} {...validation('map')} value={settings.map} onChange={e=>patch({map:e.target.value},'map')}/></label>
@@ -142,15 +147,16 @@ export function Desk({tool,...props}:DeskProps & {tool:DeskTool}){
       <SchoolAppearance {...{settings,ui,patch}} published={props.published}/>
       {owner && <>
       <label className="fs-choice"><input type="checkbox" checked={settings.quiet} onChange={e=>patch({quiet:e.target.checked})}/>{l('Kurangkan gerakan','Reduce motion','இயக்கத்தைக் குறை')}</label>
-      <label className="fs-choice"><input type="checkbox" checked={settings.counter} onChange={e=>patch({counter:e.target.checked})}/>{l('Paparkan kiraan lawatan','Show visit count','வருகைகளைக் காட்டு')}</label>
+      <label className="fs-choice"><input type="checkbox" {...review('counter')} checked={settings.counter} onChange={e=>patch({counter:e.target.checked})}/>{l('Paparkan kiraan lawatan','Show visit count','வருகைகளைக் காட்டு')}</label>
       <small>{l('Kiraan sesi automatik. Pratonton tidak dikira.','Visits are counted automatically. Previews are excluded.','வருகைகள் தானாக எண்ணப்படும். முன்னோட்டம் விலக்கப்படும்.')}</small>
       </>}
     </>}
     {tool==='bulletin' && <>
       {field('message',l('Pesanan','Message','செய்தி'),1000)}
-      <label>{l('Mula','Show from','தொடக்கம்')}<input type="date" value={settings.from} onChange={e=>patch({from:e.target.value})}/></label>
+      <label>{l('Mula','Show from','தொடக்கம்')}<input type="date" {...review('from')} value={settings.from} onChange={e=>patch({from:e.target.value})}/></label>
       <label>{l('Hingga','Show through','முடிவு')}<input type="date" {...validation('through')} min={settings.from} value={settings.through} onChange={e=>patch({through:e.target.value})}/></label>
     </>}
+    {tool==='homeDetails' && <HomeDetails {...props}/>}
     {railKey && configure(railKey)}
     {problem?.tool===tool && <p className="fs-field-error" role="alert" id="school-field-warning">{schoolIssue(settings,ui)}</p>}
   </>
@@ -199,7 +205,7 @@ function Posts({board,pages,lang,ui,go,select,notices,mayCreate,change,openTool}
     <h3 id="fs-new-posts">{l('Siaran baharu','New posts','புதிய பதிவுகள்')} · {board.stories.length}</h3>
     {mayCreate && <div className="fs-jumps fs-post-types" role="group" aria-labelledby="fs-new-posts">{(Object.keys(kinds) as (keyof typeof kinds)[]).map(key=>
       <button type="button" key={key} onClick={()=>create(key)} disabled={board.stories.length>=50}><Icon name="add"/>{kinds[key]}</button>)}</div>}
-    {home && <button className="fs-action" onClick={()=>go('/staff?id='+home.id+'&field=notice:0')}><Icon name="outline"/>{l('Pengumuman asal','Original announcements','அசல் அறிவிப்புகள்')}</button>}
+    {home && <button className="fs-action" onClick={()=>go('/staff?id='+home.id+'&field=notices')}><Icon name="outline"/>{l('Pengumuman asal','Original announcements','அசல் அறிவிப்புகள்')}</button>}
     <button className="fs-action" onClick={()=>go('/staff/records')}><Icon name="file"/>{l('Rekod dan kalendar','Records and calendar','பதிவுகளும் நாள்காட்டியும்')}</button>
     <label>{l('Cari kandungan','Find posts','பதிவுகளைத் தேடு')} · {list.length} / {board.stories.length}
       <input type="search" value={term} onChange={e=>search(e.target.value)}/>

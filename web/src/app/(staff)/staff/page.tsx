@@ -115,7 +115,7 @@ export default async function StaffPage({ searchParams }: { searchParams: Promis
     title:v.version?.title?.ms || v.version?.name || '', count:v.version?.sections?.length??0,
     ...historyDetail(v.version,versions[i+1]?.version),
   }))
-  return <Studio key={id} initial={draft} language={contentLocale(query.lang)} editorLanguage={contentLocale(query.ui)} field={query.field??(query.pages==='1'?'pages':undefined)}
+  return <Studio key={id} initial={draft} language={contentLocale(query.lang)} editorLanguage={contentLocale(query.ui)} field={typeof query.field==='string'?query.field:query.pages==='1'?'pages':undefined}
     library={library} schedulingEnabled={schedulingEnabled} schedule={schedule} pages={pages} history={history} role={staff.role}
     family={process.env.SCHOOL_V3_FAMILY === 'true'} canSchedule={Boolean(payload.collections[SCHEDULES] && managedSchoolPath(doc.pathname))}
     label={staff.role === 'owner' ? 'Pentadbir' : staff.role === 'publisher' ? 'Penerbit' : 'Guru'} canCreate={canCreate} />

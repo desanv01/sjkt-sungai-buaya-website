@@ -8,6 +8,7 @@ import { phoneHref, SchoolContact } from "./SchoolContact";
 import VisitCounter from "./VisitCounter";
 import Image from "next/image";
 import Link from "next/link";
+import { PortalTextValue, PortalArtwork } from "./PortalFields";
 import { useEffect, useId, useRef, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
 import type { PublicNavigationItem } from "../../domain/public";
 import { labels, localize, localizedHref, type Localized, type Locale, type PublicSiteLinks } from "../../lib/public/content";
@@ -208,7 +209,7 @@ export function PublicChrome({ children, editionLang, locale, schoolName, pathna
       const name = <Words value={label} locale={locale} />;
       const icon = (depth === 0 || item.icon) && <PortalIcon name={item.icon ?? icons[path ?? ""] ?? "world"} />;
       const link = path && (
-        <Link href={href(path)} onClick={dismiss} target={item.newTab ? "_blank" : undefined}
+        <Link data-edit-tool="navigation" data-edit-field="menu" data-edit-path={item.id} href={href(path)} onClick={dismiss} target={item.newTab ? "_blank" : undefined}
           rel={item.newTab ? "noopener noreferrer" : undefined} aria-current={pathname === path ? "page" : undefined}
           data-active={path !== "/" && pathname.startsWith(path + "/") || undefined}>
           {!children.length && icon}{name}{item.newTab && <span aria-label={t("Tab baharu", "புதிய தாவல்", "New tab")}>↗</span>}
@@ -216,7 +217,7 @@ export function PublicChrome({ children, editionLang, locale, schoolName, pathna
       );
       return <li key={item.id}>{children.length ? (
         <details className="portal-menu" name={depth === 0 ? id : undefined}>
-          <summary>{icon}{name}<PortalIcon name="down" size={13} /></summary>
+          <summary>{icon}<span data-edit-tool="navigation" data-edit-field="menu" data-edit-path={item.id}>{name}</span><PortalIcon name="down" size={13} /></summary>
           <ul>{link && <li>{link}</li>}{links(children, depth + 1)}</ul>
         </details>
       ) : link}</li>;
@@ -276,10 +277,10 @@ export function PublicChrome({ children, editionLang, locale, schoolName, pathna
   const accessTitle = t("Kebolehcapaian", "அணுகல்தன்மை", "Accessibility");
   const tools = <div className="portal-tools">
     <button type="button" aria-label={mapTitle} onClick={() => openTool(sitemap.current)}><PortalIcon name="tree" size={20} /></button>
-    {phoneHref(defaults.phone) && <a href={phoneHref(defaults.phone)} onClick={dismiss} aria-label={t("Telefon Sekolah", "பள்ளித் தொலைபேசி", "School phone")}><PortalIcon name="tel" size={20} /></a>}
+    {phoneHref(defaults.phone) && <a data-edit-tool="contact" data-edit-field="phone" href={phoneHref(defaults.phone)} onClick={dismiss} aria-label={t("Telefon Sekolah", "பள்ளித் தொலைபேசி", "School phone")}><PortalIcon name="tel" size={20} /></a>}
     <button type="button" aria-label={faqTitle} onClick={() => openTool(faq.current)}><PortalIcon name="chat" size={20} /></button>
-    {defaults.email && <a href={"mailto:" + defaults.email} onClick={dismiss} aria-label={t("E-mel sekolah", "பள்ளி மின்னஞ்சல்", "School email")}><PortalIcon name="mail" size={20} /></a>}
-    {contactPath && (!defaults.phone || !defaults.email) && <Link href={href(contactPath)} onClick={dismiss} aria-label={labels.contact[locale]}><PortalIcon name="contact" size={20} /></Link>}
+    {defaults.email && <a data-edit-tool="contact" data-edit-field="email" href={"mailto:" + defaults.email} onClick={dismiss} aria-label={t("E-mel sekolah", "பள்ளி மின்னஞ்சல்", "School email")}><PortalIcon name="mail" size={20} /></a>}
+    {contactPath && (!defaults.phone || !defaults.email) && <Link data-edit-tool="contact" data-edit-field="address" href={href(contactPath)} onClick={dismiss} aria-label={labels.contact[locale]}><PortalIcon name="contact" size={20} /></Link>}
   </div>;
   const close = <form method="dialog"><button type="submit" aria-label={t("Tutup", "மூடு", "Close")}><PortalIcon name="close" /></button></form>;
   const address = defaults.address.trim() || process.env.NEXT_PUBLIC_SCHOOL_ADDRESS;
@@ -311,9 +312,9 @@ export function PublicChrome({ children, editionLang, locale, schoolName, pathna
       <header className="portal-mast" tabIndex={-1}>
         <Link data-shared="identity" className="portal-logo" href={href("/")}>
           {process.env.NEXT_PUBLIC_SCHOOL_ARTWORK === "true" && <Image src={defaults.crest || "/school-crest.png"} alt={defaults.crest ? defaults.crestAlt[locale] || defaults.crestAlt.ms : ""} width={82} height={77} unoptimized={Boolean(defaults.crest)} loading="eager" />}
-          <span>{t("Portal Rasmi", "அதிகாரப்பூர்வ இணையதளம்", "Official portal")}
-            <strong lang={english ? "en" : "ms"}>{english || name}</strong>
-            {tamil && <b lang="ta">{tamil}</b>}
+          <span><PortalTextValue field="label" locale={locale} initial={t("Portal Rasmi", "அதிகாரப்பூர்வ இணையதளம்", "Official portal")} />
+            <strong data-edit-tool="identity" data-edit-field="name" lang={english ? "en" : "ms"}>{english || name}</strong>
+            {tamil && <b lang="ta" data-edit-tool="identity" data-edit-field="name">{tamil}</b>}
           </span>
         </Link>
         {nav}
@@ -331,24 +332,24 @@ export function PublicChrome({ children, editionLang, locale, schoolName, pathna
           <div className="portal-legal">
             <button type="button" onClick={() => sitemap.current?.showModal()}>{mapTitle}</button>
             <button type="button" onClick={() => settings.current?.showModal()}>{privacy}</button>
-            {siteLinks.activities && <Link href={href(siteLinks.activities)}>{t("Arkib", "பதிவுகள்", "Archive")}</Link>}
-            {contactPath && <Link href={href(contactPath)}>{labels.contact[locale]}</Link>}
+            {siteLinks.activities && <Link data-edit-tool="navigation" data-edit-field="footer" data-edit-path={siteLinks.activities} href={href(siteLinks.activities)}>{t("Arkib", "பதிவுகள்", "Archive")}</Link>}
+            {contactPath && <Link data-edit-tool="navigation" data-edit-field="footer" data-edit-path={contactPath} href={href(contactPath)}>{labels.contact[locale]}</Link>}
           </div>
-          {motto && <p lang="ta">{motto}</p>}
+          {motto && <p lang="ta"><PortalTextValue field="motto" locale="ta" initial={motto}/></p>}
           {process.env.NEXT_PUBLIC_SCHOOL_VISITS === "true" && defaults.counter && <VisitCounter enabled={!inFrame} locale={locale} />}
           {updated && <small>{t("Laman utama dikemas kini", "முகப்புப் பக்கப் புதுப்பிப்பு", "Homepage updated")} <time dateTime={publishedAt}>{updated}</time> MYT</small>}
-          <p>© {new Date().getFullYear()} {name}. {t("Hak cipta terpelihara.", "அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.", "All rights reserved.")}</p>
-          {process.env.NEXT_PUBLIC_SCHOOL_ARTWORK === "true" && <Image src="/school-campus.png" alt="" width={1200} height={400} sizes="(max-width: 959px) min(100vw, 520px), 42vw" />}
+          <p>© {new Date().getFullYear()} <span data-edit-tool="identity" data-edit-field="name" lang="ms">{name}</span>. {t("Hak cipta terpelihara.", "அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை.", "All rights reserved.")}</p>
+          {process.env.NEXT_PUBLIC_SCHOOL_ARTWORK === "true" && <PortalArtwork field="artwork" locale={locale} sizes="(max-width: 959px) min(100vw, 520px), 42vw"><Image src="/school-campus.png" alt="" width={1200} height={400} sizes="(max-width: 959px) min(100vw, 520px), 42vw" /></PortalArtwork>}
         </div>
         <div className="portal-resources">
-          {siteLinks.calendar && <Link href={href(siteLinks.calendar)}>{t("Takwim Persekolahan", "பள்ளி நாட்காட்டி", "School calendar")}</Link>}
-          {siteLinks.activities && <Link href={href(siteLinks.activities)}>{labels.archive[locale]}</Link>}
-          {associationPath && <Link href={href(associationPath)}>{t("PIBG", "பெ.ஆ.ச.", "PTA")}</Link>}
+          {siteLinks.calendar && <Link data-edit-tool="navigation" data-edit-field="footer" data-edit-path={siteLinks.calendar} href={href(siteLinks.calendar)}>{t("Takwim Persekolahan", "பள்ளி நாட்காட்டி", "School calendar")}</Link>}
+          {siteLinks.activities && <Link data-edit-tool="navigation" data-edit-field="footer" data-edit-path={siteLinks.activities} href={href(siteLinks.activities)}>{labels.archive[locale]}</Link>}
+          {associationPath && <Link data-edit-tool="navigation" data-edit-field="footer" data-edit-path={associationPath} href={href(associationPath)}>{t("PIBG", "பெ.ஆ.ச.", "PTA")}</Link>}
         </div>
         <div>
-          <strong lang={english ? "en" : "ms"}>{english || name}</strong>
+          <strong data-edit-tool="identity" data-edit-field="name" lang={english ? "en" : "ms"}>{english || name}</strong>
           <SchoolContact locale={locale} />
-          {contactPath && <Link href={href(contactPath)}><PortalIcon name="contact" size={17} />{t("Direktori Sekolah", "பள்ளித் தொடர்பு", "School directory")}</Link>}
+          {contactPath && <Link data-edit-tool="navigation" data-edit-field="footer" data-edit-path={contactPath} href={href(contactPath)}><PortalIcon name="contact" size={17} />{t("Direktori Sekolah", "பள்ளித் தொடர்பு", "School directory")}</Link>}
           <button type="button" onClick={() => {
             root.current?.querySelector<HTMLElement>(".portal-mast")?.focus({ preventScroll: true });
             root.current?.scrollIntoView({ block: "start" });

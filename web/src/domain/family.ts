@@ -76,9 +76,14 @@ export function changeStoryType(story: Story, type: keyof typeof storyTypes): St
 }
 
 export const filePrefix = '/school-media/edition/'
+export function portalFiles(board: Board) {
+  const shared=board.settings?.portal
+  return [shared?.featured1, shared?.featured2, shared?.featured3, shared?.artwork].flatMap(photo=>photo?.src?[photo.src]:[])
+}
 export function boardFiles(board: Board) {
   const files = new Set<string>()
   if (board.settings?.crest) files.add(board.settings.crest)
+  for (const image of portalFiles(board)) files.add(image)
   for (const slide of board.slides) {
     if (slide.src && slide.src !== 'original') files.add(slide.src)
     if (slide.mobile) files.add(slide.mobile)

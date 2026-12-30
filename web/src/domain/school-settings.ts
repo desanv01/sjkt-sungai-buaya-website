@@ -9,7 +9,13 @@ export type Rail = {
 }
 export const networks = ['Facebook','Instagram','YouTube','Telegram','TikTok'] as const
 export type Network = typeof networks[number]
+export const portalTextFields=['label','notices','allNotices','information','profile','greeting','featuredTitle','featuredBody','seasonal','seasonalBody','archive','motto'] as const
+export const portalPictures=['featured1','featured2','featured3','artwork'] as const
+export type PortalText=typeof portalTextFields[number]
+export type PortalPicture=typeof portalPictures[number]
+export type PortalDetails=Partial<Record<PortalText,Trio> & Record<PortalPicture,{src:string; alt:Trio}>> & {featuredDate?:string}
 export type SchoolSettings = AppearanceSettings & {
+  portal?: PortalDetails
   quiet: boolean; counter: boolean; crest: string; crestAlt: Trio; name: Trio
   address: string; phone: string; email: string; map: string; social: Record<Network,string>
   message: Trio; from: string; through: string; rails: Record<RailKey, Rail>
