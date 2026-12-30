@@ -2,6 +2,9 @@ name: Engineering task
 description: Track implementation, migration, verification, or release work.
 title: "[Engineering task] "
 body:
+  - type: markdown
+    attributes:
+      value: "This issue is public. Use synthetic examples only. Report security and privacy concerns through the school’s private administrator channel."
   - type: textarea
     id: report
     attributes:
