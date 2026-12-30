@@ -58,6 +58,9 @@ jobs:
       - name: Run publication model tests
         run: node --test web/src/domain/model.test.mjs web/src/domain/profile.test.mjs
 
+      - name: Verify exact field, menu and gallery selection
+        run: node --import ./web/node_modules/tsx/dist/loader.mjs --test "web/src/app/(staff)/staff/site-links/link-selection.test.mjs" web/src/components/family/directSelection.test.mjs web/src/components/staff/studio/model.test.mjs
+
       - name: Build production application
         run: node .school-local/ci-toolchain/node_modules/npm/bin/npm-cli.js --prefix web run build
 
