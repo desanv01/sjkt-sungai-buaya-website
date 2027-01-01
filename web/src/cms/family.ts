@@ -54,11 +54,18 @@ export const readCurrentEdition = cache(async () => {
   if (!pilotEnabled()) return
   const payload = await pilotPayload()
   // The original mounted homepage can remain live while its imported Payload row is still a draft.
-  // Read only the identifier of that row. Never project any of its draft fields to visitors.
+  // Exclude draft timestamps and the initial board seeded on first editor access.
+  // Either an actual board release or a page release can change the public homepage.
   const { rows: [row] } = await payload.db.pool.query<{ document: Board | null; revision:number|null; published: Date|null }>(`
-    SELECT e.document, e.revision, e.created_at AS published
-    FROM school_content c LEFT JOIN LATERAL (SELECT document,revision,created_at FROM school_home_editions
-            WHERE record_id = c.id AND state = 'published' ORDER BY revision DESC LIMIT 1) e ON true WHERE c.kind = 'home' AND c.pathname = '/'
+    SELECT e.document, e.revision, GREATEST(
+      CASE WHEN c._status = 'published' THEN c.updated_at END,
+      CASE WHEN e.source_revision IS NOT NULL THEN e.created_at END
+    ) AS published
+    FROM school_content c LEFT JOIN LATERAL (
+      SELECT document, revision, source_revision, created_at FROM school_home_editions
+      WHERE record_id = c.id AND state = 'published' ORDER BY revision DESC LIMIT 1
+    ) e ON true
+    WHERE c.kind = 'home' AND c.pathname = '/'
       AND (c._status = 'published' OR NOT EXISTS (
         SELECT 1 FROM school_public_withdrawals WHERE pathname = '/'
       )) LIMIT 1`)
