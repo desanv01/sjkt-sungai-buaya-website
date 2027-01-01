@@ -21,7 +21,13 @@ function guardedConfig(base, front, back, token) {
     .replace(upstream, upstream + '\n\t\t\theader_up X-School-Proxy ' + token)
 }
 
-function protectServer(http, port, token) {
+function refuseDuringDrain(event, res) {
+  if (event === 'upgrade' || event === 'connect') res.destroy()
+  else res.writeHead(503, { 'Cache-Control': 'private, no-store', Connection: 'close', 'Retry-After': '30' }).end()
+  return true
+}
+
+function protectServer(http, port, token, draining = () => false) {
   if (!Number.isInteger(port) || port < 1 || !/^[a-f0-9]{64}$/.test(token)) throw Error('Proxy profile missing')
   // next start owns HTTP server creation. Intercept only the scoped listener,
   // before it is bound, preserving its existing graceful shutdown and upgrades.
@@ -37,6 +43,9 @@ function protectServer(http, port, token) {
             else res.writeHead(403, { 'Cache-Control': 'private, no-store', Connection: 'close' }).end()
             return true
           }
+          // Keep the authenticated proxy connected for existing responses, but
+          // never dispatch new requests to Next once a planned drain begins.
+          if (draining()) return refuseDuringDrain(event, res)
           delete req.headers['x-school-proxy']
           for (let i = req.rawHeaders.length - 2; i >= 0; i -= 2) {
             if (req.rawHeaders[i].toLowerCase() === 'x-school-proxy') req.rawHeaders.splice(i, 2)
@@ -50,4 +59,4 @@ function protectServer(http, port, token) {
   }
 }
 
-module.exports = { guardedConfig, protectServer }
+module.exports = { guardedConfig, protectServer, refuseDuringDrain }

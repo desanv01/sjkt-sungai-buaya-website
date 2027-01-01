@@ -11,8 +11,10 @@ else {
   })
 }
 
-if (process.env.SCHOOL_PROXY_PORT) {
-  require('./guard.cjs').protectServer(http, Number(process.env.SCHOOL_PROXY_PORT), process.env.SCHOOL_PROXY_TOKEN)
+let quiescing = false
+const guarded = !!process.env.SCHOOL_PROXY_PORT
+if (guarded) {
+  require('./guard.cjs').protectServer(http, Number(process.env.SCHOOL_PROXY_PORT), process.env.SCHOOL_PROXY_TOKEN, () => quiescing)
   delete process.env.SCHOOL_PROXY_TOKEN
   delete process.env.SCHOOL_PROXY_PORT
 }
@@ -27,10 +29,58 @@ if (supervised) {
   let server, cpu = process.cpuUsage(), at = performance.now()
   const empty = () => ({ count: 0, failed: 0, aborted: 0, slow: 0, maxMs: 0 })
   let requests = empty(), media = empty()
+  let active = 0, pendingWrites = 0, uncertainWrite = false, drainId
+  const tracked = new WeakSet()
+  function acknowledge() {
+    if (!quiescing || !process.connected) return
+    if (drainId === undefined) {
+      if (!active) process.send('school-quiescent', () => {})
+    } else if (uncertainWrite || (!active && !pendingWrites)) {
+      process.send({ type: uncertainWrite ? 'school-busy' : 'school-quiescent', id: drainId }, () => {})
+    }
+  }
+  process.on('message', message => {
+    if (message?.type === 'resume-school-service' && Number.isSafeInteger(message.id) && message.id === drainId) {
+      quiescing = false
+      drainId = undefined
+      return
+    }
+    if (message === 'quiesce-school-service') drainId = undefined
+    else if (message?.type === 'quiesce-school-service' && Number.isSafeInteger(message.id)) drainId = message.id
+    else return
+    quiescing = true
+    acknowledge()
+  })
+  const readOnly = req => ['GET', 'HEAD', 'OPTIONS'].includes(req.method)
+  // next start attaches a single async request listener. Its promise may outlive
+  // the client connection. Track both the response and that handler for writes.
+  function trackHandler(server) {
+    const listeners = server.rawListeners('request')
+    if (listeners.length !== 1 || listeners[0].listener) return
+    const handler = listeners[0]
+    server.off('request', handler)
+    server.on('request', function (req, res) {
+      if (readOnly(req)) return handler.call(this, req, res)
+      const result = handler.call(this, req, res)
+      if (!result || typeof result.then !== 'function') return result
+      tracked.add(res)
+      pendingWrites++
+      return Promise.resolve(result).finally(() => {
+        pendingWrites--
+        acknowledge()
+      })
+    })
+  }
   function observe(req, res) {
+    active++
     const start = performance.now()
     const isMedia = req.url?.startsWith('/school-media/')
     res.once('close', () => {
+      active--
+      // A callback-only handler leaves no completion proof after disconnect.
+      // Refuse later planned stops rather than guess when that work finished.
+      if (!res.writableFinished && !readOnly(req) && !tracked.has(res)) uncertainWrite = true
+      acknowledge()
       const sample = isMedia ? media : requests
       const ms = Math.round(performance.now() - start)
       sample.count++
@@ -44,6 +94,17 @@ if (supervised) {
   http.Server.prototype.listen = function (...args) {
     if (Number(args[0]?.port ?? args[0]) === port) {
       server = this
+      trackHandler(server)
+      if (!guarded) {
+        const emit = server.emit
+        const { refuseDuringDrain } = require('./guard.cjs')
+        server.emit = function (event, ...args) {
+          if (quiescing && ['request', 'upgrade', 'connect', 'checkContinue', 'checkExpectation'].includes(event)) {
+            return refuseDuringDrain(event, args[1])
+          }
+          return emit.call(this, event, ...args)
+        }
+      }
       server.prependListener('request', observe)
       http.Server.prototype.listen = listen
     }

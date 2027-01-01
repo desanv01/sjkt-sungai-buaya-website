@@ -8,6 +8,7 @@ const path = require('node:path')
 const { setTimeout: delay } = require('node:timers/promises')
 const { heartbeat, httpCheck, hostMonitor, dependencies, recovery } = require('./health.cjs')
 const readiness = require('./readiness.cjs')
+const { quiesce } = require('./service.cjs')
 
 async function listen(server) {
   server.listen(0, '127.0.0.1')
@@ -101,6 +102,72 @@ test('real preload measures guarded requests and media, denies direct access and
   assert.equal((await heartbeat(app)).media.count, 0)
   const exited = once(app, 'exit')
   app.send('drain-school-service')
+  assert.equal((await exited)[0], 0)
+})
+
+test('preflight goes only to the local upstream and never records its credential', async t => {
+  const token = 'b'.repeat(64)
+  const server = http.createServer((req, res) => {
+    if (req.headers.host !== '127.0.0.1:12345' || req.headers['x-school-proxy'] !== token) {
+      return res.writeHead(403).end()
+    }
+    res.end('Sungai Buaya portal-logo')
+  })
+  const port = await listen(server)
+  t.after(() => server.close())
+  assert.equal((await httpCheck(port, 'home')).status, 403)
+  const sample = await httpCheck(port, 'preflight', undefined, 3000, { front: 12345, token })
+  assert.ok(sample.ok)
+  assert.equal(JSON.stringify(sample).includes(token), false)
+})
+
+test('quiesce ignores stale pongs, times out and cleans up after a disconnected child', async () => {
+  const child = Object.assign(new EventEmitter(), { connected: true })
+  child.send = () => child.emit('message', { type: 'school-pong' })
+  assert.equal(await quiesce(child, 10), false)
+  assert.deepEqual(child.eventNames(), [])
+  child.send = () => child.emit('disconnect')
+  assert.equal(await quiesce(child), false)
+  assert.deepEqual(child.eventNames(), [])
+})
+
+test('planned stop refuses new writes and waits for a pending response', { timeout: 15000 }, async t => {
+  const fixture = http.createServer()
+  const port = await listen(fixture)
+  await new Promise(resolve => fixture.close(resolve))
+  const token = 'c'.repeat(64)
+  const child = spawn(process.execPath, ['--require', path.join(__dirname, 'drain.cjs'), '-e', `
+    const server = require('node:http').createServer((req, res) => {
+      if (req.url !== '/pending') return res.writeHead(201).end()
+      res.writeHead(200)
+      res.flushHeaders()
+      process.on('message', message => { if (message === 'finish') res.end('saved') })
+    })
+    process.on('SIGTERM', () => server.close(() => process.exit(0)))
+    server.listen(${port}, '127.0.0.1', () => process.send('ready'))
+  `], { windowsHide: true, stdio: ['ignore', 'ignore', 'ignore', 'ipc'], env: {
+    SystemRoot: process.env.SystemRoot, SCHOOL_HEALTH_PORT: String(port),
+    SCHOOL_PROXY_PORT: String(port), SCHOOL_PROXY_TOKEN: token,
+  } })
+  t.after(() => { if (child.exitCode === null && !child.signalCode) child.kill() })
+  assert.equal((await once(child, 'message'))[0], 'ready')
+  const send = route => fetch('http://127.0.0.1:' + port + route, {
+    method: 'POST', headers: { 'X-School-Proxy': token }, signal: AbortSignal.timeout(5000),
+  })
+  const saving = await send('/pending')
+  let done = false
+  const drained = quiesce(child, 7000).then(result => { done = true; return result })
+  // IPC is ordered. A pong after the quiesce command confirms it was handled.
+  assert.ok((await heartbeat(child)).ok)
+  const refused = await send('/new')
+  assert.equal(refused.status, 503)
+  assert.equal(refused.headers.get('retry-after'), '30')
+  assert.equal(done, false)
+  child.send('finish')
+  assert.equal(await saving.text(), 'saved')
+  assert.equal(await drained, true)
+  const exited = once(child, 'exit')
+  child.send('drain-school-service')
   assert.equal((await exited)[0], 0)
 })
 
