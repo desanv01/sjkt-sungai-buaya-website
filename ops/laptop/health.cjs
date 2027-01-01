@@ -44,14 +44,19 @@ function heartbeat(child, timeout = 3000) {
 
 // An invalid Host is answered by Caddy before reverse_proxy. Use node:http so
 // Host is sent exactly. The separate visitor probe reads a bounded HTML sample.
-function httpCheck(port, kind, signal, timeout = kind === 'proxy' ? 2500 : 12000) {
+function httpCheck(port, kind, signal, timeout = kind === 'proxy' ? 2500 : 12000, upstream) {
   const start = performance.now()
   const proxy = kind === 'proxy'
   const deadline = AbortSignal.timeout(timeout)
   return new Promise(resolve => {
     const done = (status, ok) => resolve({ status, ok, ms: elapsed(start), timedOut: deadline.aborted })
+    const headers = proxy ? { Host: 'invalid.example' } : {}
+    if (upstream) {
+      headers.Host = '127.0.0.1:' + upstream.front
+      headers['X-School-Proxy'] = upstream.token
+    }
     const req = http.request({ hostname: '127.0.0.1', port, agent: false, path: '/',
-      method: proxy ? 'HEAD' : 'GET', headers: proxy ? { Host: 'invalid.example' } : {},
+      method: proxy ? 'HEAD' : 'GET', headers,
       signal: signal ? AbortSignal.any([deadline, signal]) : deadline }, res => {
       let sample = ''
       res.setEncoding('utf8')

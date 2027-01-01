@@ -19,7 +19,7 @@ import { readPublishedArtwork } from "../../../lib/public/published-artwork";
 import { readPublishedHome } from "../../../lib/public/published-home";
 import { readPublicRelease, readReleaseIndex } from "../../../lib/public/read-release-index";
 import { homeWithSiteLinks } from "../../../lib/public/site-links";
-import { isLegacyPublicAlias, legacyPublicDestination, nonIndexable, publicIndexingOrigin, publicPageMetadata } from "../../../lib/public/public-metadata";
+import { isLegacyPublicAlias, legacyPublicDestination, nonIndexable, publicIndexingOrigin, publicPageMetadata, schoolPageSummary } from "../../../lib/public/public-metadata";
 import { availableHref, availableSiteLinks, contentLocale, contentTitle, effectiveArchive, releasedContent, type ReleaseIndex } from "../../../lib/public/release-routing";
 import { SchoolImage } from "../../../components/public/SchoolImage";
 import { formatActivityDate, localize, labels, localizedHref, type Locale } from "../../../lib/public/content";
@@ -48,7 +48,7 @@ export async function generateMetadata({ params, searchParams }: RouteProps): Pr
   if (!title) return nonIndexable;
   const schoolName = releasedContent(states, "/")?.home?.schoolName ?? mounted.home.schoolName;
   const origin = publicIndexingOrigin(requestHeaders.get("host"));
-  return { ...publicPageMetadata(origin, pathname, locale), title: title + " | " + localize(schoolName, locale).text };
+  return { ...publicPageMetadata(origin, pathname, locale), ...schoolPageSummary(schoolName, locale, title) };
 }
 
 async function SearchResults({ query, locale, archive, states, home }: {

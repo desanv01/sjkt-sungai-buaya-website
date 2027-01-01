@@ -29,6 +29,14 @@ test("visit totals only turn on for the configured public origin after launch", 
   assert.equal(getVisitSettings(visit(), { ...env, SCHOOL_VISITS_START_AT: "2099-01-01T00:00:00Z" }), undefined);
 });
 
+test("invalid launch dates cannot silently roll into another day", () => {
+  for (const start of ["2025-02-29T16:00:00Z", "2025-01-02T24:00:00Z", "2025-04-31T00:00:00Z"]) {
+    assert.equal(getVisitSettings(visit(), { ...env, SCHOOL_VISITS_START_AT: start }), undefined);
+  }
+  const leap = getVisitSettings(visit(), { ...env, SCHOOL_VISITS_START_AT: "2024-02-29T16:00:00.1Z" });
+  assert.equal(leap?.startedAt, "2024-02-29T16:00:00.100Z");
+});
+
 test("test mode is isolated to a loopback origin and database without a Vercel target", () => {
   const local = visit({}, "http://127.0.0.1:3418");
   const localEnv = {

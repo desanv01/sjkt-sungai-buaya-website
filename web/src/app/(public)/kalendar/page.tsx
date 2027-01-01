@@ -6,7 +6,7 @@ import { SchoolCalendar } from "@/components/public/SchoolCalendar";
 import { visibleCalendarEntries } from "@/lib/public/calendar";
 import { readCalendarRequestTime } from "@/lib/public/calendar-clock";
 import { labels, localize } from "@/lib/public/content";
-import { nonIndexable, publicIndexingOrigin, publicPageMetadata } from "@/lib/public/public-metadata";
+import { nonIndexable, publicIndexingOrigin, publicPageMetadata, schoolPageSummary } from "@/lib/public/public-metadata";
 import { readPublishedArchive } from "@/lib/public/published-archive";
 import { readPublishedHome } from "@/lib/public/published-home";
 import { readPublicRelease, readReleaseIndex } from "@/lib/public/read-release-index";
@@ -26,7 +26,7 @@ export async function generateMetadata({ searchParams }: CalendarProps): Promise
   const school = releasedContent(index, "/")?.home?.schoolName ?? mounted.home.schoolName;
   return {
     ...publicPageMetadata(publicIndexingOrigin(requestHeaders.get("host")), pathname, locale),
-    title: localize(title, locale).text + " | " + localize(school, locale).text,
+    ...schoolPageSummary(school, locale, localize(title, locale).text),
   };
 }
 

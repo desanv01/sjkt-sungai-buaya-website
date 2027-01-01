@@ -11,7 +11,8 @@ export function getVisitSettings(request: Request, env = process.env): VisitSett
   if ((mode !== "production" && mode !== "test") || !secret || secret.length < 32
     || !start || !/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d{1,3})?Z$/u.test(start)) return;
   const time = Date.parse(start);
-  if (!Number.isFinite(time) || time > Date.now()) return;
+  // Date.parse rolls invalid dates and 24:00 into the next day.
+  if (!Number.isFinite(time) || time > Date.now() || new Date(time).toISOString().slice(0, 19) !== start.slice(0, 19)) return;
 
   try {
     // Next constructs request.url on the private upstream port. The laptop

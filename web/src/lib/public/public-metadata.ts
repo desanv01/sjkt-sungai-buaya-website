@@ -1,6 +1,7 @@
 import type { Metadata, MetadataRoute } from "next";
 import { auditedRedirects, legacyRoutes, resolveLegacyRedirect } from "../../domain/routes";
-import type { Locale } from "../../domain/public";
+import type { Locale, Localized } from "../../domain/public";
+import { labels, localize } from "./content";
 import type { ArchivePage } from "./published-archive";
 import { effectiveArchive, isPublicContentPath, type ReleaseIndex } from "./release-routing";
 import { sectionPages } from "./routes";
@@ -58,6 +59,18 @@ function languageUrls(origin: URL, pathname: string) {
   const tamil = new URL(ms);
   tamil.searchParams.set("lang", "ta");
   return { ms, en: new URL("?lang=en", ms).href, ta: tamil.href, "x-default": ms };
+}
+
+export function schoolPageSummary(school: Localized, locale: Locale, pageTitle?: string) {
+  const siteName = localize(school, locale).text;
+  const title = pageTitle ? pageTitle + " | " + siteName : siteName;
+  const description = pageTitle
+    ? [pageTitle, siteName, labels.portal[locale]].join(" · ")
+    : [siteName, labels.notices[locale], labels.activity[locale], labels.services[locale]].join(" · ");
+  return {
+    title, description,
+    openGraph: { title, description, siteName, locale: locale + "_MY", type: "website" },
+  } satisfies Metadata;
 }
 
 export function publicPageMetadata(origin: URL | undefined, pathname: string, locale: Locale): Metadata {

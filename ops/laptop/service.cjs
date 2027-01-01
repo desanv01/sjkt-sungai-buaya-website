@@ -23,15 +23,46 @@ async function free(port) {
   })
 }
 
-function control(channel, command) {
+function control(channel, command, timeout = 5000) {
   return new Promise(resolve => {
     const connection = net.createConnection(channel)
-    connection.setTimeout(5000)
+    connection.setTimeout(timeout)
     connection.once('connect', () => connection.write(command + '\n'))
     connection.once('data', data => { resolve(data.toString()); connection.destroy() })
     connection.once('error', () => resolve(null))
     connection.once('timeout', () => { connection.destroy(); resolve(null) })
     connection.once('close', () => resolve(null))
+  })
+}
+
+// Numbered requests are reversible until the operator receives a stop decision.
+// The signal-driven emergency path retains its original bounded handshake.
+function quiesce(child, timeout = 15000, id) {
+  return new Promise(resolve => {
+    if (!child?.connected) return resolve(false)
+    const timer = setTimeout(failed, timeout)
+    function finish(ok) {
+      clearTimeout(timer)
+      child.off('message', receive)
+      child.off('exit', failed)
+      child.off('disconnect', failed)
+      resolve(ok)
+    }
+    function receive(message) {
+      if (id === undefined) {
+        if (message === 'school-quiescent') finish(true)
+      } else if (message?.id === id) {
+        if (message.type === 'school-quiescent') finish(true)
+        if (message.type === 'school-busy') finish(false)
+      }
+    }
+    function failed() { finish(false) }
+    child.on('message', receive)
+    child.once('exit', failed)
+    child.once('disconnect', failed)
+    const request = id === undefined ? 'quiesce-school-service' : { type: 'quiesce-school-service', id }
+    try { child.send(request, error => { if (error) failed() }) }
+    catch { failed() }
   })
 }
 
@@ -80,8 +111,11 @@ async function service(profile, command) {
   if (!['start', 'restart', 'stop', 'run'].includes(command)) throw Error('Expected start, restart, stop, health or status')
   if (command === 'restart' || command === 'stop') {
     if (current) {
-      if ((await control(channel, stopToken)) !== 'stopping') throw Error('Supervisor did not confirm stop')
-      for (let i = 0; i < 130 && await status(); i++) await delay(250)
+      const reply = await control(channel, stopToken, 22000)
+      if (reply === 'busy') throw Object.assign(Error('Request drain unconfirmed, stop cancelled'), { code: 'BUSY' })
+      if (reply !== 'stopping') throw Error('Supervisor did not confirm stop')
+      // Allow a pending heartbeat, the 15s request drain and both child exits.
+      for (let i = 0; i < 180 && await status(); i++) await delay(250)
       if (await status()) throw Error('Stop timed out')
     }
     if (command === 'stop') return message(current ? 'stopped' : 'not supervised')
@@ -126,12 +160,41 @@ async function service(profile, command) {
     report('stopping')
     shutdown.abort()
   }
+  let requestingStop = false, confirmedDrain = false, requestId = 0
+  async function plannedStop(socket) {
+    if (stopping || requestingStop) return socket.end('busy')
+    const child = appChild
+    if (!child || child.exitCode !== null || child.signalCode) {
+      stop()
+      return socket.end('stopping')
+    }
+    requestingStop = true
+    const id = ++requestId
+    socket.setTimeout(20000)
+    try {
+      const drained = await quiesce(child, 15000, id)
+      if (stopping) return socket.end('stopping') // An independent signal owns shutdown.
+      if (!drained || socket.destroyed || child !== appChild || !child.connected) {
+        // IPC ordering guarantees that even a delayed request is followed by
+        // its own cancellation. Stale replies cannot approve a later stop.
+        if (child.connected) {
+          try { child.send({ type: 'resume-school-service', id }, () => {}) } catch {}
+        }
+        append(src, 'service-events', 'warning request drain unconfirmed, stop cancelled')
+        return socket.end('busy')
+      }
+      confirmedDrain = true
+      stop()
+      socket.end('stopping')
+    } finally { requestingStop = false }
+  }
   const server = net.createServer(socket => {
     socket.on('error', () => {})
     socket.setTimeout(2000, () => socket.destroy())
     socket.once('data', data => {
-      if (data.toString() === stopToken + '\n') stop()
-      socket.end(phase)
+      if (data.toString() === stopToken + '\n') {
+        void plannedStop(socket).catch(() => socket.destroy())
+      } else socket.end(phase)
     })
   })
   await new Promise((resolve, reject) => {
@@ -193,15 +256,22 @@ async function service(profile, command) {
   }
   try {
     while (!stopping) {
+      if (requestingStop) { await pause(250); continue }
       if (appRecovery.state.held || proxyRecovery.state.held) {
         await pause(15000)
         continue
       }
+      // A planned stop may arrive during any probe, then be cancelled before
+      // that probe returns. Discard that cycle rather than act on stale misses
+      // or a 503 produced by the drain itself. Policy denials still fail closed.
+      const cycle = requestId
+      const superseded = () => stopping || requestId !== cycle
       sample = {}
       if (await crash()) continue
       if (stopping) break
       sample.dependencies = await checkReadiness()
       if (stopping) break
+      if (superseded() && (sample.dependencies.ok || (token && sample.dependencies.temporary))) continue
       if (await crash()) continue
       if (!sample.dependencies.ok) {
         dependencyFailures++
@@ -225,17 +295,17 @@ async function service(profile, command) {
         appChild = startChild(node, ['--require', path.join(__dirname, 'drain.cjs'), app, 'start',
           '--hostname', loopback, '--port', String(back)],
         { cwd: web, env: appEnv, stdio: ['ignore', 'ignore', 'ignore', 'ipc'] })
-        while (!stopping && !dead(appChild) && performance.now() - start < 60000) {
+        while (!superseded() && !dead(appChild) && performance.now() - start < 60000) {
           sample.live = await heartbeat(appChild)
-          if (sample.live.listening) break
+          if (superseded() || sample.live.listening) break
           await pause(500)
         }
         sample.startupMs = Math.round(performance.now() - start)
-        if (stopping) break
+        if (superseded()) continue
         if (await crash()) continue
         if (!sample.live?.listening) { await incident('app', 'startup'); continue }
       } else sample.live = await heartbeat(appChild)
-      if (stopping) break
+      if (superseded()) continue
       if (await crash()) continue
       if (!sample.live.listening) {
         if (appRecovery.failed()) {
@@ -249,8 +319,25 @@ async function service(profile, command) {
       }
       appRecovery.healthy(performance.now())
       if (!caddyChild) {
-        try { await free(front) } catch { await incident('proxy', 'port'); continue }
-        if (stopping) break
+        // A listening socket may still be compiling or waiting on data. Keep
+        // the guarded visitor port closed until the owned app renders a page.
+        if (token) {
+          sample.preflight = await httpCheck(back, 'preflight', shutdown.signal, 12000, { front, token })
+          if (superseded()) continue
+          if (await crash()) continue
+          if (!sample.preflight.ok) {
+            availabilityFailures++
+            report('degraded availability')
+            record()
+            await pause(Math.min(15000, 1000 * 2 ** Math.min(4, availabilityFailures - 1)))
+            continue
+          }
+        }
+        try { await free(front) } catch {
+          if (!superseded()) await incident('proxy', 'port')
+          continue
+        }
+        if (superseded()) continue
         try { verifyProxy() } catch { await incident('proxy', 'integrity'); continue }
         report('starting proxy')
         caddyChild = startChild(proxy, ['run', '--config', token ? '-' : config, '--adapter', 'caddyfile'],
@@ -263,10 +350,12 @@ async function service(profile, command) {
         }
         await wait(500)
       }
-      if (stopping) break
+      if (superseded()) continue
       if (await crash()) continue
       sample.proxyCheck = await httpCheck(front, 'proxy', shutdown.signal)
       if (stopping) break
+      // An invalid Host accepted by the proxy is a policy failure even during a drain.
+      if (superseded() && (sample.proxyCheck.ok || !sample.proxyCheck.status)) continue
       if (await crash()) continue
       if (!sample.proxyCheck.ok) {
         // A response with an unexpected status means Host protection could
@@ -282,7 +371,7 @@ async function service(profile, command) {
       }
       proxyRecovery.healthy(performance.now())
       sample.availability = await httpCheck(front, 'home', shutdown.signal)
-      if (stopping) break
+      if (superseded()) continue
       if (await crash()) continue
       availabilityFailures = sample.availability.ok ? 0 : availabilityFailures + 1
       report(sample.availability.ok ? 'ready' : 'degraded availability')
@@ -290,14 +379,21 @@ async function service(profile, command) {
       await wait(15000)
     }
   } finally {
+    // A proxy kill on Windows interrupts in-flight responses. For a planned
+    // stop first refuse new work and wait for existing responses via IPC.
+    let quiescent = confirmedDrain || null
+    if (!confirmedDrain && stopping && token && !dead(appChild) && !dead(caddyChild)) {
+      quiescent = await quiesce(appChild)
+      if (!quiescent) append(src, 'service-events', 'warning request drain unconfirmed')
+    }
     await closeProxy()
     await closeApp()
     report('stopped')
-    if (stopping) append(src, 'service-health', JSON.stringify({ phase, intentional: true }))
+    if (stopping) append(src, 'service-health', JSON.stringify({ phase, intentional: true, quiescent }))
     server.close()
     process.off('SIGINT', stop)
     process.off('SIGTERM', stop)
   }
 }
 
-module.exports = { service, supervisorState, free }
+module.exports = { service, supervisorState, free, quiesce }

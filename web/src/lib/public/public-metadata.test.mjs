@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { auditedRedirects, legacyRoutes } from "../../domain/routes.ts";
 import {
-  isLegacyPublicAlias, legacyPublicDestination, publicIndexingOrigin, publicPageMetadata, schoolRobots, schoolSitemap,
+  schoolPageSummary, isLegacyPublicAlias, legacyPublicDestination, publicIndexingOrigin, publicPageMetadata, schoolRobots, schoolSitemap,
   visiblePublicPathnames,
 } from "./public-metadata.ts";
 
@@ -76,6 +76,20 @@ test("sitemap includes published and archive-only paths and honors withdrawal", 
     assert(!urls.includes("https://school.example" + pathname), pathname);
   }
   assert.deepEqual(schoolSitemap(undefined, index, []), []);
+});
+
+test("page descriptions and social cards use the selected language and supplied name", () => {
+  const school = { ms: "Sekolah", en: "School", ta: "பள்ளி" };
+  for (const [locale, label] of [["ms", "Pengumuman"], ["en", "Announcements"], ["ta", "அறிவிப்புகள்"]]) {
+    const home = schoolPageSummary(school, locale);
+    assert.equal(home.title, school[locale]);
+    assert(home.description.includes(label));
+    assert.equal(home.openGraph.description, home.description);
+    assert.equal(home.openGraph.locale, locale + "_MY");
+    const page = schoolPageSummary(school, locale, label);
+    assert.equal(page.openGraph.title, label + " | " + school[locale]);
+    assert.equal(page.openGraph.siteName, school[locale]);
+  }
 });
 
 test("canonical variants match sitemap alternates and crawler rules", () => {
